@@ -1,0 +1,127 @@
+[transformers] Unknown quantization type, got modelopt - supported types are: ['awq', 'bitsandbytes_4bit', 'bitsandbytes_8bit', 'gptq', 'aqlm', 'quanto', 'quark', 'fouroversix', 'fp_quant', 'eetq', 'higgs', 'hqq', 'compressed-tensors', 'fbgemm_fp8', 'torchao', 'bitnet', 'vptq', 'spqr', 'fp8', 'gguf', 'nvfp4', 'mxfp8', 'auto-round', 'mxfp4', 'metal', 'sinq', 'gemma']. Hence, we will skip the quantization. To remove the warning, you can delete the quantization_config attribute in config.json
+Loading weights:   0%|          | 0/1115 [00:00<?, ?it/s]Loading weights:   6%|▌         | 65/1115 [00:00<00:08, 123.33it/s]Loading weights:   8%|▊         | 86/1115 [00:00<00:07, 134.56it/s]Loading weights:  11%|█         | 125/1115 [00:00<00:05, 183.85it/s]Loading weights:  13%|█▎        | 149/1115 [00:00<00:05, 188.46it/s]Loading weights:  15%|█▌        | 171/1115 [00:01<00:04, 190.01it/s]Loading weights:  18%|█▊        | 202/1115 [00:01<00:04, 217.11it/s]Loading weights:  21%|██        | 234/1115 [00:01<00:03, 236.56it/s]Loading weights:  24%|██▍       | 266/1115 [00:01<00:03, 252.47it/s]Loading weights:  30%|██▉       | 329/1115 [00:01<00:02, 347.71it/s]Loading weights:  33%|███▎      | 366/1115 [00:01<00:02, 353.11it/s]Loading weights:  36%|███▌      | 403/1115 [00:01<00:02, 343.03it/s]Loading weights:  39%|███▉      | 439/1115 [00:01<00:02, 335.62it/s]Loading weights:  44%|████▍     | 493/1115 [00:01<00:01, 377.71it/s]Loading weights:  48%|████▊     | 532/1115 [00:02<00:01, 349.79it/s]Loading weights:  51%|█████     | 568/1115 [00:02<00:01, 346.58it/s]Loading weights:  54%|█████▍    | 604/1115 [00:02<00:01, 256.82it/s]Loading weights:  57%|█████▋    | 634/1115 [00:02<00:03, 132.54it/s]Loading weights:  59%|█████▉    | 661/1115 [00:03<00:03, 118.55it/s]Loading weights: 100%|██████████| 1115/1115 [00:03<00:00, 341.93it/s]
+
+================ PART 1: SPEC-DECODE & STRUCTURED SPEED (EXP-117..126) ================
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+  [EXP-118 SHALLOW-HOP] L12 tau=0.95: exit= 27.5% | exit_agree= 11.5%
+  [EXP-118 SHALLOW-HOP] L12 tau=0.98: exit= 20.1% | exit_agree= 11.6%
+  [EXP-118 SHALLOW-HOP] L16 tau=0.95: exit= 19.0% | exit_agree= 56.7%
+  [EXP-118 SHALLOW-HOP] L16 tau=0.98: exit= 16.1% | exit_agree= 61.8%
+  [EXP-118 SHALLOW-HOP] L18 tau=0.95: exit= 15.0% | exit_agree= 21.1%
+  [EXP-118 SHALLOW-HOP] L18 tau=0.98: exit= 10.8% | exit_agree= 23.5%
+  [EXP-117 PIVOT-FORK] forks=114 hits=3 | net_speed=-1.81%
+  [EXP-119 ENTROPY-THERM] T=0.7 overlap: 14.56% -> 14.63% (+0.07 pp, T=(0.5, 0.7))
+  [EXP-120 TYPED-SAM6] Extra matched toks=469 | precision=100.0%
+  [EXP-122 SCHEMA-CLONE] JSON SAM16=2.86 -> +Schema-Clone=4.88 (+2.02 tok/step)
+  [EXP-123 STACK-CLOSE] triggers=175 hits=7 (4.0%)
+  [EXP-124 STEM-SAM] Raw SAM triggers=57 -> Stem-SAM=46 (-19.3%)
+  [EXP-126 HORIZON-EMA] vs BUCKSTOP: +3.02%
+  [EXP-121 BUCK-PACK C=3] Joint B*=16 packing gain = -26.89%
+  [EXP-125 TAIL-DEQUANT T=0.7] KL sweep: {'min_p_0': 0.00753, 'min_p_0.01': 0.05638, 'min_p_0.02': 0.07383, 'min_p_0.05': 0.11302, 'min_p_0.1': 0.16722}
+
+================ PART 2: KV GEOMETRY, RoPE BANDS & SWA (EXP-127..136) ================
+[KV Oracle BF16] PPL=1.24764
+Traceback (most recent call last):
+  File "/tmp/exp117_136_spec_and_kv_20_gpu.py", line 859, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "/tmp/exp117_136_spec_and_kv_20_gpu.py", line 851, in main
+    r_kv = run_kv_swa_suite_127_136(model, llm, tok)
+  File "/tmp/exp117_136_spec_and_kv_20_gpu.py", line 627, in run_kv_swa_suite_127_136
+    m_u2_post = eval_global_kv_hook(uni_q(2.0, 16), uni_q(2.0, 16), hook_linear=False)
+  File "/tmp/exp117_136_spec_and_kv_20_gpu.py", line 609, in eval_global_kv_hook
+    m, _ = eval_kv_items(model, tok, ora_logits)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/exp117_136_spec_and_kv_20_gpu.py", line 162, in eval_kv_items
+    logits = model(input_ids=inp, use_cache=False).logits[0].float()
+             ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.14/dist-packages/torch/nn/modules/module.py", line 1783, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.14/dist-packages/torch/nn/modules/module.py", line 1794, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/usr/local/lib/python3.14/dist-packages/transformers/utils/generic.py", line 1040, in wrapper
+    output = func(self, *args, **kwargs)
+  File "/usr/local/lib/python3.14/dist-packages/transformers/utils/deprecation.py", line 178, in wrapped_func
+    return func(*args, **kwargs)
+  File "/usr/local/lib/python3.14/dist-packages/transformers/models/inkling2_loop/modeling_inkling2_loop.py", line 1801, in forward
+    outputs = self.model(
+        input_ids=input_ids,
+    ...<8 lines>...
+        **kwargs,
+    )
+  File "/usr/local/lib/python3.14/dist-packages/torch/nn/modules/module.py", line 1783, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.14/dist-packages/torch/nn/modules/module.py", line 1794, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/usr/local/lib/python3.14/dist-packages/transformers/utils/generic.py", line 1040, in wrapper
+    output = func(self, *args, **kwargs)
+  File "/usr/local/lib/python3.14/dist-packages/transformers/utils/deprecation.py", line 178, in wrapped_func
+    return func(*args, **kwargs)
+  File "/usr/local/lib/python3.14/dist-packages/transformers/models/inkling2_loop/modeling_inkling2_loop.py", line 1696, in forward
+    outputs = self.language_model(
+        attention_mask=attention_mask,
+    ...<4 lines>...
+        **kwargs,
+    )
+  File "/usr/local/lib/python3.14/dist-packages/torch/nn/modules/module.py", line 1783, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.14/dist-packages/torch/nn/modules/module.py", line 1794, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/usr/local/lib/python3.14/dist-packages/transformers/utils/generic.py", line 1186, in wrapper
+    output = func(self, *args, **kwargs)
+  File "/usr/local/lib/python3.14/dist-packages/transformers/utils/output_capturing.py", line 361, in wrapper
+    outputs = func(self, *args, **kwargs)
+  File "/usr/local/lib/python3.14/dist-packages/transformers/utils/deprecation.py", line 178, in wrapped_func
+    return func(*args, **kwargs)
+  File "/usr/local/lib/python3.14/dist-packages/transformers/models/inkling2_loop/modeling_inkling2_loop.py", line 1364, in forward
+    new_hidden_states = decoder_layer(
+        hidden_states,
+    ...<6 lines>...
+        **kwargs,
+    )
+  File "/usr/local/lib/python3.14/dist-packages/torch/nn/modules/module.py", line 1783, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.14/dist-packages/torch/nn/modules/module.py", line 1794, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/usr/local/lib/python3.14/dist-packages/transformers/modeling_layers.py", line 124, in forward_with_checkpointing
+    return forward(self, *args, **kwargs)
+  File "/usr/local/lib/python3.14/dist-packages/transformers/utils/deprecation.py", line 178, in wrapped_func
+    return func(*args, **kwargs)
+  File "/usr/local/lib/python3.14/dist-packages/transformers/models/inkling2_loop/modeling_inkling2_loop.py", line 1041, in forward
+    hidden_states, _ = self.self_attn(
+                       ~~~~~~~~~~~~~~^
+        hidden_states=self.q_input_layernorm(query_hidden_states).to(dtype),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<6 lines>...
+        **kwargs,
+        ^^^^^^^^^
+    )
+    ^
+  File "/usr/local/lib/python3.14/dist-packages/torch/nn/modules/module.py", line 1783, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.14/dist-packages/torch/nn/modules/module.py", line 1794, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/usr/local/lib/python3.14/dist-packages/transformers/utils/deprecation.py", line 178, in wrapped_func
+    return func(*args, **kwargs)
+  File "/usr/local/lib/python3.14/dist-packages/transformers/models/inkling2_loop/modeling_inkling2_loop.py", line 695, in forward
+    key_states = self.k_proj(
+        key_hidden_states, cache=cache, conv_mask=conv_mask, cache_offset=cache_offset, **kwargs
+    )
+  File "/usr/local/lib/python3.14/dist-packages/torch/nn/modules/module.py", line 1783, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.14/dist-packages/torch/nn/modules/module.py", line 1889, in _call_impl
+    return inner()
+  File "/usr/local/lib/python3.14/dist-packages/torch/nn/modules/module.py", line 1850, in inner
+    hook_result = hook(self, args, result)
+  File "/tmp/exp117_136_spec_and_kv_20_gpu.py", line 599, in _h
+    return k_fn(l_i, o)
+  File "/tmp/exp117_136_spec_and_kv_20_gpu.py", line 620, in _f
+    x = o.reshape(B, T, n_kv, 128).clone()
+        ~~~~~~~~~^^^^^^^^^^^^^^^^^
+RuntimeError: shape '[1, 8, 8, 128]' is invalid for input of size 229376

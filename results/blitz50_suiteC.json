@@ -1,0 +1,184 @@
+{
+  "oracle": {
+    "ppl": 1.24478,
+    "kl": 0.0,
+    "top1_pct": 100.0,
+    "needle_kl": 0.0,
+    "needle_top1_pct": 100.0
+  },
+  "exp141_l2_pin": {
+    "status": "rc_lim=0,rc_attr=0",
+    "lru_hot_ms": 0.0416,
+    "pin_hot_ms": 0.0244,
+    "hot_speedup_pct": 70.9,
+    "lru_hot_gbs": 1208.7,
+    "pin_hot_gbs": 2065.1,
+    "cold_penalty_pct": 0.04
+  },
+  "exp142_wattcurve_m": {
+    "M=64": {
+      "tflops": 6.0,
+      "rows_per_s": 50713.0,
+      "avg_w": 103.0,
+      "sm_mhz": 2301.0,
+      "rows_per_s_per_w": 492.3
+    },
+    "M=256": {
+      "tflops": 22.5,
+      "rows_per_s": 191693.0,
+      "avg_w": 104.2,
+      "sm_mhz": 2267.0,
+      "rows_per_s_per_w": 1839.9
+    },
+    "M=512": {
+      "tflops": 43.6,
+      "rows_per_s": 370829.0,
+      "avg_w": 113.2,
+      "sm_mhz": 2235.0,
+      "rows_per_s_per_w": 3274.8
+    },
+    "M=1024": {
+      "tflops": 81.0,
+      "rows_per_s": 689712.0,
+      "avg_w": 121.1,
+      "sm_mhz": 2203.0,
+      "rows_per_s_per_w": 5697.3
+    },
+    "M=2048": {
+      "tflops": 140.1,
+      "rows_per_s": 1192570.0,
+      "avg_w": 147.8,
+      "sm_mhz": 2129.0,
+      "rows_per_s_per_w": 8066.7
+    },
+    "M=4096": {
+      "tflops": 217.1,
+      "rows_per_s": 1848439.0,
+      "avg_w": 160.6,
+      "sm_mhz": 2023.0,
+      "rows_per_s_per_w": 11509.6
+    },
+    "M=8192": {
+      "tflops": 307.5,
+      "rows_per_s": 2618337.0,
+      "avg_w": 160.6,
+      "sm_mhz": 1895.0,
+      "rows_per_s_per_w": 16303.5
+    }
+  },
+  "comms_139_140_145": {
+    "exp139_lapr_ar": {
+      "mean_bpe": 5.93,
+      "wire_cut_x": 2.7,
+      "ppl": 1.24674,
+      "kl": 0.001418,
+      "top1_pct": 100.0,
+      "needle_kl": 0.007589,
+      "needle_top1_pct": 100.0
+    },
+    "exp140_sparsedelta_ar": {
+      "raw_p50": {
+        "bpe": 5.0,
+        "wire_cut_x": 3.2,
+        "ppl": 1.25765,
+        "kl": 0.007254,
+        "top1_pct": 99.56,
+        "needle_kl": 0.012696,
+        "needle_top1_pct": 100.0
+      },
+      "wht32_p50": {
+        "bpe": 5.0,
+        "wire_cut_x": 3.2,
+        "ppl": 1.25497,
+        "kl": 0.008282,
+        "top1_pct": 99.12,
+        "needle_kl": 0.024341,
+        "needle_top1_pct": 100.0
+      },
+      "temp_delta_p50": {
+        "bpe": 5.0,
+        "wire_cut_x": 3.2,
+        "ppl": 1725.69174,
+        "kl": 7.247226,
+        "top1_pct": 20.26,
+        "needle_kl": 17.902908,
+        "needle_top1_pct": 0.0
+      }
+    },
+    "exp145_coact_ep": {
+      "contiguous_skew": 1.267,
+      "mincut_coact_skew": 1.881,
+      "maxcut_balanced_skew": 1.205,
+      "skew_cut_pct": 4.9
+    }
+  },
+  "moonshots_137_138_143_144_146": {
+    "exp137_richquant_cd": {
+      "a=0.05": {
+        "kl": 0.042835,
+        "kl_cut_pct": -16.7,
+        "top1_pct": 98.24
+      },
+      "a=0.1": {
+        "kl": 0.067652,
+        "kl_cut_pct": -84.2,
+        "top1_pct": 96.04
+      },
+      "a=0.2": {
+        "kl": 0.169683,
+        "kl_cut_pct": -362.1,
+        "top1_pct": 92.07
+      },
+      "a=0.35": {
+        "kl": 0.432027,
+        "kl_cut_pct": -1076.6,
+        "top1_pct": 87.67
+      }
+    },
+    "exp138_trilens_v2": {
+      "b=0.25": {
+        "kl": 0.185855,
+        "top1_pct": 90.31,
+        "needle_kl": 0.199801,
+        "needle_top1_pct": 93.8
+      },
+      "b=0.5": {
+        "kl": 0.637229,
+        "top1_pct": 84.58,
+        "needle_kl": 0.826449,
+        "needle_top1_pct": 81.2
+      },
+      "b=0.75": {
+        "kl": 1.262939,
+        "top1_pct": 81.94,
+        "needle_kl": 1.670601,
+        "needle_top1_pct": 75.0
+      }
+    },
+    "exp144_escalate_top5": {
+      "top_2pct": {
+        "kl_removed_pct": 5.3,
+        "top1_err_removed_pct": 0.0
+      },
+      "top_5pct": {
+        "kl_removed_pct": 13.0,
+        "top1_err_removed_pct": 0.0
+      },
+      "top_10pct": {
+        "kl_removed_pct": 33.8,
+        "top1_err_removed_pct": 50.0
+      }
+    },
+    "exp143_jitter_det": {
+      "n_mismatches": 2,
+      "ent_only_auroc": 0.92,
+      "jitter_only_auroc": 0.6,
+      "fused_auroc": 0.9111
+    },
+    "exp146_codepulse": {
+      "margin_only_auroc": 0.9578,
+      "margin_plus_kurt_auroc": 0.96,
+      "delta_auroc": 0.0022
+    }
+  }
+}

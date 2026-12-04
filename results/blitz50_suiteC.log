@@ -1,0 +1,40 @@
+
+================ EXP-141: REAL sm_120 128 MB L2 PERSISTENCE PINNING ================
+  [EXP-141 L2-Pin] (rc_lim=0,rc_attr=0) Hot GEMV: 0.0416ms (1209 GB/s) -> 0.0244ms (2065 GB/s) | gain=+70.9% | cold_pen=+0.04%
+
+================ EXP-142: REAL sm_120 300W M-TILE POWER FRONTIER (M=64..8192) ================
+  FP8 M=  64 |    6.0 TF |    50713 rows/s | 103.0 W |  2301 MHz |  492.3 rows/s/W
+  FP8 M= 256 |   22.5 TF |   191693 rows/s | 104.2 W |  2267 MHz | 1839.9 rows/s/W
+  FP8 M= 512 |   43.6 TF |   370829 rows/s | 113.2 W |  2235 MHz | 3274.8 rows/s/W
+  FP8 M=1024 |   81.0 TF |   689712 rows/s | 121.1 W |  2203 MHz | 5697.3 rows/s/W
+  FP8 M=2048 |  140.1 TF |  1192570 rows/s | 147.8 W |  2129 MHz | 8066.7 rows/s/W
+  FP8 M=4096 |  217.1 TF |  1848439 rows/s | 160.6 W |  2023 MHz | 11509.6 rows/s/W
+  FP8 M=8192 |  307.5 TF |  2618337 rows/s | 160.6 W |  1895 MHz | 16303.5 rows/s/W
+[transformers] Unknown quantization type, got modelopt - supported types are: ['awq', 'bitsandbytes_4bit', 'bitsandbytes_8bit', 'gptq', 'aqlm', 'quanto', 'quark', 'fouroversix', 'fp_quant', 'eetq', 'higgs', 'hqq', 'compressed-tensors', 'fbgemm_fp8', 'torchao', 'bitnet', 'vptq', 'spqr', 'fp8', 'gguf', 'nvfp4', 'mxfp8', 'auto-round', 'mxfp4', 'metal', 'sinq', 'gemma']. Hence, we will skip the quantization. To remove the warning, you can delete the quantization_config attribute in config.json
+Loading weights:   0%|          | 0/1115 [00:00<?, ?it/s]Loading weights:   6%|▌         | 65/1115 [00:00<00:06, 165.29it/s]Loading weights:   8%|▊         | 85/1115 [00:00<00:05, 173.15it/s]Loading weights:   9%|▉         | 105/1115 [00:00<00:05, 179.44it/s]Loading weights:  11%|█▏        | 126/1115 [00:00<00:05, 175.92it/s]Loading weights:  13%|█▎        | 146/1115 [00:00<00:05, 181.87it/s]Loading weights:  18%|█▊        | 201/1115 [00:00<00:03, 279.36it/s]Loading weights:  21%|██        | 234/1115 [00:01<00:03, 282.19it/s]Loading weights:  27%|██▋       | 297/1115 [00:01<00:02, 369.81it/s]Loading weights:  30%|███       | 336/1115 [00:01<00:02, 351.00it/s]Loading weights:  33%|███▎      | 373/1115 [00:01<00:02, 278.93it/s]Loading weights:  36%|███▌      | 404/1115 [00:01<00:02, 277.73it/s]Loading weights:  39%|███▉      | 434/1115 [00:01<00:02, 276.17it/s]Loading weights:  42%|████▏     | 463/1115 [00:01<00:02, 273.98it/s]Loading weights:  44%|████▍     | 494/1115 [00:01<00:02, 271.27it/s]Loading weights:  47%|████▋     | 526/1115 [00:02<00:02, 277.82it/s]Loading weights:  52%|█████▏    | 581/1115 [00:02<00:01, 333.85it/s]Loading weights:  55%|█████▌    | 615/1115 [00:02<00:01, 300.32it/s]Loading weights:  58%|█████▊    | 646/1115 [00:02<00:03, 134.74it/s]Loading weights:  60%|██████    | 670/1115 [00:03<00:03, 115.04it/s]Loading weights: 100%|██████████| 1115/1115 [00:03<00:00, 343.55it/s]
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+[Suite C Oracle BF16] PPL=1.24478
+
+================ EXP-139 (LAPR-AR), EXP-140 (SPARSEDELTA-AR) & EXP-145 (COACT-EP) ================
+  [EXP-139 LAPR-AR] 5.93 bpe (2.70x wire cut!) | KL=0.001418 | Top1=100.00% | Needle=100.0%
+  [EXP-140 raw_p50        ] (3.2x cut) | KL=0.007254 | Top1=99.56% | Needle=100.0%
+  [EXP-140 wht32_p50      ] (3.2x cut) | KL=0.008282 | Top1=99.12% | Needle=100.0%
+  [EXP-140 temp_delta_p50 ] (3.2x cut) | KL=7.247226 | Top1=20.26% | Needle=0.0%
+  [EXP-145 CoAct-EP] Spark load skew: Contiguous=1.267 | MinCut=1.881 | MaxCut(Balanced)=1.205 (+4.9%)
+
+================ 2b MOONSHOTS: EXP-137, 138, 143, 144, 146 ================
+  [2b Base] KL=0.036720 | Top1=99.12%
+  [EXP-137 RichQuant-CD a=0.05] KL=0.042835 (-16.7%) | Top1=98.24%
+  [EXP-137 RichQuant-CD a=0.10] KL=0.067652 (-84.2%) | Top1=96.04%
+  [EXP-137 RichQuant-CD a=0.20] KL=0.169683 (-362.1%) | Top1=92.07%
+  [EXP-137 RichQuant-CD a=0.35] KL=0.432027 (-1076.6%) | Top1=87.67%
+  [EXP-138 TriLens-v2 b=0.25] KL=0.185855 | Top1=90.31% | NeedleKL=0.19980 (93.8%)
+  [EXP-138 TriLens-v2 b=0.50] KL=0.637229 | Top1=84.58% | NeedleKL=0.82645 (81.2%)
+  [EXP-138 TriLens-v2 b=0.75] KL=1.262939 | Top1=81.94% | NeedleKL=1.67060 (75.0%)
+  [EXP-144 Escalate Top- 2%] KL gap removed=  5.3% | Top-1 errors eliminated=  0.0%
+  [EXP-144 Escalate Top- 5%] KL gap removed= 13.0% | Top-1 errors eliminated=  0.0%
+  [EXP-144 Escalate Top-10%] KL gap removed= 33.8% | Top-1 errors eliminated= 50.0%
+  [EXP-143 Jitter-Det] Mismatches=2/227 | Ent AUROC=0.9200 | Jitter=0.6000 | Fused=0.9111
+  [EXP-146 CodePulse]  Margin AUROC=0.9578 | +SwiGLU Kurtosis=0.9600 (+0.0022)
+
+[SUITE C DONE] Saved /tmp/blitz50_suiteC.json
