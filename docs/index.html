@@ -321,7 +321,7 @@
     <div class="tab-group">
       <button class="mtab active" data-tab="speed">594B Speed Tests</button>
       <button class="mtab" data-tab="recipes">Recipes &amp; Live Models</button>
-      <button class="mtab" data-tab="experiments">Lab Experiments (7 Wins · 6 Kills)</button>
+      <button class="mtab" data-tab="experiments">Lab Experiments (7 Wins · 8 Kills · Wave 5)</button>
       <button class="mtab" data-tab="charts">Visual Charts</button>
       <button class="mtab" data-tab="credits">Credits &amp; Upstream</button>
     </div>
@@ -510,12 +510,12 @@
       </div>
       <div class="controls-bar">
         <div class="filters" id="exp-filters">
-          <button class="fbtn active" data-cat="all">All (19)</button>
+          <button class="fbtn active" data-cat="all">All (28)</button>
           <button class="fbtn" data-cat="win">Proven Wins (7)</button>
-          <button class="fbtn" data-cat="kill">Honest Kills &amp; Holds (6)</button>
-          <button class="fbtn" data-cat="next">Wave 4 Next Up (6)</button>
+          <button class="fbtn" data-cat="kill">Honest Kills &amp; Holds (8)</button>
+          <button class="fbtn" data-cat="next">Wave 4 &amp; 5 Next Up (13)</button>
         </div>
-        <input class="search-input" id="exp-search" type="search" placeholder="Filter by keyword (e.g. JSON, MoE, Qwen, DDR5)..." />
+        <input class="search-input" id="exp-search" type="search" placeholder="Filter by keyword (e.g. Qwen4, JSON, MoE, GDN, DDR5)..." />
       </div>
       <div class="exp-grid" id="exp-grid"></div>
     </div>
@@ -572,6 +572,19 @@
       </div>
       <div class="chart-img-wrap">
         <img src="assets/chart_04_honest_kills.svg" alt="Honest kill-tests and 58-second K=4 fix chart" loading="lazy" />
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="card-head">
+        <div>
+          <h2>5. Wave-5 Frontier Proofs: Live-Router Trim &amp; Qwen4-35B Hybrids (EXP-047, 050, 054)</h2>
+          <div class="meta">2,000-round MoE Monte Carlo (+43.3% / +53.0% lossless), 4,096-step GDN Error-Feedback (38% -> 100% recall), Qwen4 1.65x Dense-Wall fix, and two clean Wave-5 kills.</div>
+        </div>
+        <a class="btn" href="assets/chart_05_wave5_frontiers.svg" target="_blank" rel="noopener">Open Full SVG ↗</a>
+      </div>
+      <div class="chart-img-wrap">
+        <img src="assets/chart_05_wave5_frontiers.svg" alt="Wave-5 Frontier Proofs chart" loading="lazy" />
       </div>
     </div>
   </section>
@@ -904,6 +917,107 @@ const EXPERIMENTS = [
     plain: "During giant prompt reads, many middle-layer tokens don't change much. Skipping their MoE FFN step while still writing intact KV entries speeds up long prompts without breaking attention.",
     eng: "Middle-layer MoE token skipping with intact KV projection (zero cache holes) modeled in wave4_longctx_physics.py.",
     links: [{ label: "Physics Model", path: "scripts/physics/wave4_longctx_physics.py" }]
+  },
+  {
+    id: "EXP-047", cat: "next", badge: "WAVE 5 SIM PASS",
+    title: "Live-Router Causal MoE Trim (100% Bit-Exact)",
+    metric: "+43.3% (PRO 6000) / +53.0% (Spark) net tok/s on N=16",
+    plain: "Checks the model's own tiny router at layers 6, 12, and 18 and drops shaky tail draft words whose extra expert memory cost outweighs their odds of acceptance. 100% bit-exact lossless — and caught the trap where static over-trimming goes -13.1% negative.",
+    eng: "2,000-round Monte Carlo on 384E top-8 Zipf(0.85) MoE at Pareto theta=0.10: Suffix N=16 U/L 82.9->44.8, +43.3% PRO 6000 (319.6->458.0) & +53.0% Spark (46.4->71.0); DSpark N=7 +17.2% / +23.2%. Dynamic suffix-ROI gate avoids theta=0.60 (-13.1%) trap.",
+    links: [
+      { label: "Plain-English Write-up", path: "writeups/07-wave5-live-router-trim-and-tail-precision.md" },
+      { label: "CPU Sim Script", path: "scripts/physics/wave5_cpu_simulations.py" },
+      { label: "Raw Sim Log", path: "results/wave5_physics_and_sims.txt" }
+    ]
+  },
+  {
+    id: "EXP-050", cat: "next", badge: "WAVE 5 SIM PASS",
+    title: "HybridSeal-Q4: Error-Feedback GDN State + SealKV for Qwen4-35B",
+    metric: "100% recall @ INT6 (vs 38% naive) · 1M slot 20.4 -> 4.4 GiB",
+    plain: "Fixes day-one Qwen4-35B KV crashes on DGX Spark and stops 6-bit recurrent state compression from erasing early memory. First-order store-time error feedback kept 100.0% recall over 4,096 steps while shrinking 1M-context memory 4.6x.",
+    eng: "4,096-step exact GDN recurrence sim: Naive INT6 early recall crashed to 38% (79.2% all); EXP-050 1st-order EF-INT6 hit 100.0% recall (Rel L2 0.0243 = 11.8x < naive, 3.4x < BF16!). Paired w/ SealKV-3b: 1M slot 20.37->4.39 GiB (15–19 slots on 1x PRO6000/Spark).",
+    links: [
+      { label: "Plain-English Write-up", path: "writeups/06-qwen4-35b-and-hybrid-serving.md" },
+      { label: "CPU Sim Script", path: "scripts/physics/wave5_cpu_simulations.py" },
+      { label: "Raw Sim Log", path: "results/wave5_physics_and_sims.txt" }
+    ]
+  },
+  {
+    id: "EXP-054", cat: "next", badge: "WAVE 5 NEXT",
+    title: "Breaking Qwen4-35B's 89% BF16 Dense-Weight Bandwidth Wall",
+    metric: "1.65x less decode bytes (5.35 -> 3.24 GB/tok)",
+    plain: "Official Qwen4-35B FP8/NVFP4 checkpoints leave 70–89% of active memory traffic in heavy 16-bit dense weights. Moving large dense layers + sensitive down_proj to FP8 cuts decode bytes 1.65x (+55% to +61% raw B=1 decode) while improving accuracy.",
+    eng: "Exact 56.823B Qwen4-35B-A3B census: Tier-0 BF16 routers/indexer (0.12 GB), Tier-1 FP8 dense (2.26 GB), Tier-2 FP8 down_proj (0.34 GB), Tier-3 NVFP4 gate_up (0.38 GB) = 3.237 GB/tok (214->332 tok/s PRO6000, 35->56 Spark, +2.44 GB VRAM).",
+    links: [
+      { label: "Plain-English Write-up", path: "writeups/06-qwen4-35b-and-hybrid-serving.md" },
+      { label: "Physics Model", path: "scripts/physics/wave5_unified_physics.py" }
+    ]
+  },
+  {
+    id: "EXP-044", cat: "next", badge: "WAVE 5 NEXT",
+    title: "Surgical L40–47 Tail Precision Upgrade on 594B Inkling-2-Small",
+    metric: "L40–47 @ 2.75–3.00 bpw for only +1.2%..+1.7% latency",
+    plain: "Inkling-2-Small was trained natively at 8-bit on its last 8 layers (L40–47). Instead of uniformly bumping all 48 layers (which OOMs 192 GiB), reinvesting compressed KV headroom ONLY into L40–47 boosts quality with almost zero speed penalty.",
+    eng: "Uniform 2.45 bpw eats 178.44 GiB (OOM at C=2). Surgical L40–47 @ 2.75–3.00 bpw uses 164.9–167.8 GiB (+20–23 GiB free = 2.25–2.56x 1M INT4 slots) at +1.22%..+1.73% B=1 decode step.",
+    links: [
+      { label: "Plain-English Write-up", path: "writeups/07-wave5-live-router-trim-and-tail-precision.md" },
+      { label: "Physics Model", path: "scripts/physics/wave5_unified_physics.py" }
+    ]
+  },
+  {
+    id: "EXP-046", cat: "next", badge: "WAVE 5 NEXT",
+    title: "300 W Max-Q Phase Shaping & Chunked P+D MoE Piggybacking",
+    metric: "+0.84 extra experts/layer (near-free decode during prefill)",
+    plain: "Slipping a live chat token into a 128-token prompt chunk wakes up less than 1 extra specialist per layer (89% cheaper than running decode alone), while zero-spin P2P waits recover +4.4% to +7.2% compute clocks inside 300 W.",
+    eng: "c=128+1 P+D piggybacking adds +0.84E analytical / +1.05E MC (-87..89.5%), saving 1.13 ms/tok PRO6000 & 8.79 ms/tok Spark; 21.6 W zero-spin P2P lifts throttled Max-Q compute +4.4..+7.2%; decode -lgc saves -40..-65 W/GPU.",
+    links: [
+      { label: "Plain-English Write-up", path: "writeups/07-wave5-live-router-trim-and-tail-precision.md" },
+      { label: "Physics Model", path: "scripts/physics/wave5_unified_physics.py" }
+    ]
+  },
+  {
+    id: "EXP-048", cat: "next", badge: "WAVE 5 SPARK / TOP-2",
+    title: "Tail-8 Top-2 Residual-EXL3 Cascade (L40–47 2.15 -> 4.15 bpw)",
+    metric: "Native 207.2 GiB UMA fit on 2x Spark · Top-2 sparse on PRO 6000",
+    plain: "Our real 43.5 GB/s DDR5 silicon measurements killed streaming all 8 tail experts on 2x RTX PRO 6000 (-26% to -66% stall), leaving sparse Top-2 streaming (0.47 GiB/GPU buffer) as the PRO 6000 path — while 2x DGX Spark fits the entire 4.15 bpw tail in unified RAM with zero PCIe.",
+    eng: "Measured 43.51 GB/s DDR5-16T kills full 8E streaming (B=1 -25.8%, B=8 -66.3%). Mode A2 (Top-2 sparse, 0.51 GB DMA, 1.46 ms B=1) fits GPU 0's 2.31 GiB free; 2x Spark (207.2 GiB < 256 GB UMA) runs full 4.15 bpw tail natively.",
+    links: [
+      { label: "Plain-English Write-up", path: "writeups/07-wave5-live-router-trim-and-tail-precision.md" },
+      { label: "Physics Model", path: "scripts/physics/wave5_unified_physics.py" }
+    ]
+  },
+  {
+    id: "EXP-053", cat: "next", badge: "WAVE 5 NEXT",
+    title: "RoPE-Safe FP8 Sparse Index for 1M Context on Inkling-2-Small",
+    metric: "8.3x to 52x less 1M global-KV decode traffic",
+    plain: "Borrows Qwen4's compressed key-index trick (upgraded with RoPE-safe min/max envelopes) across Inkling-2-Small's 8 global layers, cutting 1M-context attention reads dramatically — especially on 2x DGX Spark (-9 to -24 ms/tok).",
+    eng: "Per-layer FP8 index across all 8 global layers is 138.4 MB @ 1M (1.43% KV; ~11% Quest Min/Max), slashing 1M KV read 3.74->0.072 ms (PRO6000) & 24.50->0.47 ms (2x Spark). Skips cross-layer sharing (0.027 ms saved vs needle risk).",
+    links: [
+      { label: "Plain-English Write-up", path: "writeups/07-wave5-live-router-trim-and-tail-precision.md" },
+      { label: "Physics Model", path: "scripts/physics/wave5_unified_physics.py" }
+    ]
+  },
+  {
+    id: "EXP-043", cat: "kill", badge: "WAVE 5 KILL",
+    title: "Loop-Depth Self-Drafting (K=1 -> K=3) on Sparse MoE",
+    metric: "Unlooped on 594B Small · 0.98x slowdown (WFD) on looped Mini",
+    plain: "First, Inkling-2-Small turned out to be 48 distinct layers (not looped). Second, even on looped Inkling-2-Mini, checking 3 draft words wakes up 20.2 experts per layer (2.53x memory traffic), breaking dense-model speedup claims.",
+    eng: "Verified Inkling-2-Small is 48 physical layers (R=1, DSpark-5). On looped Inkling-2-Mini (128E top-8), U(3)=20.2E (2.53x) breaks dense 3x LoopSpec/WFD claim (WFD=0.98x slowdown). Killed cleanly in wave5_unified_physics.py.",
+    links: [
+      { label: "Plain-English Write-up", path: "writeups/07-wave5-live-router-trim-and-tail-precision.md" },
+      { label: "Physics Model", path: "scripts/physics/wave5_unified_physics.py" }
+    ]
+  },
+  {
+    id: "EXP-045", cat: "kill", badge: "WAVE 5 KILL",
+    title: "Pinning Hot 594B Experts in Blackwell's 128 MB L2 Cache",
+    metric: "1 token pass = 1,643.5 MB (12.84x L2) · 4.37% max Zipf hit",
+    plain: "Sounds great until you check expert size: on a 594B model across 2 GPUs, each expert is 4.28 MB, so a single word streams 13x more weight data than the entire L2 cache can hold and flushes everything out before reuse.",
+    eng: "Inkling-2-Small B=1 pass = 1,643.5 MB/GPU (12.84x PRO6000 128 MB L2, 81.2x Spark L2). Pinning 100% of L2 holds 29/18,432 layer-experts (0.60 E/L) -> 4.37% MC Zipf hit (0.00% LRU). Hard kill.",
+    links: [
+      { label: "Plain-English Write-up", path: "writeups/07-wave5-live-router-trim-and-tail-precision.md" },
+      { label: "Physics Model", path: "scripts/physics/wave5_unified_physics.py" }
+    ]
   }
 ];
 

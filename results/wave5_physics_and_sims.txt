@@ -1,0 +1,256 @@
+﻿################################################################################################
+# PART 1: python wave5_unified_physics.py (exit=0)
+################################################################################################
+
+================================================================================================
+WAVE-5 UNIFIED DUAL-HARDWARE PHYSICS & CAPACITY MODEL (SEED=42)
+================================================================================================
+
+[0. VERIFIED SILICON ANCHORS & MODEL ARCHITECTURES]
+  sm_120 (PRO6000 TP=2): BW=3040 GB/s (cold read=1481.1/GPU), L2=128 MB/GPU, Usable=188 GiB
+                         P2P=114.4 GB/s bidir (13.59 us), H2D=56.09 GB/s, DDR5-16T=43.51 GB/s (piped=38.34 GB/s)
+  sm_121 (2x Spark TP2): BW=464 GB/s (232/node), L2=24 MB/node, Usable=220 GiB, RoCE=22.0 GB/s uni (18.0 us)
+
+  Inkling-2-Small (594B):  48 physical layers (40 SWA W=1024 + 8 Global L5..47), 384E top-8
+                           MoE total=587.068B | active routed=12.231B | expert=4.280 MB/E/GPU @ 2.15 bpw TP=2 (5.076 @ 2.55 bpw)
+                           Native precision: NVFP4 L0-39 + MXFP8 L40-47 | 1M INT4 KV=9.00 GiB/slot
+  Inkling-2-Mini (26.4B):  24 physical layers, L6-17 looped x3 (48 logical visits), 128E top-8 (H=2304, F=1152)
+                           MoE phys=24.461B | logical active routed=3.058B | expert=2.986 MB/E @ 3.0 bpw (1-GPU)
+  Qwen4-35B-A3B (56.823B): 35.038B backbone + 20.48B PLE | 30 GDN + 10 QSA (16Q:2KV d=256, idx=320 B/tok, bud=2048)
+                           256E top-8 (F=512, 4 HC) | MoE total=32.212B | active=1.007B MoE + 2.316B dense = 3.323B
+
+================================================================================================
+1. EXP-043: K=1 -> K=3 SPARSE MoE UNION COLLAPSE (SMALL vs MINI)
+================================================================================================
+  [Inkling-2-Small 384E top-8, 48 distinct physical layers]
+    Undrafted K=1 (B=1) -> K=3 (B=3):   U =   8.0 ->  21.6 experts/L (2.69x MoE HBM reads!)
+    Drafted   K=1 (B=8) -> K=3 (B=24):  U =  47.8 -> 104.5 experts/L (2.19x MoE HBM reads!)
+    PRO6000-TP2 | Undrafted K=1->3:  4.95 ->  7.19 ms (1.45x latency/step, MoE=4428 MB/GPU = 34.6x L2)
+    PRO6000-TP2 | Drafted   K=1->3: 11.55 -> 21.03 ms (1.82x latency/step, MoE=42.95 GB/step)
+    Spark-TP2   | Undrafted K=1->3: 24.74 -> 41.97 ms (1.70x latency/step, MoE=5251 MB/GPU = 218.8x L2)
+    Spark-TP2   | Drafted   K=1->3: 75.42 -> 147.83 ms (1.96x latency/step, MoE=50.94 GB/step)
+
+  [Inkling-2-Mini 128E top-8, 24 physical layers, L6-17 looped x3]
+    Per-visit K=1 -> K=3: U = 8.0 -> 20.2 (2.53x); 3-loop physical union = 20.2 -> 44.1 / 128E (34.5% pool)
+    1x PRO6000: K=1 3.06 ms (327 tok/s) -> K=3 4.45 ms (1.45x latency, 675 agg tok/s)
+    1x Spark:   K=1 17.59 ms (57 tok/s) -> K=3 26.70 ms (1.52x latency, 112 agg tok/s)
+  => VERDICT EXP-043: HARD KILL on Inkling-2-Small (union explodes 2.2-2.7x, obliterating batch
+     amortization & thrashing L2 32x+); MARGINAL on Mini (smaller 128E pool + higher dense/launch share).
+
+================================================================================================
+2. EXP-044: SURGICAL L40-47 PRECISION REALLOCATION vs UNIFORM 2.45 BPW KILL
+================================================================================================
+  Config                                     | AvgBPW |  TotVRAM | PRO6000 Free | 1M INT4 | 1M Delta | B1 MoE d%
+  ------------------------------------------------------------------------------------------------------------
+  Baseline 2.1528 bpw (all 48L)              | 2.1528 | 158.13 G |     +29.87 G |   3.32x |    6.64x |    -0.00%
+  Uniform 2.45 bpw (KILL TEST)               | 2.4500 | 178.44 G |      +9.56 G |   1.06x |    2.12x |   +13.81%
+  Surgical L40-47 @ 2.75 bpw (+0.60 tail)    | 2.2523 | 164.93 G |     +23.07 G |   2.56x |    5.13x |    +4.62%
+  Surgical L40-47 @ 3.00 bpw (+0.85 tail)    | 2.2940 | 167.78 G |     +20.22 G |   2.25x |    4.49x |    +6.56%
+  Spark Baseline 2.55 bpw (all 48L)          | 2.5500 | 185.28 G |      +2.72 G |   0.30x |    0.61x |   +18.45%
+
+  PRO6000 B=1 decode step: base=4.957 ms | unif2.45=5.137 ms (+3.63%) | L40-47@2.75=5.017 ms (+1.22%) | L40-47@3.00=5.042 ms (+1.73%)
+  Delta-KV funding check: 2x 1M slots INT4 (18.0 GiB) -> Delta-KV (9.0 GiB) frees +9.0 GiB,
+  fully funding L40-47 @ 3.00 bpw (+9.65 GiB) while keeping >=2.2x 1M INT4 slots (4.5x Delta-KV)!
+  => VERDICT EXP-044: UNIFORM 2.45 bpw KILLED on PRO6000 (leaves only 9.56 GiB = 1.06x 1M slot, OOM at C=2);
+     SURGICAL L40-47 @ 2.75-3.00 bpw PASSES (targets exact 8 native-MXFP8 layers for only +1.22%..+1.73% B=1 step time).
+
+================================================================================================
+3. EXP-045: 128 MB L2 CAPACITY KILL ON INKLING-2-SMALL (594B)
+================================================================================================
+  PRO 6000 (128 MB L2/GPU): B=1 MoE pass = 1643.5 MB/GPU = 12.84x L2 capacity!
+    Max experts fitting in 100% of L2: 29 / 18,432 layer-experts (0.60 E/layer)
+    Pinned L2 upper-bound hit: 4.37% (MC top-8 w/o repl, s=0.85) | 5.94%-6.94% (Zipf s=0.85..0.90 mass)
+    Realistic LRU cross-token hit rate: 0.00% (12.84x L2 thrash per token)
+  DGX Spark (24 MB L2/node): B=1 MoE pass = 1949.3 MB/node = 81.22x L2 capacity!
+    Max experts fitting in 100% of L2: 4 / 18,432 layer-experts => Pinned L2 upper-bound hit: 0.60%
+  => VERDICT EXP-045: HARD KILL on 594B (1643.5 MB = 12.84x L2, 4.37%-6.94% theoretical
+     Zipf pinning ceiling, 0% LRU hit; pinning L2 also starves attention/activation working set).
+
+================================================================================================
+4. EXP-046: 300W MAX-Q THERMAL BANKING (P ~ f^2.45) + ZERO-SPIN P2P + c=128+1 PIGGYBACK
+================================================================================================
+  [4A. 300W Max-Q Thermal Banking Physics (Anchored to Bench 1 Telemetry)]
+    Empirical Bench 1 clocks: 2,340 MHz light -> 2,182 MHz under 300 W FP8 cap (-6.8% droop)
+    Empirical Bench 1 power:  21.6 W zero-spin P2P vs ~200 W busy-spin P2P vs 302.5 W sustained FP8
+    CommFrac |  SpinW | ZeroSpinW | BankedW | P_comp_new | FreqLift |  EffClock
+    --------------------------------------------------------------------------
+         10% |   200W |     21.6W | + 17.8W |    330.9 W | +  4.39% |   2278 MHz
+         18% |   200W |     21.6W | + 32.1W |    361.1 W | +  7.24% |   2340 MHz
+         25% |   200W |     21.6W | + 44.6W |    392.8 W | +  7.24% |   2340 MHz
+         35% |   200W |     21.6W | + 62.4W |    449.9 W | +  7.24% |   2340 MHz
+    NOTE: Clock lift boosts compute-bound prefill / FP8 verify (M>=32) & SIMT ALU kernels;
+          pure GDDR7-bound B=1 sweeps see 0% BW lift (GDDR7 clock fixed), only -25..60W lower power.
+
+  [4B. c=128+1 Chunked-Prefill + Decode MoE Piggybacking (Inkling-2-Small 384E top-8)]
+    Uniform routing:            U(128) = 358.06 -> U(129) = 358.60 (+0.54 E/layer)
+    Zipf(0.85) analytical:      U(128) = 282.88 -> U(129) = 283.72 (+0.84 E/layer)
+    Zipf(0.85)+corr MC (2000x): U(128) = 261.89 -> +1 ind decode adds +1.05 E/layer (-86.9% vs 8.0 E standalone!)
+    PRO6000-TP2: Marginal decode MoE cost drops from 8.00E to +1.05E -> saves 2856 MB (1.13 ms/tok)!
+    Spark-TP2  : Marginal decode MoE cost drops from 8.00E to +1.05E -> saves 3387 MB (8.79 ms/tok)!
+  => VERDICT EXP-046: PASS (Zero-spin P2P recovers +4.4..7.2% Max-Q clock during compute-bound steps;
+     c=128+1 piggybacking adds only +0.84E analytical / +1.05E ind-MC (-89.5% / -86.9% MoE reads)!).
+
+================================================================================================
+5. EXP-047: LIVE-ROUTER CAUSAL MoE TRIM (VERIFY SPEEDUP vs TRUE NET TOK/S)
+================================================================================================
+
+  [Suffix N=16 (p_tok=0.80, E[tau]=3.88)]  B_full=17 (U=87.4E) | B_cons~7.4 (U_avg=54.8E) | B_aggr~5.7 (U_avg=50.9E)
+    PRO6000-TP2 | Full: v=18.12ms, net= 268.9 tok/s | Cons(98.5% tau): v=12.67ms (1.43x ver), net= 379.5 (+41.1%) | Aggr(91% tau): v=12.02ms (1.51x ver), net= 375.8 (+39.7%)
+    Spark-TP2   | Full: v=125.79ms, net=  38.8 tok/s | Cons(98.5% tau): v=84.25ms (1.49x ver), net=  57.3 (+47.5%) | Aggr(91% tau): v=79.27ms (1.59x ver), net=  57.2 (+47.3%)
+
+  [DSpark N=7  (p_tok=0.76, E[tau]=2.67)]  B_full=8 (U=49.0E) | B_cons~6.2 (U_avg=41.3E) | B_aggr~4.5 (U_avg=37.3E)
+    PRO6000-TP2 | Full: v=11.74ms, net= 279.7 tok/s | Cons(98.5% tau): v=10.46ms (1.12x ver), net= 306.1 ( +9.5%) | Aggr(91% tau): v= 9.78ms (1.20x ver), net= 306.6 ( +9.6%)
+    Spark-TP2   | Full: v=76.90ms, net=  44.0 tok/s | Cons(98.5% tau): v=67.14ms (1.15x ver), net=  49.3 (+11.9%) | Aggr(91% tau): v=61.94ms (1.24x ver), net=  50.0 (+13.6%)
+  => VERDICT EXP-047: STRONG PASS on Suffix N=16 (+25..40% net tok/s on both HW); MODEST PASS (+6..14%)
+     on DSpark N=7 ONLY if E[tau] retention stays >=97% (over-trimming clips accepted tokens & hurts net tok/s).
+
+================================================================================================
+6. EXP-048: ASYNC PCIe5 TAIL-8 RESIDUAL-EXL3 CASCADE (L40-47) — DUAL-REGIME CHECK
+================================================================================================
+  PRO6000 TP=2 L0-39 overlap window: B=1 -> 4.13 ms (full step 4.95 ms) | B=8 -> 9.78 ms (full step 11.74 ms, U=49.0E/L)
+  Transfer regimes: Optimistic 2xPCIe5 = 110.0 GB/s | Measured EXP-027 DDR5-16T = 43.51 GB/s | Pipelined = 38.34 GB/s
+
+  Workload (L40-47 Residual)           |    Bytes |  110 GB/s | 43.51 GB/s | 38.34 GB/s |   Net tok/s (Opt / DDR5)
+  ----------------------------------------------------------------------------------------------------------------
+  B=1 All-8E (+1.00 bpw)               |  254.8MB |    2.32ms |     5.86ms |     6.65ms | 201.8 / 149.7 (base 201.8)
+  B=1 All-8E (+0.85 bpw)               |  216.6MB |    1.97ms |     4.98ms |     5.65ms | 201.8 / 172.3 (base 201.8)
+  B=1 Top-2E (+1.00 bpw)               |   63.7MB |    0.58ms |     1.46ms |     1.66ms | 201.8 / 201.8 (base 201.8)
+  B=8 All-U  (+1.00 bpw)               | 1560.5MB |   14.19ms |    35.87ms |    40.70ms | 215.4 /  96.6 (base 287.0)
+  B=8 Top-2E (+1.00 bpw)               |  390.1MB |    3.55ms |     8.97ms |    10.18ms | 287.0 / 287.0 (base 287.0)
+
+  [CRITICAL DUAL-REGIME SURPRISE & SPARK CHECK]
+    1. Under optimistic 110 GB/s: B=1 All-8E (2.32 ms) fits inside L0-39 (4.13 ms), BUT B=8 All-U (14.19 ms vs 9.78 ms) STILL STALLS (287.0 -> 215.4 tok/s)!
+    2. Under REAL measured EXP-027 DDR5 cap (43.51 GB/s shared across both GPUs): B=1 All-8E takes 5.86 ms (>4.13 ms -> 201.8 to 149.7 tok/s, -25.8%)
+       and B=8 All-U takes 35.87 ms (40.70 ms pipelined!) -> COLLAPSES drafted decode from 287.0 to 96.6 tok/s (-66.3%)!
+    3. ONLY Top-2E sparse residual streaming survives 43.51 GB/s (B=1: 1.46 ms, B=8: 8.97 ms vs 9.78 ms window; 10.18 ms pipelined barely over window),
+       AND requires speculative cross-layer router prediction (real L40 router is unavailable until L39 finishes!).
+    4. On 2x DGX Spark (220 GiB unified LPDDR5X): L40-47 @ 3.0 bpw already fits in RAM (+9.65 GiB) -> PCIe cascade is N/A.
+  => VERDICT EXP-048: KILL for full All-8E / All-U streaming under measured 43.51 GB/s DDR5 cap;
+     ONLY Top-2E (+1 bpw) is bandwidth-feasible, and EXP-044 in-VRAM surgical L40-47 strictly dominates it!
+
+================================================================================================
+7. EXP-050: HYBRIDSEAL-Q4 (QWEN4-35B-A3B QSA SEALKV 3b/2b + INT6-EF GDN STATE)
+================================================================================================
+  [7A. Qwen4-35B-A3B Memory Footprint per Slot (1M Context = 1,048,576 tok)]
+    Mode                                       | 1M QSA+Idx |  GDN/slot |   Tot/1M | QSA+GDN Read/tok | C_max(1xPRO/1xSpk)
+    --------------------------------------------------------------------------------------------------------------------
+    BF16 QSA KV + FP32 GDN (Baseline)          |    20.31 G |    62.9MB |  20.37 G |         167.8 MB |      3 / 4     
+    FP8  QSA KV + BF16 GDN                     |    10.31 G |    31.5MB |  10.34 G |          83.9 MB |      6 / 8     
+    SealKV-3b (3.25b) + INT6-EF (chunk SRAM)   |     4.38 G |    14.0MB |   4.39 G |          36.5 MB |     15 / 19    
+    SealKV-3b (3.25b) + INT6-EF (4b res HBM)   |     4.38 G |    21.6MB |   4.40 G |          51.7 MB |     15 / 19    
+    SealKV-2b (2.25b) + INT6-EF (chunk SRAM)   |     3.12 G |    14.0MB |   3.14 G |          33.8 MB |     22 / 27    
+
+  [7B. Decode Bandwidth Savings (1x RTX PRO 6000 @ 1,520 GB/s vs 1x DGX Spark @ 232 GB/s)]
+    State+KV traffic/slot/tok: BF16+FP32 = 167.8 MB -> Seal3+INT6-EF = 36.5 MB (4.60x) | Seal2+INT6-EF = 33.8 MB (4.96x)
+    1x PRO 6000  (C=1): State+KV read time   0.13 ms ->  0.03 ms (saves  0.10 ms/step)
+    1x PRO 6000  (C=8): State+KV read time   1.04 ms ->  0.23 ms (saves  0.81 ms/step)
+    1x DGX Spark (C=1): State+KV read time   0.85 ms ->  0.18 ms (saves  0.67 ms/step)
+    1x DGX Spark (C=8): State+KV read time   6.81 ms ->  1.48 ms (saves  5.33 ms/step)
+  => VERDICT EXP-050: STRONG PASS (4.6x smaller 1M KV+state memory -> 15-19x concurrent 1M slots on 1 GPU/Spark;
+     cuts per-slot state+KV decode traffic 4.6x, saving 5.3 ms/step at C=8 on 1x Spark!).
+
+================================================================================================
+8. EXP-053: ZERO-RETRAIN FP8 KEY-CENTROID SPARSE INDEX SHARING (INKLING-2-SMALL 8 GLOBAL L)
+================================================================================================
+   Context | Full INT4 KV | 8L FP8 Idx | Sparse Fetch |  PRO6000 Full->Sp(8L/4L) |   Spark2 Full->Sp(8L/4L)
+  --------------------------------------------------------------------------------------------------------
+      128k |     1208.0MB |    17.30MB |      47.19MB |  0.47 -> 0.02 / 0.02 ms |  3.06 -> 0.16 / 0.14 ms
+      512k |     4831.8MB |    69.21MB |      47.19MB |  1.87 -> 0.05 / 0.03 ms | 12.25 -> 0.30 / 0.21 ms
+        1M |     9663.7MB |   138.41MB |      47.19MB |  3.74 -> 0.07 / 0.05 ms | 24.50 -> 0.47 / 0.30 ms
+
+  [CRITICAL NUANCE ON ZERO-RETRAIN CROSS-LAYER SHARING]
+    - Per-layer FP8 key-centroid index at 1M is ALREADY tiny: 138.4 MB (1.43% of 9.00 GiB KV) ->
+      slashing 1M KV decode stall from 3.74 ms -> 0.072 ms (52x) on PRO6000 and 24.50 ms -> 0.47 ms (52x) on Spark!
+    - Sharing indices 2-way across global layers (6 layers apart: L5->L11, ..., L41->L47) saves ONLY
+      0.027 ms on PRO6000 (0.18 ms on Spark) while risking cross-layer needle-recall drop (EXP-008 risk)!
+  => VERDICT EXP-053: PER-LAYER FP8 CENTROID INDEX IS A MASSIVE PASS (52x KV speedup @ 1M);
+     HARD CROSS-LAYER SHARING IS UNNECESSARY (0.027 ms gain not worth needle-recall risk).
+
+================================================================================================
+9. EXP-054: DENSE-FP8 + ELEVATED down_proj QUANT (QWEN4-35B-A3B vs INKLING-2-SMALL)
+================================================================================================
+  [Qwen4-35B-A3B: Dense-Dominated (69.7% Dense Active / 30.3% Routed MoE)]
+    Baseline (BF16 Dense + 4.5b MoE + State/KV):          5.347 GB/tok
+    EXP-054  (FP8 Dense  + 4.5b gu / 6.5b down + State):  3.237 GB/tok  => 1.652x (39.5% bytes saved!)
+    1x PRO 6000  B=1 decode:  214.2 ->  331.7 tok/s (1.55x speedup)
+    1x DGX Spark B=1 decode:   35.0 ->   56.4 tok/s (1.61x speedup)
+
+  [Inkling-2-Small (594B): MoE-Dominated (Attn dense = 19.3% of 16.413B active, MoE = 74.5%)]
+    vs BF16-Attn baseline:  11.655 -> 9.503 GB/tok (1.226x; +2b down_proj eats 32% of Attn-FP8 gain)
+    vs Prod 6.5b Attn base: 7.890 -> 8.068 GB/tok (0.978x; SLOWER even with lm_head->FP8!)
+  => VERDICT EXP-054: MASSIVE PASS (1.65x bytes, 1.54-1.61x B=1 tok/s) on dense-heavy Qwen4-35B-A3B;
+     LOW/NEGATIVE ROI on MoE-heavy Inkling-2-Small (Attn is only 19.3% of active and already 6.5 bpw in prod).
+
+================================================================================================
+ALL WAVE-5 UNIFIED PHYSICS INVARIANTS VERIFIED — EXIT 0
+================================================================================================
+
+################################################################################################
+# PART 2: python wave5_cpu_simulations.py (exit=0)
+################################################################################################
+
+================================================================================================
+WAVE-5 DETERMINISTIC CPU ALGORITHMIC SIMULATIONS (SEED=42)
+================================================================================================
+
+================================================================================================
+SIM A: EXP-047 LIVE-ROUTER CAUSAL MoE TRIM MONTE CARLO (2,000 ROUNDS, 384E TOP-8)
+================================================================================================
+  Built real 384E top-8 Zipf(0.85)+corr prefix pool (6,000 layers x 17 tokens) in 0.82 s
+    Pool check: U(1)=8.00, U(4)=27.44, U(8)=47.87, U(17)=82.94
+    Calibrated live-router detector AUC: L6=0.77, L12=0.87, L18=0.93
+
+  [Suffix Draft N=16 (code/reasoning spans, t_draft=0.05 ms)]  (True baseline E[tau]=4.577, E[emit]=5.577)
+   theta | B_eff |   U/L | HBM_GB | E[tau] |  Ret% |  PRO6000 Ver(x) -> Net tok/s |  Spark2 Ver(x) -> Net tok/s
+  ------------------------------------------------------------------------------------------------------------
+    0.00 | 17.00 |  82.9 |  34.07 |  4.577 | 100.0% | 17.40ms (1.00x) -> 319.6 ( +0.0%) | 120.2ms (1.00x) -> 46.4 ( +0.0%)
+    0.01 |  9.62 |  53.5 |  21.98 |  4.524 | 98.9% | 12.50ms (1.39x) -> 440.4 (+37.8%) |  82.6ms (1.45x) -> 66.8 (+44.0%)
+    0.03 |  8.81 |  49.8 |  20.46 |  4.405 | 96.3% | 11.88ms (1.46x) -> 453.0 (+41.8%) |  77.9ms (1.54x) -> 69.3 (+49.4%)
+    0.05 |  8.38 |  47.8 |  19.64 |  4.303 | 94.0% | 11.55ms (1.51x) -> 457.2 (+43.1%) |  75.4ms (1.59x) -> 70.3 (+51.5%)
+    0.10 |  7.75 |  44.8 |  18.40 |  4.082 | 89.2% | 11.05ms (1.57x) -> 458.0 (+43.3%) |  71.5ms (1.68x) -> 71.0 (+53.0%)
+    0.15 |  7.32 |  42.7 |  17.52 |  3.874 | 84.7% | 10.70ms (1.63x) -> 453.7 (+41.9%) |  68.8ms (1.75x) -> 70.8 (+52.5%)
+    0.25 |  6.66 |  39.4 |  16.17 |  3.465 | 75.7% | 10.15ms (1.71x) -> 437.8 (+37.0%) |  64.6ms (1.86x) -> 69.0 (+48.8%)
+    0.40 |  5.86 |  35.1 |  14.41 |  2.821 | 61.6% |  9.44ms (1.84x) -> 402.7 (+26.0%) |  59.2ms (2.03x) -> 64.5 (+39.0%)
+    0.60 |  4.95 |  29.9 |  12.30 |  2.002 | 43.7% |  8.59ms (2.03x) -> 347.5 ( +8.7%) |  52.7ms (2.28x) -> 56.9 (+22.8%)
+  => PARETO OPTIMUM [Suffix Draft N=16]: PRO6000 peaks at theta=0.10 (458.0 tok/s, +43.3%); Spark2 peaks at theta=0.10 (71.0 tok/s, +53.0%)
+
+  [DSpark Parallel Draft N=7 (t_draft=1.50 ms PRO6000 / 7.20 ms Spark)]  (True baseline E[tau]=2.901, E[emit]=3.901)
+   theta | B_eff |   U/L | HBM_GB | E[tau] |  Ret% |  PRO6000 Ver(x) -> Net tok/s |  Spark2 Ver(x) -> Net tok/s
+  ------------------------------------------------------------------------------------------------------------
+    0.00 |  8.00 |  47.9 |  19.66 |  2.901 | 100.0% | 11.55ms (1.00x) -> 298.9 ( +0.0%) |  75.5ms (1.00x) -> 47.2 ( +0.0%)
+    0.01 |  6.33 |  39.3 |  16.16 |  2.897 | 99.8% | 10.14ms (1.14x) -> 334.8 (+12.0%) |  64.6ms (1.17x) -> 54.3 (+15.0%)
+    0.03 |  5.88 |  36.9 |  15.16 |  2.877 | 99.2% |  9.74ms (1.19x) -> 345.1 (+15.4%) |  61.5ms (1.23x) -> 56.4 (+19.6%)
+    0.05 |  5.61 |  35.5 |  14.59 |  2.837 | 97.8% |  9.50ms (1.22x) -> 348.7 (+16.7%) |  59.7ms (1.26x) -> 57.3 (+21.5%)
+    0.10 |  5.16 |  33.1 |  13.58 |  2.712 | 93.5% |  9.10ms (1.27x) -> 350.2 (+17.2%) |  56.6ms (1.33x) -> 58.2 (+23.2%)
+    0.15 |  4.85 |  31.4 |  12.88 |  2.575 | 88.8% |  8.82ms (1.31x) -> 346.6 (+16.0%) |  54.4ms (1.39x) -> 58.0 (+22.9%)
+    0.25 |  4.36 |  28.6 |  11.75 |  2.278 | 78.5% |  8.36ms (1.38x) -> 332.4 (+11.2%) |  50.9ms (1.48x) -> 56.4 (+19.4%)
+    0.40 |  3.78 |  25.3 |  10.38 |  1.833 | 63.2% |  7.81ms (1.48x) -> 304.3 ( +1.8%) |  46.7ms (1.62x) -> 52.6 (+11.3%)
+    0.60 |  3.12 |  21.3 |   8.74 |  1.247 | 43.0% |  7.15ms (1.62x) -> 259.8 (-13.1%) |  41.6ms (1.81x) -> 46.0 ( -2.5%)
+  => PARETO OPTIMUM [DSpark Parallel D]: PRO6000 peaks at theta=0.10 (350.2 tok/s, +17.2%); Spark2 peaks at theta=0.10 (58.2 tok/s, +23.2%)
+
+================================================================================================
+SIM B: EXP-050 GATED DELTANET RECURRENT STATE ERROR-FEEDBACK (T=4,096, d=64)
+================================================================================================
+  Recurrence: S_t = alpha_t * S_{t-1}(I - beta_t k k^T) + beta_t v k^T | T=4096, d=64, M=24 KV pairs (256-way recall)
+  Method                             | RelL2@4k | MeanRelL2 |   OutCos | Recall All |   Early/Mid/Late |  KeyCos
+  ------------------------------------------------------------------------------------------------------------
+  1. FP32 Reference                  |  0.0000  |   0.0000  |  1.00000 |    100.0%  |  100/100/100%   |  0.9880
+  1b. BF16 Reference                 |  0.0832  |   0.0601  |  0.99876 |    100.0%  |  100/100/100%   |  0.9456
+  2. Naive INT8 (no EF)              |  0.0883  |   0.0795  |  0.99593 |     87.5%  |   62/100/100%   |  0.8022
+  3. Naive INT6 (no EF)              |  0.2873  |   0.2601  |  0.96176 |     79.2%  |   38/100/100%   |  0.6963
+  4. EXP-050 1st-Order EF INT8       |  0.0060  |   0.0060  |  0.99998 |    100.0%  |  100/100/100%   |  0.9857
+  5. EXP-050 1st-Order EF INT6       |  0.0243  |   0.0247  |  0.99959 |    100.0%  |  100/100/100%   |  0.9505
+  5b. EXP-050 EF INT6 + 4b Residual  |  0.0363  |   0.0348  |  0.99920 |    100.0%  |  100/100/100%   |  0.9120
+
+  [SIM B KEY FINDINGS (0.69 s)]
+    - Naive INT6 collapses over 4,096 steps: Rel L2 error explodes to 0.2873,
+      destroying Early/Mid associative recall (38% / 100%, overall 79.2%) due to dead-zone update stalling!
+    - Naive INT8 also suffers severe long-range drift (overall recall 87.5%, Early 62%).
+    - Store-Time 1st-Order Error-Feedback (EXP-050) COMPLETELY RESCUES BOTH INT8 & INT6:
+      * EF-INT8 achieves 100.0% recall (Rel L2 0.0060)!
+      * EF-INT6 achieves 100.0% recall (Rel L2 0.0243) — beating Naive INT8 by a huge margin!
+      * Even compact EF-INT6 + 4-bit residual achieves 100.0% recall (Rel L2 0.0363)!
+
+================================================================================================
+ALL WAVE-5 CPU SIMULATIONS COMPLETED & PASSED IN 1.53 s — EXIT 0
+================================================================================================

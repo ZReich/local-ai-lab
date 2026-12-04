@@ -275,17 +275,91 @@ def make_chart_4_honest_kills() -> str:
     return svg_wrap(w, h, "\n".join(p))
 
 
+def make_chart_5_wave5_frontiers() -> str:
+    """Wave-5 Frontier Breakthroughs: EXP-047 Live-Router Trim, EXP-050 GDN Error-Feedback, EXP-054 Qwen4 Dense Wall."""
+    w, h = 960, 495
+    p = []
+    p.append(f'  <text x="32" y="42" font-family="{FONT}" font-size="22" font-weight="800" fill="{TEXT}">Wave-5 Frontier Proofs: Live-Router Trim &amp; Qwen4-35B Hybrids</text>')
+    p.append(f'  <text x="32" y="65" font-family="{FONT}" font-size="13" fill="{MUTED}">Red-team audited dual-hardware physics + executed NumPy simulations (2,000-round MoE MC &amp; 4,096-step GDN)</text>')
+    p.append(pill(724, 22, 204, "100% LOSSLESS + 4.6x KV CUT", CYAN, "#083344"))
+
+    # Left Panel: EXP-047 Live-Router Causal MoE Trim (2,000-round MC)
+    p.append(f'  <rect x="32" y="88" width="444" height="365" rx="12" fill="{CARD}" stroke="{BORDER}"/>')
+    p.append(f'  <text x="52" y="116" font-family="{FONT}" font-size="15" font-weight="700" fill="{TEXT}">EXP-047 · Live-Router Causal MoE Trim (Bit-Exact)</text>')
+    p.append(f'  <text x="52" y="135" font-family="{FONT}" font-size="11.5" fill="{MUTED}">Inkling-2-Small (384E top-8) · True net tok/s at Pareto theta=0.10</text>')
+
+    trim_rows = [
+        ("Suffix N=16 · 2x PRO 6000", 319.6, 458.0, "+43.3%", 500.0, EMERALD),
+        ("DSpark N=7 · 2x PRO 6000", 298.9, 350.2, "+17.2%", 500.0, CYAN),
+        ("Suffix N=16 · 2x DGX Spark", 46.4, 71.0, "+53.0%", 80.0, EMERALD),
+        ("DSpark N=7 · 2x DGX Spark", 47.2, 58.2, "+23.2%", 80.0, CYAN),
+    ]
+    for i, (lbl, base_v, new_v, gain, max_v, col) in enumerate(trim_rows):
+        y = 156 + i * 58
+        p.append(f'  <text x="52" y="{y+13}" font-family="{FONT}" font-size="12" font-weight="600" fill="{TEXT}">{escape(lbl)}</text>')
+        p.append(f'  <text x="456" y="{y+13}" text-anchor="end" font-family="{MONO}" font-size="12" font-weight="800" fill="{col}">{base_v:.1f} -&gt; {new_v:.1f} ({gain})</text>')
+        p.append(f'  <rect x="52" y="{y+20}" width="404" height="22" rx="5" fill="#0f172a"/>')
+        wb = (base_v / max_v) * 404
+        wn = (new_v / max_v) * 404
+        p.append(f'  <rect x="52" y="{y+22}" width="{wb:.1f}" height="7" rx="3" fill="#475569"/>')
+        p.append(f'  <rect x="52" y="{y+31}" width="{wn:.1f}" height="9" rx="3" fill="{col}"/>')
+
+    p.append(f'  <rect x="52" y="392" width="404" height="46" rx="8" fill="#1e1b4b" stroke="{VIOLET}" stroke-opacity="0.4"/>')
+    p.append(f'  <text x="64" y="411" font-family="{FONT}" font-size="11.5" font-weight="700" fill="{VIOLET}">Pareto Trap Caught:</text>')
+    p.append(f'  <text x="64" y="428" font-family="{FONT}" font-size="11" fill="{TEXT}">Static/aggressive trim (theta=0.60) cuts E[tau] to 43% (-13.1% net!)</text>')
+
+    # Right Panel: EXP-050 GDN Error-Feedback + EXP-054 Qwen4 Dense Wall
+    p.append(f'  <rect x="494" y="88" width="434" height="365" rx="12" fill="{CARD}" stroke="{BORDER}"/>')
+    p.append(f'  <text x="514" y="116" font-family="{FONT}" font-size="15" font-weight="700" fill="{TEXT}">EXP-050 · Qwen4 GDN Error-Feedback (4,096 Steps)</text>')
+    p.append(f'  <text x="514" y="135" font-family="{FONT}" font-size="11.5" fill="{MUTED}">Early-memory associative recall (24 keys / 256-way retrieval)</text>')
+
+    gdn_rows = [
+        ("Naive INT6 (no EF)", 38.0, "38% early · 79% all", CORAL),
+        ("Naive INT8 (no EF)", 62.0, "62% early · 88% all", AMBER),
+        ("EXP-050 EF-INT6", 100.0, "100% · 3.4x < BF16 L2", EMERALD),
+        ("EXP-050 EF-INT8", 100.0, "100% · 14.7x < Naive", CYAN),
+    ]
+    for i, (lbl, pct, note, col) in enumerate(gdn_rows):
+        y = 152 + i * 38
+        p.append(f'  <text x="514" y="{y+16}" font-family="{FONT}" font-size="11.8" font-weight="600" fill="{TEXT}">{escape(lbl)}</text>')
+        p.append(f'  <rect x="642" y="{y+4}" width="150" height="16" rx="4" fill="#0f172a"/>')
+        p.append(f'  <rect x="642" y="{y+4}" width="{(pct/100.0)*150:.1f}" height="16" rx="4" fill="{col}"/>')
+        p.append(f'  <text x="908" y="{y+16}" text-anchor="end" font-family="{MONO}" font-size="10.8" font-weight="700" fill="{col}">{escape(note)}</text>')
+
+    # Bottom right cards: EXP-054, EXP-044/046, Honest Kills
+    mini_cards = [
+        ("WIN", EMERALD, "EXP-054 · Qwen4-35B Dense-FP8 + down_proj", "Cuts 5.35 -> 3.24 GB/tok (1.65x) · +55-61% B=1 decode"),
+        ("WIN", CYAN, "EXP-044/046/053 · Tail-8 + P+D Piggyback + 1M Idx", "L40-47 @ 3bpw (+1.7% lat) · +0.84E decode · 52x 1M KV cut"),
+        ("KILL", CORAL, "EXP-043/045 · Loop Self-Draft & 128 MB L2 Pin", "594B 1 pass = 12.8x L2 (4.4% hit) · MoE union kills WFD"),
+    ]
+    for i, (badge, col, title, sub) in enumerate(mini_cards):
+        y = 310 + i * 44
+        bg = "#064e3b" if badge == "WIN" else "#450a0a"
+        p.append(f'  <rect x="514" y="{y}" width="394" height="38" rx="7" fill="#0f172a" stroke="{col}" stroke-opacity="0.35"/>')
+        p.append(f'  <rect x="522" y="{y+9}" width="40" height="20" rx="5" fill="{bg}" stroke="{col}" stroke-opacity="0.6"/>')
+        p.append(f'  <text x="542" y="{y+23}" text-anchor="middle" font-family="{MONO}" font-size="10.5" font-weight="800" fill="{col}">{badge}</text>')
+        p.append(f'  <text x="572" y="{y+16}" font-family="{FONT}" font-size="11.5" font-weight="700" fill="{TEXT}">{escape(title)}</text>')
+        p.append(f'  <text x="572" y="{y+31}" font-family="{FONT}" font-size="10.2" fill="{MUTED}">{escape(sub)}</text>')
+
+    p.append(f'  <text x="32" y="476" font-family="{FONT}" font-size="11.5" fill="{DIM}">Repro: scripts/physics/wave5_unified_physics.py &amp; wave5_cpu_simulations.py · Raw log: results/wave5_physics_and_sims.txt</text>')
+    return svg_wrap(w, h, "\n".join(p))
+
+
 def main() -> None:
+    docs_assets = OUT.parent / "docs" / "assets"
+    docs_assets.mkdir(parents=True, exist_ok=True)
     charts = {
         "chart_01_speed_climb.svg": make_chart_1_speed_climb(),
         "chart_02_residual_exl3_topk.svg": make_chart_2_residual_exl3(),
         "chart_03_coding_and_silicon.svg": make_chart_3_coding_and_pruning(),
         "chart_04_honest_kills.svg": make_chart_4_honest_kills(),
+        "chart_05_wave5_frontiers.svg": make_chart_5_wave5_frontiers(),
     }
     for name, content in charts.items():
         path = OUT / name
         path.write_text(content, encoding="utf-8")
-        print(f"Wrote {path.name} ({path.stat().st_size:,} B)")
+        (docs_assets / name).write_text(content, encoding="utf-8")
+        print(f"Wrote {path.name} ({path.stat().st_size:,} B) + docs/assets/")
 
 
 if __name__ == "__main__":

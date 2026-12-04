@@ -120,14 +120,21 @@ Publishing dead ends saves everybody time. Every one of these sounded great on p
 
 ---
 
-## What We Are Testing Next (Wave 4)
+## What We Are Testing Next (Wave 4 & Wave 5 Frontier Proofs)
 
-Our next round of scripts targets two things most inference benchmarks ignore:
+We keep testing brand-new architectures (like day-0 `Qwen4-35B-A3B`) and untried ideas for `Inkling-2-Small` with deterministic dual-hardware physics and CPU simulations before burning GPU hours:
 
-1. **Higher accuracy in less wall-clock time (`EXP-038` + `EXP-037`):** A tiny L2-cached test-time prompt tweak (0.09 ms, zero weight edits) paired with router-churn steering to cut wasted overthinking by 20% to 30%, plus racing 3 parallel streams on shared prefix KV so the fastest correct path wins.
-2. **2x faster 1M-token prompt reading (`EXP-040` + `EXP-042`):** Reusing `EXP-009` page anchors as a near-free block-sparse attention filter and skipping MoE FFN on redundant middle-layer tokens with zero KV cache holes.
+![Wave-5 Frontier Proofs: Live-Router Trim and Qwen4-35B Hybrids](assets/chart_05_wave5_frontiers.svg)
 
-Deterministic physics models for both are already in [scripts/physics/](scripts/physics/).
+1. **Live-Router Causal MoE Trim (`EXP-047`, 100% Bit-Exact Lossless):** Inspecting the live router at layers 6, 12, and 18 and causally dropping low-odds tail draft tokens boosts true net throughput by **+43.3% on `2x RTX PRO 6000`** (`319.6 -> 458.0 tok/s`) and **+53.0% on `2x DGX Spark`** (`46.4 -> 71.0 tok/s`) on 16-token suffix drafts in a 2,000-round Monte Carlo (`+17.2% / +23.2%` on 7-token `DSpark`), while catching the Pareto trap where aggressive fixed trimming goes `-13.1%` negative.
+   - Plain-English story: [writeups/07-wave5-live-router-trim-and-tail-precision.md](writeups/07-wave5-live-router-trim-and-tail-precision.md)
+2. **Day-0 `Qwen4-35B-A3B` Speed & Memory Fixes (`EXP-050` + `EXP-054`):** Official FP8/NVFP4 checkpoints leave 70% to 89% of active decode traffic in BF16 dense weights (`EXP-054` cuts `5.35 -> 3.24 GB/tok` = **1.65x**), and vLLM's `nvfp4` KV crashes on `sm_121` DGX Spark. In a 4,096-step Gated DeltaNet simulation, naive 6-bit state crashed early-memory recall to **38%**, while our first-order error-feedback 6-bit state (`EXP-050`) hit **100.0% recall** (`3.4x` lower error than BF16) and paired with 3-bit `SealKV` shrinks a 1M-token slot from **`20.37 GiB` to `4.39 GiB` (`4.6x`)**.
+   - Plain-English story: [writeups/06-qwen4-35b-and-hybrid-serving.md](writeups/06-qwen4-35b-and-hybrid-serving.md)
+3. **Surgical Tail-8 Precision (`EXP-044`), Mixed P+D Piggybacking (`EXP-046`) & 1M Sparse Index (`EXP-053`):** Upgrading only `Inkling-2-Small`'s 8 native-MXFP8 tail layers (`L40-47`) to `2.75-3.00 bpw` costs only `+1.2%..+1.7%` decode latency; piggybacking decode onto 128-token prefill chunks adds only `+0.84` extra experts/layer (near-free concurrent decode); and RoPE-safe FP8 sparse indexing cuts 1M global-KV reads `8.3x-52x`.
+4. **Two Wave-5 Kills Caught Before Writing CUDA:** Pinning hot experts in Blackwell's 128 MB L2 (`EXP-045`, killed: 1 pass of 594B = `1,643 MB` = `12.8x` L2, `4.4%` max hit) and `K=1 -> K=3` loop self-drafting on sparse MoE (`EXP-043`, killed: `Small` is 48 unlooped layers, and on looped `Mini` sparse expert union breaks dense speedup claims).
+5. **Wave-4 Intelligence & Long-Context Queue (`EXP-037..042`):** Prefix-shared `B=3` parallel reasoning race, `0.09 ms` L2 prompt tweak + overthinking brake, anchor block-sparse 1M prefill, and middle-layer MoE token skipping with intact KV.
+
+Deterministic physics & simulation scripts live in [scripts/physics/](scripts/physics/) (raw Wave-5 log: [results/wave5_physics_and_sims.txt](results/wave5_physics_and_sims.txt)).
 
 ---
 
