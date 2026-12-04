@@ -1,0 +1,68 @@
+{
+  "1_Real_Python_Refactor": {
+    "sam16_base": {
+      "tokens": 2389,
+      "steps": 394,
+      "tok_per_step": 6.063,
+      "us_per_step": 5.0
+    },
+    "superstack_k16": {
+      "tokens": 2389,
+      "steps": 155,
+      "tok_per_step": 15.413,
+      "us_per_step": 7.1
+    },
+    "superstack_k32": {
+      "tokens": 2389,
+      "steps": 88,
+      "tok_per_step": 27.148,
+      "us_per_step": 11.5
+    },
+    "gain_k16_pct": 154.2,
+    "gain_k32_pct": 347.8
+  },
+  "2_JSON_20Row_Array": {
+    "sam16_base": {
+      "tokens": 541,
+      "steps": 311,
+      "tok_per_step": 1.74,
+      "us_per_step": 1.1
+    },
+    "superstack_k16": {
+      "tokens": 541,
+      "steps": 236,
+      "tok_per_step": 2.292,
+      "us_per_step": 1.9
+    },
+    "superstack_k32": {
+      "tokens": 541,
+      "steps": 236,
+      "tok_per_step": 2.292,
+      "us_per_step": 1.8
+    },
+    "gain_k16_pct": 31.7,
+    "gain_k32_pct": 31.7
+  },
+  "3_Concurrent_C3_Hive": {
+    "sam16_base": {
+      "tokens": 1262,
+      "steps": 1040,
+      "tok_per_step": 1.213,
+      "us_per_step": 1.0
+    },
+    "superstack_k16": {
+      "tokens": 1262,
+      "steps": 384,
+      "tok_per_step": 3.286,
+      "us_per_step": 2.6
+    },
+    "superstack_k32": {
+      "tokens": 1262,
+      "steps": 384,
+      "tok_per_step": 3.286,
+      "us_per_step": 2.9
+    },
+    "gain_k16_pct": 170.9,
+    "gain_k32_pct": 170.9
+  }
+}

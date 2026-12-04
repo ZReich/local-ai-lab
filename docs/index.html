@@ -509,15 +509,15 @@
     <div class="card">
       <div class="card-head">
         <div>
-          <h2>Every Experiment: 17 Proven GPU Wins, 11 Honest Kills, 17 Ready Next (146 Audited)</h2>
-          <div class="meta">Tested on real weights and real GPUs before writing production C++ or CUDA. Flip Plain English / Engineer Mode up top anytime.</div>
+          <h2>Every Experiment: 20 Proven GPU Wins, 13 Honest Kills, 17 Ready Next (161 Audited + 60 Queued)</h2>
+          <div class="meta">Tested on real weights and real GPUs before writing production C++ or CUDA. Track all 75 Wave-11 ideas in <a href="https://github.com/ZReich/local-ai-lab/blob/main/experiments/TESTING_QUEUE.md" target="_blank" rel="noopener">TESTING_QUEUE.md ↗</a>. Flip Plain English / Engineer Mode up top anytime.</div>
         </div>
       </div>
       <div class="controls-bar">
         <div class="filters" id="exp-filters">
-          <button class="fbtn active" data-cat="all">All (45)</button>
-          <button class="fbtn" data-cat="win">Proven GPU Wins (17)</button>
-          <button class="fbtn" data-cat="kill">Honest Kills &amp; Holds (11)</button>
+          <button class="fbtn active" data-cat="all">All (50)</button>
+          <button class="fbtn" data-cat="win">Proven GPU Wins (20)</button>
+          <button class="fbtn" data-cat="kill">Honest Kills &amp; Holds (13)</button>
           <button class="fbtn" data-cat="next">Ready Next (17)</button>
         </div>
         <input class="search-input" id="exp-search" type="search" placeholder="Filter by keyword (e.g. Qwen4, GDN, H-Mend, CortexScrub, Spark)..." />
@@ -1163,6 +1163,60 @@ const EXPERIMENTS = [
     plain: "Uses a fixed-grid GPU work queue so EXP-047 Live-Router Trim and EXP-055 FSM Pruning can dynamically skip 20–40% of experts inside ONE captured CUDA graph with zero CPU-GPU sync stalls.",
     eng: "6 static buckets {1,2,4,6,12,18} + fixed-grid 188/48-CTA atomicAdd tile cursor; zero padded expert reads; TP=2 lockstep BAR1 / IBGDA graph capture.",
     links: [{ label: "PR Blueprint", path: "recipes/pr-blueprints-and-master-roadmap.md" }]
+  },
+  {
+    id: "EXP-162/165", cat: "win", badge: "ZOMBIE-SYNERGY WIN",
+    title: "4x Interior SWA Shrink (W=256+S64) & 1.75b Kill+Kill Needle-Triad Global KV",
+    metric: "4x SWA cut @ 100% Top-1 & Needle · 1.75b KV BEATS uniform 2.0b on every metric!",
+    plain: "Shrinking interior SWA windows 4x (1024 -> 256) with 64 sinks kept 100% Top-1 and 100% 2-hop Needle (even 8x W=128 held 100%!). And combining two previously killed KV ideas (EXP-132 V-Norm + EXP-134 Q-sharpen) split by head sensitivity literally beat uniform 2.0b KV on KL, Top-1, and Needle at 1.75 bpw — unlocking 1M context on 2x DGX Sparks!",
+    eng: "Real Inkling-2-Mini BF16: EXP-162 sanity W=16 KL=0.04997 (non-noop); W=256 S=64 KL=0.000627, 100.00% Top-1, 100% Needle (0.00899). EXP-165 Needle-Triad 1.75b (EXP-132 Low-LOHQ + EXP-134 b=+0.06 High-LOHQ + EXP-127 RoPE): KL=0.001789, 100.00% Top-1, 100% Needle (0.01622) vs uni-2.0b KL=0.001819, 99.65%, 95.0% Needle.",
+    links: [
+      { label: "Testing Queue", path: "experiments/TESTING_QUEUE.md" },
+      { label: "PR Blueprints", path: "recipes/wave11_tensorfold_pr_blueprints.md" },
+      { label: "Raw GPU Log", path: "results/wave11_zombie15.log" }
+    ]
+  },
+  {
+    id: "EXP-171/174", cat: "win", badge: "100% BIT-EXACT WIN",
+    title: "64-Bit Popcount Jaccard MoE Tile-Pack (-18.8% Experts) & Pure-CPU FSM-StackStem-SAM",
+    metric: "U_tile 28.54 -> 23.17 (-18.8%, vanilla routing!) · +10.0% pure-CPU SAM hits",
+    plain: "Rescued killed EXP-114 by replacing 1D sort with 64-bit Popcount Jaccard tile packing: cuts unique MoE experts per 8-token tile by 18.8% with zero output change and zero FREE_RIDE conflict! And gating killed EXP-123/124 strictly as pure-CPU copy_first fallbacks jumped close-tag precision from 4% -> 66.7% with 0 lost SAM hits.",
+    eng: "EXP-171 64-bit bitmask-popcount greedy M=8 tile-pack on vanilla routing (NO Gravity -> zero FREE_RIDE conflict): U_tile 28.54->23.17 (-18.8%, 100% bit-exact). EXP-174 pure-CPU copy_first fallback: 0 lost raw SAM hits (110 kept), STACK-CLOSE 4.0%->66.7%, +10.0% additive draft hits, 0 GPU sync.",
+    links: [
+      { label: "Testing Queue", path: "experiments/TESTING_QUEUE.md" },
+      { label: "PR Blueprints", path: "recipes/wave11_tensorfold_pr_blueprints.md" },
+      { label: "Raw GPU Log", path: "results/wave11_zombie15.log" }
+    ]
+  },
+  {
+    id: "EXP-168/169A", cat: "win", badge: "ZOMBIE-SYNERGY WIN",
+    title: "CodePulse-Escalate-V2 (82.6% 2b Errors @ 5%) & Margin-Gated Zero-Regression Delta",
+    metric: "82.6% 2b Top-1 errors caught @ 5% (95.7% @ 10%) · Regressions 38 -> 0",
+    plain: "Re-triggering killed EXP-144 with zero-FLOP p1-p2 margin caught 82.6% of all 2-bit Top-1 flips at just a 5% escalation budget (95.7% at 10%!), and margin-gating killed EXP-080 dropped regressions from 38 all the way down to zero.",
+    eng: "EXP-168 expanded 8-task 2b WHT128 eval: p1-p2 margin top-5% eliminates 82.6% Top-1 errors (vs 65.2% entropy; 95.7% @ 10%; 0-VRAM Super-K k=16 retry killed at -13%). EXP-169A margin-gated delta2 (<0.25, cnt>=2): regressions 38->0, rejections 39->37 (-5.1%).",
+    links: [
+      { label: "Testing Queue", path: "experiments/TESTING_QUEUE.md" },
+      { label: "Raw GPU Log", path: "results/wave11_zombie15.log" }
+    ]
+  },
+  {
+    id: "EXP-077/079/081/083", cat: "kill", badge: "LIVE TENSORFOLD KILL",
+    title: "Live sm_120 TensorFold Gate Kills: BUCKSTOP, SPLICE-GATE, PHOENIX & Expert-Gravity",
+    metric: "Live C++/Zig gate: -2.3% to -8.2% (DSpark sync + FREE_RIDE anti-synergy)",
+    plain: "Always test offline wins inside the real C++/Zig engine! Live sm_120 TensorFold proved DSpark is a 1-pass parallel 7-mask drafter, copy_first already skips DSpark on winning streaks, chances_on/held() adds a 0.4–0.7 ms CPU-GPU sync stall, and Gravity fights FREE_RIDE by keeping singletons alive.",
+    eng: "Live 594B TensorFold hardware gate (0 spills): EXP-079 BUCKSTOP (-2.7%..-3.7% JSON), EXP-081 SPLICE-GATE (-6.8%..-8.2%), EXP-083 PHOENIX (-2.3%..-4.1%, TreesNotBuilt + held() sync), EXP-077 Gravity (-2.9%..-6.3% DEC_GEO, S1 -15.6% due to FREE_RIDE anti-synergy). Filtered all future ideas strictly for zero-sync & FREE_RIDE safety.",
+    links: [{ label: "Experiment Archive", path: "experiments/README.md" }]
+  },
+  {
+    id: "EXP-163..176", cat: "kill", badge: "9 ZOMBIE KILLS",
+    title: "Zombie-Synergy Traps Caught: SURE + w^1.3 Double-Damping Collision & Held-Out Procrustes",
+    metric: "SURE + w^1.3 collided (+7.8% -> -2.1%!) · Procrustes R^2 fell 0.70 -> 0.315",
+    plain: "Testing combinations caught huge traps before writing CUDA: stacking SwiGLU-SURE (+7.8%) with Router-Power w^1.3 actually hurt (-2.1%) by over-damping the MoE branch (pick ONE, never both!), dynamic 54 MB L2 expert pinning was flat (-0.6%), and uniform 2.0b beat 2.25/1.75b splits cleanly.",
+    eng: "9 honest Zombie-Synergy kills: EXP-163 SURE+w^1.3 collision (+7.8% -> -2.1%); EXP-166 GhostPin-L2 -0.6% (L2-Pin is strictly for small static weights); EXP-164 lost Top-1 vs EXP-139; EXP-167 uni-2.0b beat 2.25/1.75b (-9.3%/-1.6%); EXP-175 held-out R^2 dropped 0.70->0.315; EXP-176 pure EXP-069 beat every alpha!=0; EXP-170/172/173 missed gates.",
+    links: [
+      { label: "Testing Queue", path: "experiments/TESTING_QUEUE.md" },
+      { label: "Raw GPU Log", path: "results/wave11_zombie15.log" }
+    ]
   },
   {
     id: "EXP-141/142/139", cat: "win", badge: "50-BLITZ TIER-S WIN",
