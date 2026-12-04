@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Zach's Local AI Lab — 594B Speed Tests &amp; Open Experiments</title>
-<meta name="description" content="Open local AI lab benchmarks on 2x NVIDIA RTX PRO 6000 Blackwell (300 W) and 2x DGX Spark GB10. 381.2 tok/s on a 594B model, plus 13 real-hardware experiments (7 wins, 6 honest kills)." />
+<meta name="description" content="Open local AI lab benchmarks on 2x NVIDIA RTX PRO 6000 Blackwell (300 W) and 2x DGX Spark GB10. 414.6 tok/s C3 &amp; 525-565 tok/s JSON on 594B Inkling-2-Small, 512K context &amp; 101.7 tok/s C3 on 2x Sparks, plus 9 installable TensorFold patches (0087-0095)." />
 <style>
   :root {
     --bg: #070a11;
@@ -312,7 +312,9 @@
       </div>
     </div>
     <div class="header-actions">
-      <a class="btn primary" href="https://github.com/ZReich/local-ai-lab" target="_blank" rel="noopener">GitHub Repo ↗</a>
+      <a class="btn primary" href="https://github.com/ZReich/local-ai-lab/tree/main/patches" target="_blank" rel="noopener">Patches 0087–0095 ↗</a>
+      <a class="btn" href="https://github.com/ZReich/local-ai-lab/blob/main/writeups/dual_cluster_speed_climb_report.md" target="_blank" rel="noopener">Full Report ↗</a>
+      <a class="btn" href="https://github.com/ZReich/local-ai-lab" target="_blank" rel="noopener">GitHub Repo ↗</a>
       <a class="btn" href="https://github.com/ZReich/local-ai-lab/blob/main/CREDITS.md" target="_blank" rel="noopener">Credits ↗</a>
     </div>
   </header>
@@ -335,11 +337,11 @@
   <section class="mpanel active" id="tab-speed">
     <div class="dopamine-banner">
       <div class="dopamine-top">
-        <h2>594B Inkling-2-Small Speed Climb — Real Local Silicon</h2>
+        <h2>594B Inkling-2-Small Speed Climb — Real Local Silicon (Patches 0087–0095 Live)</h2>
         <div style="display:flex; gap:7px; flex-wrap:wrap;">
-          <span class="pill win">6.15x faster than 2x DGX Spark</span>
+          <span class="pill win">2x Sparks: 512K Ctx · 101.7 C3 · 72.7 GEO (+45.8%)</span>
           <span class="pill good">100% Code · 90% Math</span>
-          <span class="pill purple">1M Context · 205k Needle PASS</span>
+          <span class="pill purple">1M Ctx (-4.48 GiB) · 135k/205k Needles PASS</span>
         </div>
       </div>
       <p class="dopamine-lead" id="speed-lead"></p>
@@ -347,22 +349,22 @@
         <div class="win-card">
           <div class="whead"><span class="wtitle">1x JSON Tool Calls</span><span class="pill good">+51.0%</span></div>
           <div class="wjump">525–565 tok/s</div>
-          <div class="wdesc" data-plain="Our EXP-031 JSON suffix fix shipped live as Patch 0094 (pure Zig, 9/9 SHA256 identical). Also lifted 2x DGX Sparks to 106.4 tok/s (+47.9%)!" data-eng="Patch 0094 (EXP-031 JSON-Dual-SAM16, 32.5%->99.6% escape match, window=16): +51.0% JSON tool calls (525-565 tok/s 1x), +69.2% refactor, 9/9 SHA256 exact; 2x Sparks 106.4 tok/s."></div>
+          <div class="wdesc" data-plain="Patch 0094 (EXP-031 JSON suffix fix, pure Zig, 9/9 SHA256 identical) +51% JSON / +69.2% refactor on 2x PRO 6000, and 106.4 tok/s (+47.9% JSON / +58.5% refactor, 8/8 exact) on 2x DGX Sparks!" data-eng="Patch 0094 (EXP-031 JSON-Dual-SAM16, 32.5%->99.6% escape match, window=16): +51.0% JSON (525-565 tok/s 1x), +69.2% refactor, 9/9 SHA256 exact; 2x Sparks 106.4 tok/s (+47.9% JSON, +58.5% refactor, 8/8 exact)."></div>
         </div>
         <div class="win-card">
           <div class="whead"><span class="wtitle">3x Batch Coding</span><span class="pill good">+46.5%</span></div>
           <div class="wjump cyan">414.6 tok/s</div>
-          <div class="wdesc" data-plain="Our EXP-030 router-scale fix shipped live on Patch 0091: 414.6 tok/s (267.1 decode geomean) on 2x PRO 6000 and 84.1 tok/s (+35.6%) on 2x Sparks!" data-eng="Patch 0091 + EXP-030 (RENORM=0): C3 414.6 tok/s, DEC_GEO 267.1 tok/s (+30.9% vs base); 2x DGX Sparks C3 84.1 (+35.6%), C1 63.2 (+26.9%), DEC_GEO 65.5."></div>
+          <div class="wdesc" data-plain="Patch 0091 (EXP-030) + Patch 0095-v2: 414.6 tok/s C3 (267.1 DEC_GEO) on 2x PRO 6000, and 101.7 tok/s C3 / 94.2 C2 / 72.7 DEC_GEO (+45.8% vs stock!) on 2x DGX Sparks!" data-eng="Patch 0091 (EXP-030 RENORM=0) + Patch 0095-v2: 2x PRO 6000 C3 414.6, DEC_GEO 267.1 (+30.9%); 2x Sparks 512K ctx DEC_GEO 72.7 (+45.8%), C3 101.7 (+53.6%), C2 94.2 (+107.3%), C1 76.3."></div>
         </div>
         <div class="win-card">
-          <div class="whead"><span class="wtitle">32k Prompt Read</span><span class="pill purple">+56.6%</span></div>
+          <div class="whead"><span class="wtitle">32k Prompt &amp; 512K KV</span><span class="pill purple">2x SPARKS CTX</span></div>
           <div class="wjump purple">8,660 tok/s</div>
-          <div class="wdesc" data-plain="Patch 0095 2.25-bit anchor KV freed 4.48 GiB of VRAM at 1M context while setting a new 8,660 tok/s 32k prefill record (135k Needle PASS @ 7,573)." data-eng="Patch 0095 (EXP-009 2.25b sink-protected Page-0 Anchor-WHT Global KV, 0 B spills sm_80..sm_121): -4.48 GiB VRAM @ 1M ctx, PF32k 8,660, PF16k 8,375, 135k Needle PASS 7,573."></div>
+          <div class="wdesc" data-plain="Patch 0095-v2 2.25-bit sink-protected anchor KV freed 4.48 GiB on 2x PRO 6000 (PF32k 8,660, 135k Needle PASS @ 7,573) and doubled 2x DGX Sparks from 262K to 512K context for +0.297 GiB RAM!" data-eng="Patch 0095-v2 (causality-fixed 2.25b Page-0 Anchor-WHT Global KV, 0 B spills sm_80..sm_121): -4.48 GiB @ 1M ctx on sm_120 (PF32k 8,660, eval PF16k 8,375); 2x Sparks 262K->512K ctx (+0.297 GiB), 78.5k &amp; 135k Needles PASS (~35+ tok/s dec)."></div>
         </div>
         <div class="win-card">
-          <div class="whead"><span class="wtitle">Accuracy &amp; Context</span><span class="pill warn">ZERO LOSS</span></div>
+          <div class="whead"><span class="wtitle">Accuracy &amp; P2P</span><span class="pill warn">ZERO LOSS</span></div>
           <div class="wjump amber">100% / 90%</div>
-          <div class="wdesc" data-plain="5/5 on coding, 9/10 on math, 10/10 live competition math in 25.5s, and 1 million tokens of context — all under a strict 300 W/card cap." data-eng="100.0% Code (5/5), 90.0% Math (9/10), 10/10 live math smoke, 1M 2.25b Global KV, 300.00 W/GPU cap, 114.4 GB/s PCIe5 P2P (92.3% SOL)."></div>
+          <div class="wdesc" data-plain="5/5 coding and 9/10 math on BOTH clusters (plus 135k &amp; 205k Needles PASS), 114.4 GB/s direct PCIe Gen5 P2P, and all 9 installable patches (0087–0095) live in patches/." data-eng="100.0% Code (5/5), 90.0% Math (9/10) on sm_120 &amp; sm_121, Tok/Solve 481.7 (Sparks 512K) / 518.4 (sm_120), 114.4 GB/s PCIe5 P2P (92.3% SOL), 300.00 W/GPU cap, 0 B spills."></div>
         </div>
       </div>
     </div>
@@ -381,9 +383,9 @@
       </div>
       <div id="speed-bars"></div>
       <div style="display:flex; gap:18px; flex-wrap:wrap; margin-top:14px; font-size:12px; color:var(--text-dim);">
-        <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#64748b;margin-right:6px;"></span>2x DGX Spark (2.55 bpw)</span>
+        <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#64748b;margin-right:6px;"></span>2x DGX Spark Tuned Live (0095-v2, 512K ctx, 2.55 bpw)</span>
         <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#3b82f6;margin-right:6px;"></span>2x RTX PRO 6000 Untuned</span>
-        <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#34d399;margin-right:6px;"></span>2x RTX PRO 6000 Live Tuned (Patches 0086–0091)</span>
+        <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#34d399;margin-right:6px;"></span>2x RTX PRO 6000 Live Tuned (Patches 0087–0095)</span>
       </div>
     </div>
 
@@ -391,7 +393,7 @@
       <div class="card">
         <div class="card-head">
           <h2>Long-Context Prompt Reading Speed</h2>
-          <span class="pill purple">1M INT4 KV Cache</span>
+          <span class="pill purple">1M 2.25b Anchor KV (-4.48 GiB)</span>
         </div>
         <div class="pf-grid" id="pf-grid"></div>
         <div class="callout" id="pf-callout"></div>
@@ -399,8 +401,8 @@
 
       <div class="card">
         <div class="card-head">
-          <h2>What Drove the Speedup (Patches 0086–0091)</h2>
-          <span class="pill good">All Verified Live</span>
+          <h2>Installable Patches 0087–0095 (Live in <code>patches/</code>)</h2>
+          <a class="pill good" href="https://github.com/ZReich/local-ai-lab/tree/main/patches" target="_blank" rel="noopener">Browse patches/ ↗</a>
         </div>
         <div class="patch-grid" id="patch-grid"></div>
       </div>
@@ -423,10 +425,12 @@
       </p>
       <div class="win-grid">
         <div class="win-card">
-          <div class="whead"><span class="wtitle">594B Inkling-2-Small (2x RTX PRO 6000)</span><span class="pill win">6.15x SPARKS</span></div>
-          <div class="wjump">381.2 tok/s</div>
-          <div class="wdesc">2.15 bpw EXL3 + 1M INT4 KV (182.7 GiB total, 300 W/card). 8,028 tok/s PF32k, 114.4 GB/s P2P, 100% Code (5/5), 90% Math (9/10), 64k–205k Needles PASS.</div>
+          <div class="whead"><span class="wtitle">594B Inkling-2-Small (2x RTX PRO 6000 &amp; 2x DGX Spark)</span><span class="pill win">0087–0095 LIVE</span></div>
+          <div class="wjump">414.6 / 101.7 tok/s</div>
+          <div class="wdesc">2x PRO 6000 (1M 2.25b KV, -4.48 GiB, 300 W): 414.6 C3 · 525–565 JSON · 8,660 PF32k · 114.4 GB/s P2P. 2x Sparks (512K KV!): 101.7 C3 · 106.4 JSON · 72.7 GEO (+45.8%). Both 100% Code / 90% Math / 135k Needle PASS.</div>
           <div class="exp-links" style="margin-top:8px;">
+            <a class="link-chip" href="https://github.com/ZReich/local-ai-lab/tree/main/patches" target="_blank" rel="noopener">Patches 0087–0095 ↗</a>
+            <a class="link-chip" href="https://github.com/ZReich/local-ai-lab/blob/main/writeups/dual_cluster_speed_climb_report.md" target="_blank" rel="noopener">Dual-Cluster Report ↗</a>
             <a class="link-chip" href="https://github.com/ZReich/local-ai-lab/blob/main/recipes/inkling-2-small-2x-rtx-pro-6000.md" target="_blank" rel="noopener">Full Recipe ↗</a>
             <a class="link-chip" href="https://github.com/MiaAI-Lab/Inkling-2-Small-DGX-Sparks/pull/11" target="_blank" rel="noopener">Mia PR #11 ↗</a>
             <a class="link-chip" href="https://github.com/MiaAI-Lab/Inkling-2-Small-DGX-Sparks/pull/12" target="_blank" rel="noopener">Mia PR #12 ↗</a>
@@ -681,54 +685,62 @@ let currentExpCat = "all";
 let currentSearch = "";
 
 const SPEED_ROWS = [
-  { label: "1x JSON Tools (0094)", sub: "EXP-031 shipped live!", sparks: 106.4, base: 360.0, tuned: 545.0, mult: "5.12x", gain: "+51.0%" },
-  { label: "3x Code Batch (0091)", sub: "EXP-030 shipped live!", sparks: 84.1, base: 283.1, tuned: 414.6, mult: "4.93x", gain: "+46.5%" },
-  { label: "2x Code Batch", sub: "2 parallel coding streams", sparks: 58.0, base: 294.2, tuned: 347.5, mult: "5.99x", gain: "+18.1%" },
-  { label: "Decode Geomean", sub: "Overall generation score", sparks: 65.5, base: 204.1, tuned: 267.1, mult: "4.08x", gain: "+30.9%" },
-  { label: "1x Code Stream", sub: "Single coding agent", sparks: 63.2, base: 206.9, tuned: 234.6, mult: "3.71x", gain: "+13.4%" },
-  { label: "1x Sampled (T=0.7)", sub: "Single chat stream", sparks: 42.0, base: 102.2, tuned: 146.8, mult: "3.50x", gain: "+43.6%" }
+  { label: "1x JSON Tools (0094)", sub: "EXP-031 bit-exact live!", sparks: 106.4, base: 360.0, tuned: 545.0, mult: "5.12x", gain: "+51.0%" },
+  { label: "3x Code Batch (0091+95)", sub: "Sparks broke 100+ tok/s!", sparks: 101.7, base: 283.1, tuned: 414.6, mult: "4.08x", gain: "+46.5%" },
+  { label: "2x Code Batch", sub: "Sparks +107.3% vs stock!", sparks: 94.2, base: 294.2, tuned: 376.7, mult: "4.00x", gain: "+28.0%" },
+  { label: "Decode Geomean", sub: "Sparks +45.8% vs stock!", sparks: 72.7, base: 204.1, tuned: 267.1, mult: "3.67x", gain: "+30.9%" },
+  { label: "1x Code Stream", sub: "Single coding agent", sparks: 76.3, base: 206.9, tuned: 251.8, mult: "3.30x", gain: "+21.7%" },
+  { label: "1x Sampled (T=0.7)", sub: "Single chat stream", sparks: 44.7, base: 102.2, tuned: 150.0, mult: "3.36x", gain: "+46.8%" }
 ];
 
 const PF_CURVE = [
-  { ctx: "16k Prompt", spd: "7,962 tok/s", notePlain: "Reads in ~2.0 sec", noteEng: "7,962 peak / 7,752 eval gate" },
-  { ctx: "32k Prompt", spd: "8,028 tok/s", notePlain: "+44.8% vs untuned (4.4s)", noteEng: "8,028.1 tok/s vs 5,530 base (4.40s)" },
-  { ctx: "64k Prompt", spd: "7,676 tok/s", notePlain: "Needle PASS @ 137.9 tok/s", noteEng: "64k verbatim needle PASS (137.9 decode)" },
-  { ctx: "128k Prompt", spd: "7,067 tok/s", notePlain: "Needle PASS @ 128.8 tok/s", noteEng: "128k verbatim needle PASS (128.8 decode)" },
-  { ctx: "205k Prompt", spd: "6,488 tok/s", notePlain: "Verbatim Needle PASS", noteEng: "205k verbatim needle PASS inside 1M INT4 KV" }
+  { ctx: "16k Prompt", spd: "8,605 tok/s", notePlain: "Reads in ~1.9 sec (eval 8,375)", noteEng: "8,604.9 tok/s (Patch 0095) / 8,375 eval / 8,758 pk" },
+  { ctx: "32k Prompt", spd: "8,660 tok/s", notePlain: "+56.6% vs untuned (Sparks 2,460)", noteEng: "8,660.3 tok/s vs 5,530 base; 2x Sparks 2,459.6 tok/s" },
+  { ctx: "64k Prompt", spd: "8,273 tok/s", notePlain: "Needle PASS @ 137.9 tok/s", noteEng: "8,273.4 tok/s (+2.5% via 0095); 64k needle PASS" },
+  { ctx: "135k Prompt", spd: "7,573 tok/s", notePlain: "135k Needle PASS on BOTH rigs!", noteEng: "sm_120 7,573 tok/s PF; Sparks 512K ctx 135k PASS (~35+ dec)" },
+  { ctx: "205k Prompt", spd: "6,488 tok/s", notePlain: "Verbatim Needle PASS", noteEng: "205k verbatim needle PASS inside 1M KV (-4.48 GiB freed)" }
 ];
 
 const PATCHES = [
   {
-    id: "Patches 0086–0089",
-    badge: "+43.6% Sampled",
-    titlePlain: "Smarter Draft Speculation & Cleanup",
-    bodyPlain: "Cleaned up the draft-and-verify loop so single-stream chat jumped from 102 to 147 tok/s without changing output quality.",
-    titleEng: "MTP / Speculative Dispatch + Kernel Cleanup",
-    bodyEng: "Eliminated launch bubbles in decode verification and tightened host-sync path; lifted 1x Sampled 102.2 -> 146.8 tok/s (+43.6%)."
+    id: "Patches 0087–0089",
+    badge: "100% Bit-Exact",
+    titlePlain: "Q4 Bugfix, Profiler & 188-SM Mix Fix",
+    bodyPlain: "Fixed a real Patch 0063 out-of-bounds crash on discrete GDDR7, ported TF_KPROF microsecond profiling, and lifted mix_cl_rows 12->32 (+11.2% C3).",
+    titleEng: "q4_tcf OOB Fix (0087) + TF_KPROF (0088) + mix_cl_rows=32 (0089)",
+    bodyEng: "Dedicated FP32-out INT4 kernels (0 B spills) fix non-RoCE reduced() OOB; mix_cl_rows 12->32 on >=96-SM GPUs removes 53.5->17.4 us cliff."
   },
   {
-    id: "Patch 0090",
-    badge: "114.4 GB/s P2P",
-    titlePlain: "Direct GPU-to-GPU Highway",
-    bodyPlain: "Turned on direct PCIe Gen5 peer-to-peer transfers so the two RTX PRO 6000s talk straight to each other instead of detouring through CPU RAM.",
-    titleEng: "TF_P2P=1 Direct PCIe Gen5 x16 DMA",
-    bodyEng: "Unlocked 114.4 GB/s bidirectional GPU-to-GPU bandwidth (92.3% hardware speed-of-light) across TP=2 all-reduce."
+    id: "Patches 0090 & 0092",
+    badge: "114.4 GB/s + DMA",
+    titlePlain: "Direct PCIe5 P2P + Hardware DMA Prefill",
+    bodyPlain: "Replaced NCCL with direct PCIe Gen5 GPU-to-GPU writes (92.3% of hardware speed) and offloaded prefill syncs to the Hardware DMA engine (13.6x faster P2P, 0 extra VRAM).",
+    titleEng: "TF_P2P=1 CUDA IPC (0090) + TF_P2P_DMA=1 Copy Engine (0092)",
+    bodyEng: "114.4 GB/s bidir (13.6 us/call decode, +4.85% GEO), cuMemcpyDtoDAsync on slots 2-3 cuts prefill P2P 609->44.8 ms (+2.4-2.7% PF, 100% bit-exact)."
   },
   {
-    id: "shared_gu_in",
-    badge: "8,028 tok/s PF32k",
-    titlePlain: "Reading Shared Input Once Instead of Twice",
-    bodyPlain: "During prompt reading, fused the MoE gate and up projections so the GPU stops reloading the same activation rows twice.",
-    titleEng: "Fused MoE shared_gu_in Prefill Kernel",
-    bodyEng: "Lifted 32k prefill +44.8% (5,530 -> 8,028.1 tok/s, 4.40s wall) while holding both cards strictly under the 300.00 W cap."
+    id: "Patch 0091 (EXP-030)",
+    badge: "414.6 C3 · +45.8% Spk",
+    titlePlain: "Free-Ride MoE Pruning (Re-Scaling OFF)",
+    bodyPlain: "Keeps every expert already loaded for 2+ tokens in a batch and skips solo tail experts — turning off weight re-scaling rescued 100% Code & 135k Needle on both rigs.",
+    titleEng: "TF_INKLING2_FREE_RIDE=1 k2/p75 RENORM=0 (0 B Spills)",
+    bodyEng: "Default 0 bit-exact; RENORM=0 rescues k2/p75 to 100% Code / 90% Math / 135k Needle PASS: sm_120 C3 414.6 / GEO 267.1, Sparks GEO 72.7 / C3 101.7."
   },
   {
-    id: "Patch 0091",
-    badge: "381.2 tok/s C3",
-    titlePlain: "Dropping Weak Experts During Batch Checks",
-    bodyPlain: "Kept only the experts carrying 85% of the vote during multi-stream verification. Zero accuracy drop (100% Code, 90% Math) and huge batch speed.",
-    titleEng: "EXP-010-FR-K4P85 Free-Ride-MoE Pruning",
-    bodyEng: "Prunes low-mass routed experts inside batch verification (K=4, p=0.85) with decoupled scaling: C3 283.1 -> 381.2 tok/s, zero oracle regression."
+    id: "Patch 0093 & 0094",
+    badge: "+51% JSON · Bit-Exact",
+    titlePlain: "Static MXFP8 Cache & JSON Agent Drafter",
+    bodyPlain: "Caches static dense weights once at load (+1.5% prefill) and fixes the JSON-escape tokenizer blind spot (+51% JSON / +69% refactor on PRO 6000, 106.4 tok/s on Sparks!).",
+    titleEng: "MXFP8_CACHE (0093) + JSON-DUAL-SAM16 (0094, 0 CUDA changes)",
+    bodyEng: "Eliminates 1,156 q8_to_mxfp8 calls/PF; dual raw+JSON suffix index lifts match 32.5%->99.6% (9/9 & 8/8 identical SHA256)."
+  },
+  {
+    id: "Patch 0095-v2 (EXP-009)",
+    badge: "512K Sparks · -4.48 GiB",
+    titlePlain: "2.25-Bit Sink-Protected Anchor KV Cache",
+    bodyPlain: "Keeps the first 64 anchor tokens lossless and packs page-anchored rotated residuals into 2 bits — freeing 4.48 GiB at 1M ctx and doubling 2x DGX Sparks to 512K context!",
+    titleEng: "TF_INKLING2_KV_ANCHOR2=1 (Causality-Fixed, 0 B Spills)",
+    bodyEng: "BF16 Page-0 sinks + 128-tok tail + FP8 page anchor + 2b Lloyd-Max WHT: -4.48 GiB @ 1M (PF32k 8,660), Sparks 262K->512K (+0.297 GiB), 135k PASS."
   }
 ];
 
@@ -1042,7 +1054,7 @@ const EXPERIMENTS = [
     id: "EXP-058", cat: "next", badge: "WAVE 6 TIER-1",
     title: "Async Dual-Role 2x DGX Spark + 2x RTX PRO 6000 Serving",
     metric: "1.85x faster 10-turn agent (119.5s -> 64.6s) · +9.6 pp pass@1",
-    plain: "Puts both local boxes to work without slowing either down: Spark-1 holds the whole 1M-token repo warm in Qwen4-35B and sends tight 4k–8k context packs, while Spark-2 prefetches read-only tools and runs background shadow pytest + diff reviews.",
+    plain: "Puts both local boxes to work without slowing either down: DGX Spark node A holds the whole 1M-token repo warm in Qwen4-35B and sends tight 4k–8k context packs, while DGX Spark node B prefetches read-only tools and runs background shadow pytest + diff reviews.",
     eng: "1-Spark replica of Qwen4-35B-A3B Q4 (31.9 GB + 10–20 GB 1M KV) fits inside 128 GB UMA w/ 75 GB free. Commit-only prefetch keyed by (git_head, dirty_hash) + cgroup 16G CoW sandbox cuts 10-turn agent 119.5s->64.6s (C1) / 151.1s->87.2s (C3), pass@1 65.0%->74.6%.",
     links: [{ label: "Plain-English Write-up", path: "writeups/08-wave6-dual-rig-and-grammar-pruning.md" }]
   },
@@ -1086,7 +1098,7 @@ const EXPERIMENTS = [
     title: "3-Stage cp.async EXL3 MoE + Zero-SMEM Warp-H_128 Epilogue",
     metric: "-0.47 to -2.29 ms/step on live 2x PRO 6000 (bit-exact)",
     plain: "Killed TMA and register INT8 down_proj quant (SwiGLU is already tiny and L2-hot), pivoting to 3-stage async loads + running the 128-point Hadamard transform straight in warp registers to cut 144 launches/step.",
-    eng: "48 KiB SMEM 3-stage cp.async + 7-stage __shfl_xor_sync H_128 epilogue (0 SMEM). Stacked EXP-059+060+062 lifts live server1 to 182.8 (1x Sampled) / 280.8 (1x Code) / 440.8 (3x Code) tok/s.",
+    eng: "48 KiB SMEM 3-stage cp.async + 7-stage __shfl_xor_sync H_128 epilogue (0 SMEM). Stacked EXP-059+060+062 lifts live 2x PRO 6000 to 182.8 (1x Sampled) / 280.8 (1x Code) / 440.8 (3x Code) tok/s.",
     links: [
       { label: "Plain-English Write-up", path: "writeups/09-blackwell-kernels-and-hmend-repair.md" },
       { label: "PR Blueprint", path: "recipes/pr-blueprints-and-master-roadmap.md" }
@@ -1147,7 +1159,7 @@ const EXPERIMENTS = [
     title: "PivotCheck: Mid-Trace Counterfactual Forking + Complementary Verification",
     metric: "1.30x live avg wall-clock (vs 1.85x BoN-3) · Defeats sycophancy",
     plain: "Replaces refuted 'Wait' budget forcing by forking two counterfactual branches from the single most uncertain reasoning boundary (sharing CortexScrub's checkpoint) and verifying both the answer and its logical opposite.",
-    eng: "Exact expansion_utility rejects 10/10 formatting traps; complementary scorer S(ans) vs ~S(ans) beats naive P(S) on sycophancy traps; live server1 avg wall-clock 1.30x (45% trigger) vs 1.85x Parallel BoN-3.",
+    eng: "Exact expansion_utility rejects 10/10 formatting traps; complementary scorer S(ans) vs ~S(ans) beats naive P(S) on sycophancy traps; live 2x PRO 6000 avg wall-clock 1.30x (45% trigger) vs 1.85x Parallel BoN-3.",
     links: [
       { label: "Plain-English Write-up", path: "writeups/10-cortexscrub-and-2026-architecture-map.md" },
       { label: "Runnable Prototype", path: "scripts/exp065_cortexscrub_and_pivotcheck.py" }
@@ -1230,8 +1242,8 @@ function renderPrefill() {
     </div>
   `).join("");
   document.getElementById("pf-callout").textContent = currentMode === "plain"
-    ? "Needle-in-a-haystack tests passed word-for-word at 64k, 102k, 128k, and 205k tokens — while still generating over 128 tokens/sec at 128k context."
-    : "INT4 KV cache supports 1M context (4x 2x DGX Spark's 256k window). Verbatim needle retrieval PASS across 64k (137.9 tok/s), 102k, 128k (128.8 tok/s), and 205k.";
+    ? "Patch 0095-v2 2.25-bit anchor KV freed 4.48 GiB at 1M context on 2x PRO 6000 (135k & 205k Needles PASS!) and doubled 2x DGX Sparks to 512K context (+0.297 GiB RAM, 78.5k & 135k Needles PASS at ~35+ tok/s decode!)."
+    : "Patch 0095-v2 (0 B spills sm_80..sm_121): -4.48 GiB @ 1M ctx on sm_120 (PF32k 8,660, 135k Needle PASS @ 7,573); 2x Sparks 262K->512K ctx (+0.297 GiB), 78.5k (2,320) & 135k (2,194) Needles PASS, 100% Code / 90% Math.";
 }
 
 function renderPatches() {

@@ -19,27 +19,31 @@ Built standing on the shoulders of `ashhart/TensorFold`, `MiaAI-Lab`, and a bunc
 
 ## Live 594B Speed Tests: 2x RTX PRO 6000 vs 2x DGX Spark
 
-Before diving into the new research experiments, here is where our live 594-billion-parameter `Inkling-2-Small` workstation stands after shipping **Patches `0001-0095`** (including our own `EXP-030` unrescaled pruning, `EXP-031` JSON suffix drafter, and `Patch 0095` 2.25-bit anchor KV — both GPUs strictly locked at `300 W`, 1M context window):
+Before diving into the new research experiments, here is where **both live 594-billion-parameter `Inkling-2-Small` clusters** stand after shipping all **9 installable TensorFold patches ([`patches/0087-0095-v2`](patches/README.md))** — including `EXP-030` unrescaled Free-Ride-MoE pruning, `EXP-031` JSON-Dual-SAM16 drafting, and `Patch 0095-v2` causality-fixed 2.25-bit Sink-Protected Anchor KV (**both RTX PRO 6000 GPUs strictly locked at `300 W`, 1M context; 2x DGX Sparks doubled from `262K -> 512K` context for `+0.297 GiB` RAM!**):
+
+> **Installable Patches & Full Report:**
+> - **9 clean LF patches (`0087-0095-v2`, `0 B` spills `sm_80..sm_121`):** [`patches/README.md`](patches/README.md)
+> - **Full Dual-Cluster Speed Climb & Honest Kill-Test Report:** [`writeups/dual_cluster_speed_climb_report.md`](writeups/dual_cluster_speed_climb_report.md)
+> - **Readable X Threads (`@Drain29`):** [`drafts/x_posts_readable.md`](drafts/x_posts_readable.md)
 
 ![594B Inkling-2-Small Speed Climb: Patches 0001-0095 Live](assets/chart_01_speed_climb.svg)
 
-| Benchmark | 2x DGX Spark (Tuned Live) | 2x RTX PRO 6000 Untuned | 2x RTX PRO 6000 Tuned Live (`0095`) | Gain |
+| Benchmark | 2x DGX Spark Live (`0095-v2`, **512K**) | 2x RTX PRO 6000 Untuned | 2x RTX PRO 6000 Live (`0095-v2`, **1M**) | Gain |
 | :--- | :---: | :---: | :---: | :---: |
-| **1x JSON Tool Calls (`Patch 0094 / EXP-031`)** | **106.4 tok/s** *(+47.9%)* | ~360 tok/s | **525-565 tok/s** *(9/9 SHA256 exact!)* | **+51.0% (100% Bit-Exact)** |
-| **3x Code Batch (`Patch 0091 / EXP-030`)** | **84.1 tok/s** *(+35.6%)* | 283.1 tok/s | **414.6 tok/s** | **+46.5% vs base** |
-| **2x Code Batch** | 58.0 tok/s | 294.2 tok/s | **347.5 tok/s** | **+18.1% vs base** |
-| **Decode Geomean (`DEC_GEO`)** | **65.5 tok/s** *(+31.4%)* | 204.1 tok/s | **267.1 tok/s** | **+30.9% vs base** |
-| **1x Code Stream** | **63.2 tok/s** *(+26.9%)* | 206.9 tok/s | **234.6 tok/s** | **+13.4% vs base** |
-| **1x Sampled (T=0.7)** | 42.0 tok/s | 102.2 tok/s | **146.8 tok/s** | **+43.6% vs base** |
-| **32k Prompt Read (`Patch 0095`)** | 2,452 *(16k)* | 5,530 tok/s | **8,660 tok/s** *(PF16k 8,375)* | **+56.6% · -4.48 GiB KV** |
-| **Long Context & Quality** | 512k rolling out | 1M INT4 KV | **100% Code (5/5) / 90% Math (9/10)** | **135k Needle PASS @ 7,573** |
+| **1x JSON Tool Calls (`Patch 0094 / EXP-031`)** | **106.4 tok/s** *(+47.9%, 8/8 SHA)* | ~360 tok/s | **525-565 tok/s** *(9/9 SHA256 exact!)* | **+51.0% (100% Bit-Exact)** |
+| **3x Code Batch (`Patch 0091 + 0095-v2`)** | **101.7 tok/s** *(+53.6%, 100+!)* | 283.1 tok/s | **414.6 tok/s** | **+46.5% vs base** |
+| **2x Code Batch** | **94.2 tok/s** *(+107.3%!)* | 294.2 tok/s | **376.7 tok/s** | **+28.0% vs base** |
+| **Decode Geomean (`DEC_GEO`)** | **72.7 tok/s** *(+45.8% vs stock!)* | 204.1 tok/s | **267.1 tok/s** | **+30.9% vs base** |
+| **1x Code Stream** | **76.3 tok/s** *(+23.1%)* | 206.9 tok/s | **251.8 tok/s** | **+21.7% vs base** |
+| **1x Sampled (T=0.7)** | **44.7 tok/s** *(S2 62.1)* | 102.2 tok/s | **150.0 tok/s** *(S2 229.6)* | **+46.8% vs base** |
+| **32k Prompt Read (`Patch 0095-v2`)** | **2,459.6 tok/s** *(32k)* | 5,530 tok/s | **8,660 tok/s** *(PF16k 8,605 / eval 8,375)* | **+56.6% · -4.48 GiB KV** |
+| **Long Context & Quality** | **512K ctx (`+0.297 GiB`!) · 78.5k & 135k PASS** | 1M INT4 KV | **100% Code (5/5) / 90% Math (9/10)** | **135k Needle PASS @ 7,573** |
 
-What actually drove those numbers:
-- **Our Research Wins Shipped Straight Into Production:**
-  - **`Patch 0091` (`EXP-030` `RENORM=0`):** Fixing the un-normalized router scale lifted `2x RTX PRO 6000` to **`414.6 tok/s` C3** (`267.1` GEO) and `2x DGX Sparks` by **`+35.6%`** (`84.1` C3 / `63.2` C1).
-  - **`Patch 0094` (`EXP-031` JSON-Dual-SAM16, pure Zig, 100% bit-exact):** Fixed `@bebuu_ai`'s JSON-escape BPE bug (`32.5% -> 99.6%` match rate), jumping JSON tool calls **`+51.0%` (`525-565 tok/s` 1x)** and code refactors **`+69.2%`** (`9/9` identical SHA256; `106.4 tok/s` on `2x Sparks`!).
-  - **`Patch 0095` (`EXP-009` 2.25-bit Sink-Protected Anchor-WHT Global KV):** Freed **`-4.48 GiB`** VRAM at 1M context (`0 B` register spills `sm_80..sm_121`) and set new all-time prefill records (**`PF32k 8,660`**, **`PF16k 8,375`**, **`135k` Needle PASS @ `7,573`**) at `100% Code / 90% Math`.
-  - **`Patch 0090` (`TF_P2P=1`) & `shared_gu_in` + `Patch 0093` (`MXFP8_CACHE=1`):** Unlocked **`114.4 GB/s`** direct PCIe Gen5 P2P (92.3% SOL) and eliminated 1,156 redundant `q8_to_mxfp8` conversions per prefill.
+What actually drove those numbers (all 9 patches now open in [`patches/`](patches/README.md)):
+- **`Patch 0095-v2` (`EXP-009` 2.25-bit Sink-Protected Page-0 Anchor-WHT Global KV, causality-fixed):** Keeps the first 64 "attention sink" tokens + 128-token tail in lossless BF16 and packs page-anchored rotated residuals into 2-bit codes (`0 B` spills `sm_80..sm_121`). Freed **`-4.48 GiB` VRAM** at `1M` context on `2x RTX PRO 6000` (`PF32k 8,660`, `eval PF16k 8,375`, `135k` Needle PASS @ `7,573 tok/s`) and **doubled `2x DGX Sparks` from `262K -> 512K` context for `+0.297 GiB` RAM** — jumping Sparks to **`DEC_GEO 72.7 (+45.8%)`**, **`C3 101.7`**, **`C2 94.2 (+107.3%)`**, `78.5k` & `135k` Needles PASS (`~35+ tok/s` pure decode at 135k), `Math 90% / Code 100%`!
+- **`Patch 0094` (`EXP-031` JSON-Dual-SAM16, pure Zig, 100% bit-exact):** Fixed `@bebuu_ai`'s JSON-escape BPE bug (`32.5% -> 99.6%` match rate), jumping JSON tool calls **`+51.0%` (`525-565 tok/s` 1x)** and code refactors **`+69.2%`** (`9/9` identical SHA256; `eval 1x 232.1`) — and on `2x DGX Sparks`, **`106.4 tok/s` JSON (`+47.9%`)** and **`106.4 tok/s` code refactor (`+58.5%`, `8/8` bit-exact)**!
+- **`Patch 0091` (`EXP-030` `RENORM=0` Free-Ride-MoE):** Turning off naive weight re-scaling rescued aggressive `k2/p75` singleton-tail pruning to `Math 90% / Code 100% / 135k Needle PASS`, lifting `2x RTX PRO 6000` to **`414.6 tok/s` `C3`** (`267.1` GEO, `eval 3x 359.3`) and unlocking `L2_STAGE`/`PREFETCH`/`EXL3_DEC_SWAP` on `2x DGX Sparks`.
+- **`Patches 0087, 0089, 0090, 0092, 0093` (100% bit-exact foundation):** Fixed Patch `0063`'s Q4 OOB GDDR7 crash (`0087`), fixed the `>=96`-SM `mix_cl_rows` cliff (`0089`), unlocked **`114.4 GB/s`** zero-NCCL PCIe Gen5 P2P + zero-SM Hardware DMA prefill (`0090`+`0092`, cutting prefill P2P `13.6x`), and cached static MXFP8 dense weights (`0093`, eliminating `1,156` redundant conversions/prefill).
 
 ---
 
@@ -49,7 +53,7 @@ Speed numbers only matter if you can actually run them on real models and verify
 
 | Model & Hardware | Live Tuned Throughput | Quality & Exactness Proof | Recipe & Upstream PRs |
 | :--- | :--- | :--- | :--- |
-| **594B `Inkling-2-Small`** (`2.15 bpw EXL3`, 2x RTX PRO 6000, 300 W) | **381.2 tok/s** 3x Code (**6.15x** Sparks) · **8,028 tok/s** PF32k · 1M INT4 KV | **100% Code (5/5) · 90% Math (9/10)** · 64k/102k/128k/205k Needles PASS | [Recipe](recipes/inkling-2-small-2x-rtx-pro-6000.md) · [MiaAI-Lab PR #11](https://github.com/MiaAI-Lab/Inkling-2-Small-DGX-Sparks/pull/11) · [PR #12](https://github.com/MiaAI-Lab/Inkling-2-Small-DGX-Sparks/pull/12) |
+| **594B `Inkling-2-Small`** (`2.15 bpw EXL3`, 2x RTX PRO 6000, 300 W · `2.55 bpw`, 2x DGX Spark) | **414.6 tok/s** `C3` · **525-565 tok/s** JSON · **8,660 tok/s** `PF32k` (`1M` 2.25b KV) \| Sparks: **101.7 `C3`** · **106.4 JSON** · **512K KV** | **100% Code (5/5) · 90% Math (9/10)** · `78.5k`/`135k`/`205k` Needles PASS · `9/9` & `8/8` JSON bit-exact | [Patches 0087-0095](patches/README.md) · [Dual-Cluster Report](writeups/dual_cluster_speed_climb_report.md) · [Recipe](recipes/inkling-2-small-2x-rtx-pro-6000.md) · [MiaAI-Lab PR #11](https://github.com/MiaAI-Lab/Inkling-2-Small-DGX-Sparks/pull/11) · [PR #12](https://github.com/MiaAI-Lab/Inkling-2-Small-DGX-Sparks/pull/12) |
 | **`Inkling-2-Mini`** (`C4 NVFP4`, 1x & 2x RTX PRO 6000, 300 W) | **768.8 tok/s** 1-GPU C3 · **1,028.6+ tok/s** 2-GPU · **20,940 tok/s** PF16k · 1M FP8 KV | **100% Bit-Exact (`6/6` + `1k-pad` `exact.py` PASS)** · 200k Needle @ 60% PASS · Beat default on 18/18 workloads | [Recipe](recipes/inkling-2-mini-rtx-pro-6000.md) · [MiaAI-Lab PR #1](https://github.com/MiaAI-Lab/Inkling-2-Mini-RTX-PRO-6000-TensorFold/pull/1) · [PR #2](https://github.com/MiaAI-Lab/Inkling-2-Mini-RTX-PRO-6000-TensorFold/pull/2) |
 
 For the brand-new research wins below (`EXP-034`, `EXP-030`, `EXP-031`, `EXP-032`, `EXP-023`, `EXP-022-Arm3`), every single one already includes a standalone Python repro script and raw GPU log. As each one lands in `TensorFold`, we will publish an updated plug-and-play recipe with full before/after model tests right here.
@@ -76,7 +80,7 @@ On real `Inkling-2-Mini` weights, this cut error by **36% to 43%** compared to b
 
 ![EXP-034 Residual-EXL3 Top-2 Gate-Mass Results](assets/chart_02_residual_exl3_topk.svg)
 
-- Read the plain-English story: [writeups/01-residual-exl3-topk.md](writeups/01-residual-exl3-topk.md)
+- Read the plain-English story: [writeups/01-residual-exl3-topk.md](writeups/01-residual-exl3-topk.md) | Quantization Recipe + Real 24L `exllamav3` Update: [recipes/exp034_residual_exl3_topk.md](recipes/exp034_residual_exl3_topk.md)
 - Repro script: [scripts/exp034_residual_exl3_topk.py](scripts/exp034_residual_exl3_topk.py) | Raw log: [results/exp034_inkling2_mini.log](results/exp034_inkling2_mini.log)
 
 ### 2. Fixing coding-agent JSON speedups, MoE pruning, and Blackwell silicon stalls (`EXP-031`, `032`, `023`, `030`, `027`)
