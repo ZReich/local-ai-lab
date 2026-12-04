@@ -1,0 +1,180 @@
+====================================================================================
+EXP-034: RESIDUAL-EXL3-TOPK HEAD-TO-HEAD KILL-TEST (ISO-ACTIVE 2.50 BPW)
+====================================================================================
+[GPU] NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition (95.0 GiB)
+[Load] Full cuda:0 placement (95.0 GiB >= 68 GiB)
+[transformers] Unknown quantization type, got modelopt - supported types are: ['awq', 'bitsandbytes_4bit', 'bitsandbytes_8bit', 'gptq', 'aqlm', 'quanto', 'quark', 'fouroversix', 'fp_quant', 'eetq', 'higgs', 'hqq', 'compressed-tensors', 'fbgemm_fp8', 'torchao', 'bitnet', 'vptq', 'spqr', 'fp8', 'gguf', 'nvfp4', 'mxfp8', 'auto-round', 'mxfp4', 'metal', 'sinq', 'gemma']. Hence, we will skip the quantization. To remove the warning, you can delete the quantization_config attribute in config.json
+Loading weights:   0%|          | 0/1115 [00:00<?, ?it/s]Loading weights:   6%|▌         | 65/1115 [00:00<00:08, 130.13it/s]Loading weights:   8%|▊         | 86/1115 [00:00<00:07, 141.08it/s]Loading weights:  10%|▉         | 106/1115 [00:00<00:06, 153.27it/s]Loading weights:  11%|█▏        | 126/1115 [00:00<00:06, 159.67it/s]Loading weights:  15%|█▍        | 167/1115 [00:00<00:04, 219.41it/s]Loading weights:  18%|█▊        | 201/1115 [00:01<00:03, 250.78it/s]Loading weights:  21%|██        | 231/1115 [00:01<00:03, 263.67it/s]Loading weights:  24%|██▍       | 265/1115 [00:01<00:03, 280.62it/s]Loading weights:  27%|██▋       | 298/1115 [00:01<00:03, 251.50it/s]Loading weights:  30%|██▉       | 330/1115 [00:01<00:03, 251.42it/s]Loading weights:  33%|███▎      | 366/1115 [00:01<00:02, 279.08it/s]Loading weights:  38%|███▊      | 429/1115 [00:01<00:01, 372.38it/s]Loading weights:  42%|████▏     | 469/1115 [00:01<00:01, 357.90it/s]Loading weights:  45%|████▌     | 507/1115 [00:02<00:02, 297.79it/s]Loading weights:  48%|████▊     | 540/1115 [00:02<00:01, 303.04it/s]Loading weights:  56%|█████▌    | 621/1115 [00:02<00:02, 182.94it/s]Loading weights:  61%|██████▏   | 683/1115 [00:02<00:02, 209.84it/s]Loading weights: 100%|██████████| 1115/1115 [00:03<00:00, 371.22it/s]
+[Load] Loaded thinkingmachines/Inkling-2-Mini with AutoModelForImageTextToText (bfloat16)
+[Self-Test] {"rht_isometry_max_err": 5.7e-06, "armA_nested_2.5b_sqnr_db": 6.29, "armB_static_rht_2.5b_sqnr_db": 11.25, "armC_base_2.0b_sqnr_db": 9.36, "armC_refined_2p2b_sqnr_db": 18.7}
+[Setup] model=thinkingmachines/Inkling-2-Mini | MoE layers=24 | quantized=[0, 5, 9, 14, 18, 23] | E=128, top_k=8 | eval_items=12 (1214 comp toks) | think_style=inkling2 (exit_id=200004)
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+[Calib] Pinned top-3/128 (2.34%) </think>-critical experts/layer
+
+[Run] Evaluating BF16 Oracle ...
+  -> active_bpw=16.0000 | KL=0.000000 (math=0.00000, code=0.00000, think=0.00000) | LayerMSE=0.000000 | </think>L1=0.0000 top1=100.0% | 2.5s
+
+[Run] Evaluating Arm A: Any-Rate Nested Bitplane 2.50b ...
+  -> active_bpw=2.5000 | KL=0.009375 (math=0.00721, code=0.00482, think=0.02726) | LayerMSE=0.185611 | </think>L1=2.3447 top1=50.0% | 5.1s
+
+[Run] Evaluating Arm B: Static Monolithic 2.50b RHT ...
+  -> active_bpw=2.5000 | KL=0.008256 (math=0.00981, code=0.00387, think=0.01912) | LayerMSE=0.152965 | </think>L1=2.8747 top1=50.0% | 4.9s
+
+[Run] Evaluating Arm C0: RESIDUAL-EXL3-TOPK (Pure Top-2) ...
+  -> active_bpw=2.5000 | KL=0.005319 (math=0.00533, code=0.00176, think=0.01631) | LayerMSE=0.091126 | </think>L1=1.9339 top1=50.0% | 6.5s
+
+[Run] Evaluating Arm C: RESIDUAL-EXL3-TOPK (Top-2 + 2% </think>) ...
+  -> active_bpw=2.5661 | KL=0.004992 (math=0.00544, code=0.00197, think=0.01425) | LayerMSE=0.089156 | </think>L1=1.9877 top1=75.0% | 6.6s
+
+================================================================================================================
+EXP-034 HEAD-TO-HEAD SUMMARY TABLE (6 MoE Layers, Held-Out MATH + Code + </think>)
+================================================================================================================
+Arm                                             ActBPW   KL_Mean  KL_Think  LayerMSE   </t>L1 </t>Top1     PPL
+----------------------------------------------------------------------------------------------------------------
+BF16 Oracle                                    16.0000  0.000000  0.000000  0.000000   0.0000   100.0%   1.453
+Arm A: Any-Rate Nested Bitplane 2.50b           2.5000  0.009375  0.027261  0.185611   2.3447    50.0%   1.456
+Arm B: Static Monolithic 2.50b RHT              2.5000  0.008256  0.019115  0.152965   2.8747    50.0%   1.451
+Arm C0: RESIDUAL-EXL3-TOPK (Pure Top-2)         2.5000  0.005319  0.016311  0.091126   1.9339    50.0%   1.454
+Arm C: RESIDUAL-EXL3-TOPK (Top-2 + 2% </think>)  2.5661  0.004992  0.014248  0.089156   1.9877    75.0%   1.450
+----------------------------------------------------------------------------------------------------------------
+
+[VERDICT] KL(ours)=0.004992 vs min(ArmA=0.009375, ArmB=0.008256)=0.008256 | Reduction=+39.53% (Pure Top-2: +35.57%) | LayerMSE vs ArmB=+41.71% | EXP034_PASS=False
+
+EXP034_RESULT_JSON={
+  "experiment": "EXP-034_RESIDUAL_EXL3_TOPK",
+  "model": "thinkingmachines/Inkling-2-Mini",
+  "target_layers": [
+    0,
+    5,
+    9,
+    14,
+    18,
+    23
+  ],
+  "num_experts": 128,
+  "top_k": 8,
+  "think_meta": {
+    "style": "inkling2",
+    "think_open": "<|content_thinking|>",
+    "think_exit": "<|content_text|>",
+    "think_exit_id": 200004,
+    "aux_exit_ids": [
+      200004,
+      200010,
+      200006
+    ]
+  },
+  "selftest": {
+    "rht_isometry_max_err": 5.7e-06,
+    "armA_nested_2.5b_sqnr_db": 6.29,
+    "armB_static_rht_2.5b_sqnr_db": 11.25,
+    "armC_base_2.0b_sqnr_db": 9.36,
+    "armC_refined_2p2b_sqnr_db": 18.7
+  },
+  "arms": {
+    "oracle": {
+      "arm": "BF16 Oracle",
+      "mode": "oracle",
+      "active_bpw": 16.0,
+      "refined_slot_frac": 0.0,
+      "pinned_extra_slots": 0,
+      "kl_mean": 0.0,
+      "kl_math": 0.0,
+      "kl_code": 0.0,
+      "kl_think": 0.0,
+      "nll": 0.37342,
+      "ppl": 1.4527,
+      "layer_rel_mse": 0.0,
+      "think_exit_logit_l1": 0.0,
+      "think_exit_prob_drift": 0.0,
+      "think_exit_top1_preserve": 1.0,
+      "elapsed_s": 2.48
+    },
+    "armA": {
+      "arm": "Arm A: Any-Rate Nested Bitplane 2.50b",
+      "mode": "armA",
+      "active_bpw": 2.5,
+      "refined_slot_frac": 0.0,
+      "pinned_extra_slots": 0,
+      "kl_mean": 0.009375,
+      "kl_math": 0.007208,
+      "kl_code": 0.004817,
+      "kl_think": 0.027261,
+      "nll": 0.37593,
+      "ppl": 1.4563,
+      "layer_rel_mse": 0.185611,
+      "think_exit_logit_l1": 2.34475,
+      "think_exit_prob_drift": 1e-05,
+      "think_exit_top1_preserve": 0.5,
+      "elapsed_s": 5.08
+    },
+    "armB": {
+      "arm": "Arm B: Static Monolithic 2.50b RHT",
+      "mode": "armB",
+      "active_bpw": 2.5,
+      "refined_slot_frac": 0.0,
+      "pinned_extra_slots": 0,
+      "kl_mean": 0.008256,
+      "kl_math": 0.009811,
+      "kl_code": 0.003866,
+      "kl_think": 0.019115,
+      "nll": 0.37208,
+      "ppl": 1.4508,
+      "layer_rel_mse": 0.152965,
+      "think_exit_logit_l1": 2.87467,
+      "think_exit_prob_drift": 6e-05,
+      "think_exit_top1_preserve": 0.5,
+      "elapsed_s": 4.86
+    },
+    "armC_pure": {
+      "arm": "Arm C0: RESIDUAL-EXL3-TOPK (Pure Top-2)",
+      "mode": "armC_pure",
+      "active_bpw": 2.5,
+      "refined_slot_frac": 0.25,
+      "pinned_extra_slots": 0,
+      "kl_mean": 0.005319,
+      "kl_math": 0.005332,
+      "kl_code": 0.001756,
+      "kl_think": 0.016311,
+      "nll": 0.37433,
+      "ppl": 1.454,
+      "layer_rel_mse": 0.091126,
+      "think_exit_logit_l1": 1.93393,
+      "think_exit_prob_drift": 7e-05,
+      "think_exit_top1_preserve": 0.5,
+      "elapsed_s": 6.45
+    },
+    "armC": {
+      "arm": "Arm C: RESIDUAL-EXL3-TOPK (Top-2 + 2% </think>)",
+      "mode": "armC",
+      "active_bpw": 2.5661,
+      "refined_slot_frac": 0.2831,
+      "pinned_extra_slots": 5143,
+      "kl_mean": 0.004992,
+      "kl_math": 0.005436,
+      "kl_code": 0.001965,
+      "kl_think": 0.014248,
+      "nll": 0.37137,
+      "ppl": 1.4497,
+      "layer_rel_mse": 0.089156,
+      "think_exit_logit_l1": 1.98772,
+      "think_exit_prob_drift": 9e-05,
+      "think_exit_top1_preserve": 0.75,
+      "elapsed_s": 6.58
+    }
+  },
+  "comparison": {
+    "kl_armA": 0.009375,
+    "kl_armB": 0.008256,
+    "kl_ours": 0.004992,
+    "kl_ours_pure_top2": 0.005319,
+    "best_baseline_kl": 0.008256,
+    "kl_ratio_ours_vs_best_baseline": 0.6047,
+    "kl_reduction_vs_best_baseline_pct": 39.53,
+    "kl_reduction_pure_top2_vs_best_baseline_pct": 35.57,
+    "layer_mse_reduction_vs_armB_pct": 41.71,
+    "gate_threshold_ratio": 0.85
+  },
+  "EXP034_PASS": false,
+  "total_elapsed_s": 31.87
+}

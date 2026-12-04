@@ -1,0 +1,392 @@
+==============================================================================
+EXP-022: BENICE-LOOP-KV-MICRO + BONUS L17 R=4 STABILITY KILL-TEST
+==============================================================================
+[GPU] NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition (102.0 GB)
+[Config] L4_memory_guard=False | train_seq_len=256 | eval_len=[256, 512] | kl_chunk=64
+[Load] device_map='auto' | max_memory={0: '88GiB', 'cpu': '46GiB'} | offload='/tmp/offload'
+[transformers] Unknown quantization type, got modelopt - supported types are: ['awq', 'bitsandbytes_4bit', 'bitsandbytes_8bit', 'gptq', 'aqlm', 'quanto', 'quark', 'fouroversix', 'fp_quant', 'eetq', 'higgs', 'hqq', 'compressed-tensors', 'fbgemm_fp8', 'torchao', 'bitnet', 'vptq', 'spqr', 'fp8', 'gguf', 'nvfp4', 'mxfp8', 'auto-round', 'mxfp4', 'metal', 'sinq', 'gemma']. Hence, we will skip the quantization. To remove the warning, you can delete the quantization_config attribute in config.json
+Loading weights:   0%|          | 0/1115 [00:00<?, ?it/s]Loading weights:   6%|▌         | 65/1115 [00:00<00:11, 87.93it/s]Loading weights:   8%|▊         | 86/1115 [00:00<00:10, 95.94it/s]Loading weights:  11%|█         | 125/1115 [00:01<00:07, 132.78it/s]Loading weights:  13%|█▎        | 146/1115 [00:01<00:07, 130.36it/s]Loading weights:  15%|█▌        | 168/1115 [00:01<00:07, 128.02it/s]Loading weights:  18%|█▊        | 202/1115 [00:01<00:06, 143.49it/s]Loading weights:  24%|██▍       | 265/1115 [00:01<00:04, 209.79it/s]Loading weights:  27%|██▋       | 298/1115 [00:01<00:04, 199.29it/s]Loading weights:  30%|██▉       | 330/1115 [00:02<00:03, 202.02it/s]Loading weights:  33%|███▎      | 364/1115 [00:02<00:03, 222.05it/s]Loading weights:  38%|███▊      | 429/1115 [00:02<00:02, 258.95it/s]Loading weights:  41%|████▏     | 461/1115 [00:02<00:02, 231.44it/s]Loading weights:  44%|████▍     | 493/1115 [00:02<00:02, 223.97it/s]Loading weights:  47%|████▋     | 525/1115 [00:02<00:02, 230.82it/s]Loading weights:  50%|█████     | 559/1115 [00:03<00:02, 224.11it/s]Loading weights:  52%|█████▏    | 582/1115 [00:03<00:02, 191.37it/s]Loading weights:  54%|█████▍    | 602/1115 [00:03<00:02, 177.63it/s]Loading weights:  56%|█████▌    | 621/1115 [00:04<00:08, 59.91it/s] Loading weights:  61%|██████▏   | 683/1115 [00:04<00:04, 97.35it/s]Loading weights: 100%|██████████| 1115/1115 [00:04<00:00, 237.22it/s]
+[Load] Loaded with AutoModelForImageTextToText (dtype=bfloat16, device_map=auto)
+[Load] thinkingmachines/Inkling-2-Mini ready in 282.3s | input_device=cuda:0 | adapter_device=cuda:0 | VRAM=52.82 GB
+[Data] Held-out eval: N=24 seqs (len min=371, mean=483.9, max=512, total_tok=11614) | Train: N=200 seqs (mean_len=252.5)
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+[Arch] layers=24 | core=L6..L17 x 3 passes | global=[5, 11, 17, 23] | looped_global=[11, 17]
+[Arch] Looped global projections: {"L11": {"self_attn_class": "Inkling2LoopFullAttention", "children": ["q_proj", "k_proj", "v_proj", "o_proj", "sink_proj", "relative_position_bias"], "q_proj": {"wrapper_class": "Inkling2LoopQueryProjection", "in_features": 2304, "out_features": 3072}, "k_proj": {"wrapper_class": "Inkling2LoopKeyValueProjection", "in_features": 2304, "out_features": 1024}, "v_proj": {"wrapper_class": "Inkling2LoopKeyValueProjection", "in_features": 2304, "out_features": 1024}, "o_proj": {"wrapper_class": "Inkling2LoopGatedOutputProjection", "in_features": 3072, "out_features": 2304}}, "L17": {"self_attn_class": "Inkling2LoopFullAttention", "children": ["q_proj", "k_proj", "v_proj", "o_proj", "sink_proj", "relative_position_bias"], "q_proj": {"wrapper_class": "Inkling2LoopQueryProjection", "in_features": 2304, "out_features": 3072}, "k_proj": {"wrapper_class": "Inkling2LoopKeyValueProjection", "in_features": 2304, "out_features": 1024}, "v_proj": {"wrapper_class": "Inkling2LoopKeyValueProjection", "in_features": 2304, "out_features": 1024}, "o_proj": {"wrapper_class": "Inkling2LoopGatedOutputProjection", "in_features": 3072, "out_features": 2304}}}
+[Arch] Untrained cross-pass KV cosine (EXP-013 check): {"L11": {"K_cos_p0_p1": 0.906, "K_cos_p0_p2": 0.8624, "V_cos_p0_p1": 0.7845, "V_cos_p0_p2": 0.7049}, "L17": {"K_cos_p0_p1": 0.9459, "K_cos_p0_p2": 0.89, "V_cos_p0_p1": 0.8766, "V_cos_p0_p2": 0.7004}}
+
+------------------------------------------------------------------------------
+ARM 0: Native 3-pass Inkling-2-Mini Baseline (Held-Out N=24)
+------------------------------------------------------------------------------
+  [Arm 0 Native] NLL=0.74243 | PPL=2.1010 | tokens=11590 (5.1s)
+
+------------------------------------------------------------------------------
+ARM 1: Untrained KV-Tying Control (Reproduces EXP-013)
+------------------------------------------------------------------------------
+  [Arm 1 Untrained KV-Tied] KL(tied||nat)=0.08741 | KL(nat||tied)=0.04460 | top1=94.75% | PPL=2.1817 (dNLL=+0.03769)
+
+------------------------------------------------------------------------------
+ARM 2: EXP-022 BeNice! Rank-16 Pass-1/2 Q-Rotation LoRA (300 steps)
+------------------------------------------------------------------------------
+
+[Arm2_Q_LoRA] Installing hooks + MLP checkpointing | trainable_params=344,064 (0.3441M) | BF16_size=0.688 MB | steps=300 | lr=0.002
+  [Arm2_Q_LoRA step   1/300] KL(tied||nat)=0.1624 | KL(nat||tied)=0.0733 | gnorm=0.025 | lr=0.00020 | peakVRAM=57.34 GB | elapsed=1.4s
+  [Arm2_Q_LoRA step  50/300] KL(tied||nat)=0.0256 | KL(nat||tied)=0.0255 | gnorm=0.056 | lr=0.00195 | peakVRAM=57.70 GB | elapsed=29.1s
+  [Arm2_Q_LoRA step 100/300] KL(tied||nat)=0.0094 | KL(nat||tied)=0.0098 | gnorm=0.031 | lr=0.00166 | peakVRAM=57.70 GB | elapsed=58.5s
+  [Arm2_Q_LoRA step 150/300] KL(tied||nat)=0.0348 | KL(nat||tied)=0.0345 | gnorm=0.078 | lr=0.00120 | peakVRAM=57.70 GB | elapsed=87.4s
+  [Arm2_Q_LoRA step 200/300] KL(tied||nat)=0.0078 | KL(nat||tied)=0.0078 | gnorm=0.020 | lr=0.00071 | peakVRAM=57.70 GB | elapsed=115.6s
+  [Arm2_Q_LoRA step 250/300] KL(tied||nat)=0.0103 | KL(nat||tied)=0.0097 | gnorm=0.030 | lr=0.00034 | peakVRAM=57.70 GB | elapsed=144.0s
+  [Arm2_Q_LoRA step 300/300] KL(tied||nat)=0.0251 | KL(nat||tied)=0.0256 | gnorm=0.056 | lr=0.00020 | peakVRAM=57.70 GB | elapsed=171.7s
+  [Arm2_Q_LoRA HELD-OUT] KL(tied||nat)=0.04592 | KL(nat||tied)=0.03510 | top1=95.04% | PPL=2.1661 (NLL=0.77295) | peakVRAM=57.70 GB
+
+------------------------------------------------------------------------------
+ARM 2b (Optional): Rank-16 Pass-1/2 Q+O LoRA (300 steps)
+------------------------------------------------------------------------------
+
+[Arm2b_QO_LoRA] Installing hooks + MLP checkpointing | trainable_params=688,128 (0.6881M) | BF16_size=1.376 MB | steps=300 | lr=0.002
+  [Arm2b_QO_LoRA step   1/300] KL(tied||nat)=0.1210 | KL(nat||tied)=0.0327 | gnorm=0.252 | lr=0.00020 | peakVRAM=57.71 GB | elapsed=0.5s
+  [Arm2b_QO_LoRA step  50/300] KL(tied||nat)=0.1144 | KL(nat||tied)=0.0577 | gnorm=0.372 | lr=0.00195 | peakVRAM=57.72 GB | elapsed=27.6s
+  [Arm2b_QO_LoRA step 100/300] KL(tied||nat)=0.0561 | KL(nat||tied)=0.0563 | gnorm=0.118 | lr=0.00166 | peakVRAM=57.72 GB | elapsed=55.7s
+  [Arm2b_QO_LoRA step 150/300] KL(tied||nat)=0.0639 | KL(nat||tied)=0.0362 | gnorm=0.963 | lr=0.00120 | peakVRAM=57.72 GB | elapsed=83.3s
+  [Arm2b_QO_LoRA step 200/300] KL(tied||nat)=0.0076 | KL(nat||tied)=0.0077 | gnorm=0.030 | lr=0.00071 | peakVRAM=57.72 GB | elapsed=110.9s
+  [Arm2b_QO_LoRA step 250/300] KL(tied||nat)=0.0276 | KL(nat||tied)=0.0276 | gnorm=0.114 | lr=0.00034 | peakVRAM=57.72 GB | elapsed=138.6s
+  [Arm2b_QO_LoRA step 300/300] KL(tied||nat)=0.0182 | KL(nat||tied)=0.0190 | gnorm=0.067 | lr=0.00020 | peakVRAM=57.72 GB | elapsed=166.3s
+  [Arm2b_QO_LoRA HELD-OUT] KL(tied||nat)=0.04816 | KL(nat||tied)=0.04081 | top1=95.00% | PPL=2.1740 (NLL=0.77656) | peakVRAM=57.72 GB
+
+------------------------------------------------------------------------------
+ARM 3 (Bonus @tryingET): Native K=4 vs ~0.5M RMSNorm-Gated L17 Residual Damper (100 steps)
+------------------------------------------------------------------------------
+  [Arm 3a Native K=4] KL(K4||K3)=1.59140 | top1=81.52% | PPL=3.1922 (vs K=3 PPL=2.1010)
+  [Arm 3b Damper] params=502,272 (0.5023M, 1.005 MB BF16) | bottleneck=72 | training 100 steps...
+  [Arm3b step   1/100] KL(K4d||K3)=0.0058 | mean_pass4_gate=0.1192 | elapsed=6.6s
+  [Arm3b step  25/100] KL(K4d||K3)=0.0057 | mean_pass4_gate=0.1190 | elapsed=17.6s
+  [Arm3b step  50/100] KL(K4d||K3)=0.0875 | mean_pass4_gate=0.1189 | elapsed=29.0s
+  [Arm3b step  75/100] KL(K4d||K3)=0.0508 | mean_pass4_gate=0.1188 | elapsed=40.4s
+  [Arm3b step 100/100] KL(K4d||K3)=0.0100 | mean_pass4_gate=0.1187 | elapsed=51.8s
+  [Arm 3b Damped K=4 HELD-OUT] KL(K4d||K3)=0.01122 | top1=97.52% | PPL=2.0807 (vs Native K=4 PPL=3.1922, K=3 PPL=2.1010) | mean_pass4_gate=0.1187
+
+==============================================================================
+EXP-022 VERDICT: FAIL_KILL | KL(tied||nat)=0.04592 (<=0.04: False) | top1=95.04% (>=96.0%: False) | KV slots 8->4 (-50.0%) | Total wall=699.9s
+==============================================================================
+EXP022_RESULT_JSON_START
+{
+  "experiment": "EXP-022_BENICE_LOOP_KV_MICRO",
+  "model_id": "thinkingmachines/Inkling-2-Mini",
+  "gpu": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
+  "architecture": {
+    "num_layers": 24,
+    "loop_start": 6,
+    "loop_end": 18,
+    "orig_num_passes": 3,
+    "hidden_size": 2304,
+    "global_layers": [
+      5,
+      11,
+      17,
+      23
+    ],
+    "sliding_layers": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      6,
+      7,
+      8,
+      9,
+      10,
+      12,
+      13,
+      14,
+      15,
+      16,
+      18,
+      19,
+      20,
+      21,
+      22
+    ],
+    "looped_global_layers": [
+      11,
+      17
+    ],
+    "proj_shapes": {
+      "L11": {
+        "self_attn_class": "Inkling2LoopFullAttention",
+        "children": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "sink_proj",
+          "relative_position_bias"
+        ],
+        "q_proj": {
+          "wrapper_class": "Inkling2LoopQueryProjection",
+          "in_features": 2304,
+          "out_features": 3072
+        },
+        "k_proj": {
+          "wrapper_class": "Inkling2LoopKeyValueProjection",
+          "in_features": 2304,
+          "out_features": 1024
+        },
+        "v_proj": {
+          "wrapper_class": "Inkling2LoopKeyValueProjection",
+          "in_features": 2304,
+          "out_features": 1024
+        },
+        "o_proj": {
+          "wrapper_class": "Inkling2LoopGatedOutputProjection",
+          "in_features": 3072,
+          "out_features": 2304
+        }
+      },
+      "L17": {
+        "self_attn_class": "Inkling2LoopFullAttention",
+        "children": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "sink_proj",
+          "relative_position_bias"
+        ],
+        "q_proj": {
+          "wrapper_class": "Inkling2LoopQueryProjection",
+          "in_features": 2304,
+          "out_features": 3072
+        },
+        "k_proj": {
+          "wrapper_class": "Inkling2LoopKeyValueProjection",
+          "in_features": 2304,
+          "out_features": 1024
+        },
+        "v_proj": {
+          "wrapper_class": "Inkling2LoopKeyValueProjection",
+          "in_features": 2304,
+          "out_features": 1024
+        },
+        "o_proj": {
+          "wrapper_class": "Inkling2LoopGatedOutputProjection",
+          "in_features": 3072,
+          "out_features": 2304
+        }
+      }
+    },
+    "verified_pass_counts": {
+      "L11": 3,
+      "L17": 3
+    },
+    "cross_pass_kv_cosine": {
+      "L11": {
+        "K_cos_p0_p1": 0.906,
+        "K_cos_p0_p2": 0.8624,
+        "V_cos_p0_p1": 0.7845,
+        "V_cos_p0_p2": 0.7049
+      },
+      "L17": {
+        "K_cos_p0_p1": 0.9459,
+        "K_cos_p0_p2": 0.89,
+        "V_cos_p0_p1": 0.8766,
+        "V_cos_p0_p2": 0.7004
+      }
+    }
+  },
+  "dataset": {
+    "eval_n": 24,
+    "eval_len_min": 371,
+    "eval_len_mean": 483.9,
+    "eval_len_max": 512,
+    "train_n": 200,
+    "train_len_mean": 252.5
+  },
+  "arm0_native_baseline": {
+    "n_tokens": 11590,
+    "nll": 0.74243,
+    "ppl": 2.101,
+    "eval_wall_sec": 5.1
+  },
+  "arm1_untrained_kv_tying": {
+    "n_tokens": 11590,
+    "nll": 0.78012,
+    "ppl": 2.1817,
+    "kl_tied_vs_native": 0.08741,
+    "kl_native_vs_tied": 0.0446,
+    "top1_agreement_pct": 94.754,
+    "delta_nll_vs_native": 0.03769
+  },
+  "arm2_benice_q_lora": {
+    "n_tokens": 11590,
+    "nll": 0.77295,
+    "ppl": 2.1661,
+    "kl_tied_vs_native": 0.04592,
+    "kl_native_vs_tied": 0.0351,
+    "top1_agreement_pct": 95.039,
+    "trainable_params": 344064,
+    "trainable_params_M": 0.3441,
+    "trainable_mb_bf16": 0.688,
+    "peak_vram_gb": 57.7,
+    "train_wall_sec": 176.7,
+    "train_curve": [
+      {
+        "step": 1,
+        "kl_tied_vs_native": 0.16244,
+        "kl_native_vs_tied": 0.07325,
+        "grad_norm": 0.0253,
+        "lr": 0.0002
+      },
+      {
+        "step": 50,
+        "kl_tied_vs_native": 0.02557,
+        "kl_native_vs_tied": 0.02547,
+        "grad_norm": 0.0559,
+        "lr": 0.001949
+      },
+      {
+        "step": 100,
+        "kl_tied_vs_native": 0.00936,
+        "kl_native_vs_tied": 0.00982,
+        "grad_norm": 0.0307,
+        "lr": 0.001661
+      },
+      {
+        "step": 150,
+        "kl_tied_vs_native": 0.03475,
+        "kl_native_vs_tied": 0.03446,
+        "grad_norm": 0.0777,
+        "lr": 0.001201
+      },
+      {
+        "step": 200,
+        "kl_tied_vs_native": 0.00779,
+        "kl_native_vs_tied": 0.00775,
+        "grad_norm": 0.0204,
+        "lr": 0.00071
+      },
+      {
+        "step": 250,
+        "kl_tied_vs_native": 0.01029,
+        "kl_native_vs_tied": 0.00966,
+        "grad_norm": 0.0296,
+        "lr": 0.000338
+      },
+      {
+        "step": 300,
+        "kl_tied_vs_native": 0.0251,
+        "kl_native_vs_tied": 0.02565,
+        "grad_norm": 0.0559,
+        "lr": 0.0002
+      }
+    ],
+    "delta_nll_vs_native": 0.03052,
+    "kl_reduction_vs_arm1_pct": 47.47
+  },
+  "arm2b_benice_qo_lora": {
+    "n_tokens": 11590,
+    "nll": 0.77656,
+    "ppl": 2.174,
+    "kl_tied_vs_native": 0.04816,
+    "kl_native_vs_tied": 0.04081,
+    "top1_agreement_pct": 94.996,
+    "trainable_params": 688128,
+    "trainable_params_M": 0.6881,
+    "trainable_mb_bf16": 1.376,
+    "peak_vram_gb": 57.72,
+    "train_wall_sec": 171.4,
+    "train_curve": [
+      {
+        "step": 1,
+        "kl_tied_vs_native": 0.12103,
+        "kl_native_vs_tied": 0.03269,
+        "grad_norm": 0.2521,
+        "lr": 0.0002
+      },
+      {
+        "step": 50,
+        "kl_tied_vs_native": 0.11443,
+        "kl_native_vs_tied": 0.05772,
+        "grad_norm": 0.3715,
+        "lr": 0.001949
+      },
+      {
+        "step": 100,
+        "kl_tied_vs_native": 0.05613,
+        "kl_native_vs_tied": 0.05632,
+        "grad_norm": 0.118,
+        "lr": 0.001661
+      },
+      {
+        "step": 150,
+        "kl_tied_vs_native": 0.06386,
+        "kl_native_vs_tied": 0.03619,
+        "grad_norm": 0.9627,
+        "lr": 0.001201
+      },
+      {
+        "step": 200,
+        "kl_tied_vs_native": 0.0076,
+        "kl_native_vs_tied": 0.00768,
+        "grad_norm": 0.03,
+        "lr": 0.00071
+      },
+      {
+        "step": 250,
+        "kl_tied_vs_native": 0.02758,
+        "kl_native_vs_tied": 0.02763,
+        "grad_norm": 0.1139,
+        "lr": 0.000338
+      },
+      {
+        "step": 300,
+        "kl_tied_vs_native": 0.01818,
+        "kl_native_vs_tied": 0.01899,
+        "grad_norm": 0.0674,
+        "lr": 0.0002
+      }
+    ],
+    "delta_nll_vs_native": 0.03413,
+    "kl_reduction_vs_arm1_pct": 44.9
+  },
+  "arm3_layer17_r4_stability": {
+    "k3_native_ppl": 2.101,
+    "k4_native": {
+      "n_tokens": 11590,
+      "nll": 1.1607,
+      "ppl": 3.1922,
+      "kl_tied_vs_native": 1.5914,
+      "kl_native_vs_tied": 0.45044,
+      "top1_agreement_pct": 81.519
+    },
+    "k4_damped": {
+      "n_tokens": 11590,
+      "nll": 0.7327,
+      "ppl": 2.0807,
+      "kl_tied_vs_native": 0.01122,
+      "kl_native_vs_tied": 0.01028,
+      "top1_agreement_pct": 97.524,
+      "trainable_params": 502272,
+      "trainable_params_M": 0.5023,
+      "trainable_mb_bf16": 1.005,
+      "mean_pass4_gate": 0.1187,
+      "wall_sec": 58.0
+    },
+    "stabilized": true
+  },
+  "kill_gate": {
+    "criterion": "KL(Arm2_tied || Arm0_native) <= 0.04 AND top1_agreement >= 96.0%",
+    "arm2_q_only_kl_tied_vs_native": 0.04592,
+    "arm2_q_only_top1_agreement_pct": 95.039,
+    "gate_kl_le_0_04": false,
+    "gate_top1_ge_96_0": false,
+    "EXP022_PASS": false,
+    "arm2b_qo_pass": false,
+    "verdict": "FAIL_KILL",
+    "global_kv_slots_native": 8,
+    "global_kv_slots_tied": 4,
+    "global_kv_reduction_pct": 50.0,
+    "stacked_kv_compression_vs_fp8_with_exp009": 7.11
+  },
+  "total_wall_sec": 699.9
+}
+EXP022_RESULT_JSON_END

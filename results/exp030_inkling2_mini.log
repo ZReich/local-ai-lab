@@ -1,0 +1,199 @@
+========================================================================================
+EXP-030: RESIDUAL-ADAPTIVE-K + K1K2-RSCALE KILL-TEST (PATCH 0091 RESCUE + B=1 SPARK)
+========================================================================================
+[GPU] NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition (95.0 GiB)
+[Load] Full cuda:0 placement (95.0 GiB)
+[transformers] Unknown quantization type, got modelopt - supported types are: ['awq', 'bitsandbytes_4bit', 'bitsandbytes_8bit', 'gptq', 'aqlm', 'quanto', 'quark', 'fouroversix', 'fp_quant', 'eetq', 'higgs', 'hqq', 'compressed-tensors', 'fbgemm_fp8', 'torchao', 'bitnet', 'vptq', 'spqr', 'fp8', 'gguf', 'nvfp4', 'mxfp8', 'auto-round', 'mxfp4', 'metal', 'sinq', 'gemma']. Hence, we will skip the quantization. To remove the warning, you can delete the quantization_config attribute in config.json
+Loading weights:   0%|          | 0/1115 [00:00<?, ?it/s]Loading weights:   6%|▌         | 65/1115 [00:00<00:06, 160.18it/s]Loading weights:   8%|▊         | 85/1115 [00:00<00:06, 170.44it/s]Loading weights:   9%|▉         | 105/1115 [00:00<00:05, 178.06it/s]Loading weights:  11%|█         | 125/1115 [00:00<00:05, 182.43it/s]Loading weights:  13%|█▎        | 145/1115 [00:00<00:05, 183.07it/s]Loading weights:  15%|█▍        | 167/1115 [00:00<00:04, 192.26it/s]Loading weights:  18%|█▊        | 202/1115 [00:01<00:03, 229.66it/s]Loading weights:  21%|██        | 234/1115 [00:01<00:03, 250.58it/s]Loading weights:  24%|██▍       | 266/1115 [00:01<00:03, 262.90it/s]Loading weights:  30%|██▉       | 329/1115 [00:01<00:02, 362.99it/s]Loading weights:  33%|███▎      | 367/1115 [00:01<00:02, 281.76it/s]Loading weights:  36%|███▌      | 399/1115 [00:01<00:02, 284.88it/s]Loading weights:  39%|███▉      | 435/1115 [00:01<00:02, 292.50it/s]Loading weights:  44%|████▍     | 494/1115 [00:01<00:01, 364.99it/s]Loading weights:  48%|████▊     | 533/1115 [00:01<00:01, 369.23it/s]Loading weights:  51%|█████▏    | 572/1115 [00:02<00:01, 373.92it/s]Loading weights:  55%|█████▍    | 611/1115 [00:02<00:01, 346.74it/s]Loading weights:  58%|█████▊    | 647/1115 [00:02<00:02, 183.78it/s]Loading weights:  61%|██████    | 675/1115 [00:03<00:03, 126.43it/s]Loading weights: 100%|██████████| 1115/1115 [00:03<00:00, 353.07it/s]
+[Load] Loaded thinkingmachines/Inkling-2-Mini with AutoModelForImageTextToText (bfloat16)
+[Setup] model=thinkingmachines/Inkling-2-Mini | MoE layers=24 | E=128, top_k=8, H=2304 | calib=4 | eval=12 (MATH+Code+Needle)
+
+[Calib] Running 1-pass calibration for sigma_l & native MoE references ...
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+[Calib] sigma_l calibrated (96 B metadata!) | min=1.0675, median=1.7326, max=3.9928 (spread=3.74x)
+[Calib] Fitting 1-pass closed-form O(d) RScale for Part 1 (k2/p75 decoupled) ...
+[Calib Iso-k_eff=5.5] {"tau_ada": 1.0, "theta_wsigma": 1.155929, "calib_keff_adamoe": 2.0, "calib_keff_wsigma": 5.5}
+[Calib] Fitting 1-pass closed-form O(d) RScale for Part 2 (w_j * sigma_l) ...
+
+========================================================================================
+PART 1: LIVE PATCH 0091 `k2/p75` RESCUE (B=8 VERIFY CHUNKS)
+========================================================================================
+  Native top-8 (BF16 Oracle)                       | k_eff=8.00 | U(B=8)=30.73 | KL=0.000000 (needle=0.00000, match=100.0%) | PPL=1.262
+  Live EXP-010 k2/p75 + Naive k1 Renorm            | k_eff=7.04 | U(B=8)=14.09 | KL=3.301332 (needle=0.89464, match= 79.2%) | PPL=33.035
+  EXP-010 k2/p75 + Decoupled k2 Only               | k_eff=6.40 | U(B=8)=17.38 | KL=0.009535 (needle=0.02361, match= 96.9%) | PPL=1.259
+  OUR EXP-010 k2/p75 + Decoupled k2 + O(d) RScale  | k_eff=6.44 | U(B=8)=17.29 | KL=0.012389 (needle=0.03060, match= 96.9%) | PPL=1.258
+
+========================================================================================
+PART 2: B=1 ADAPTIVE-K HEAD-TO-HEAD vs AdaMoE (TARGET ISO-k_eff = 5.50)
+========================================================================================
+  Uniform AdaMoE (p_cum >= tau, naive renorm)          | k_eff=2.000 | KL=3.108706 (math=3.48123, code=3.27198, needle=0.78333) | PPL=27.305
+  OUR Residual-Adaptive-K (w_j*sigma_l, naive renorm)  | k_eff=5.828 | KL=3.242557 (math=3.59348, code=3.42035, needle=0.87291) | PPL=31.197
+  OUR Residual-Adaptive-K (w_j*sigma_l + k2 + RScale)  | k_eff=5.576 | KL=0.012088 (math=0.02376, code=0.00488, needle=0.03125) | PPL=1.267
+
+========================================================================================================
+EXP-030 SUMMARY VERDICT
+========================================================================================================
+Part 1 (Patch 0091 k2/p75 Rescue): Naive KL=3.301332 -> Decoupled=0.009535 (+99.7%) -> Decoupled+RScale=0.012389 (+99.6% overall, +96.6% needle) | Gate >=40%: PASS
+Part 2 (B=1 Iso-k_eff~5.5 vs AdaMoE): AdaMoE KL=3.108706 (k=2.000) -> w_j*sigma_l pure=3.242557 (-4.3%, k=5.828) -> w_j*sigma_l+k2+RScale=0.012088 (+99.6%, k=5.576) | Gate >=25%: PASS
+OVERALL EXP030_PASS = True
+
+EXP030_RESULT_JSON={
+  "experiment": "EXP-030_RESIDUAL_ADAPTIVE_K_K1K2_RSCALE",
+  "model": "thinkingmachines/Inkling-2-Mini",
+  "num_moe_layers": 24,
+  "num_experts": 128,
+  "top_k": 8,
+  "metadata_bytes": {
+    "sigma_l_bytes": 96,
+    "rscale_bf16_total_bytes": 110592
+  },
+  "sigma_by_layer": {
+    "0": 1.64242,
+    "1": 2.23361,
+    "2": 2.43398,
+    "3": 2.36855,
+    "4": 2.23065,
+    "5": 3.99281,
+    "6": 1.13207,
+    "7": 1.41046,
+    "8": 1.5745,
+    "9": 1.47813,
+    "10": 1.59423,
+    "11": 1.79009,
+    "12": 1.26901,
+    "13": 1.37344,
+    "14": 1.66417,
+    "15": 1.87035,
+    "16": 2.21083,
+    "17": 2.78395,
+    "18": 2.87714,
+    "19": 2.22876,
+    "20": 1.18034,
+    "21": 1.06745,
+    "22": 1.37155,
+    "23": 1.73258
+  },
+  "iso_keff_calibration": {
+    "tau_ada": 1.0,
+    "theta_wsigma": 1.155929,
+    "calib_keff_adamoe": 2.0,
+    "calib_keff_wsigma": 5.5
+  },
+  "part1_k2p75_rescue": {
+    "arms": {
+      "native": {
+        "arm": "Native top-8 (BF16 Oracle)",
+        "mode": "native",
+        "k_eff": 8.0,
+        "unique_experts_per_B8": 30.73,
+        "kl_mean": 0.0,
+        "kl_math": 0.0,
+        "kl_code": 0.0,
+        "kl_needle": 0.0,
+        "needle_top1_match_pct": 100.0,
+        "nll": 0.23237,
+        "ppl": 1.2616,
+        "elapsed_s": 3.06
+      },
+      "freeride_naive": {
+        "arm": "Live EXP-010 k2/p75 + Naive k1 Renorm",
+        "mode": "freeride_naive",
+        "k_eff": 7.045,
+        "unique_experts_per_B8": 14.09,
+        "kl_mean": 3.301332,
+        "kl_math": 3.658852,
+        "kl_code": 3.481457,
+        "kl_needle": 0.894636,
+        "needle_top1_match_pct": 79.17,
+        "nll": 3.49757,
+        "ppl": 33.0351,
+        "elapsed_s": 13.7
+      },
+      "freeride_decoupled": {
+        "arm": "EXP-010 k2/p75 + Decoupled k2 Only",
+        "mode": "freeride_decoupled",
+        "k_eff": 6.4015,
+        "unique_experts_per_B8": 17.38,
+        "kl_mean": 0.009535,
+        "kl_math": 0.014309,
+        "kl_code": 0.005753,
+        "kl_needle": 0.02361,
+        "needle_top1_match_pct": 96.88,
+        "nll": 0.23018,
+        "ppl": 1.2588,
+        "elapsed_s": 15.09
+      },
+      "freeride_rscale": {
+        "arm": "OUR EXP-010 k2/p75 + Decoupled k2 + O(d) RScale",
+        "mode": "freeride_rscale",
+        "k_eff": 6.4391,
+        "unique_experts_per_B8": 17.29,
+        "kl_mean": 0.012389,
+        "kl_math": 0.022982,
+        "kl_code": 0.005739,
+        "kl_needle": 0.030601,
+        "needle_top1_match_pct": 96.88,
+        "nll": 0.22993,
+        "ppl": 1.2585,
+        "elapsed_s": 15.14
+      }
+    },
+    "kl_cut_decoupled_only_pct": 99.71,
+    "kl_cut_decoupled_rscale_pct": 99.62,
+    "needle_kl_cut_pct": 96.58,
+    "gate_pct": 40.0,
+    "PART1_PASS": true
+  },
+  "part2_adaptive_k_vs_adamoe": {
+    "arms": {
+      "adamoe": {
+        "arm": "Uniform AdaMoE (p_cum >= tau, naive renorm)",
+        "mode": "adamoe",
+        "k_eff": 2.0,
+        "unique_experts_per_B8": 0.0,
+        "kl_mean": 3.108706,
+        "kl_math": 3.481233,
+        "kl_code": 3.271977,
+        "kl_needle": 0.783332,
+        "needle_top1_match_pct": 81.25,
+        "nll": 3.30707,
+        "ppl": 27.3049,
+        "elapsed_s": 3.75
+      },
+      "ours_wsigma": {
+        "arm": "OUR Residual-Adaptive-K (w_j*sigma_l, naive renorm)",
+        "mode": "ours_wsigma",
+        "k_eff": 5.8284,
+        "unique_experts_per_B8": 0.0,
+        "kl_mean": 3.242557,
+        "kl_math": 3.593478,
+        "kl_code": 3.420345,
+        "kl_needle": 0.872911,
+        "needle_top1_match_pct": 81.25,
+        "nll": 3.44033,
+        "ppl": 31.1973,
+        "elapsed_s": 4.93
+      },
+      "ours_wsigma_rscale": {
+        "arm": "OUR Residual-Adaptive-K (w_j*sigma_l + k2 + RScale)",
+        "mode": "ours_wsigma_rscale",
+        "k_eff": 5.5759,
+        "unique_experts_per_B8": 0.0,
+        "kl_mean": 0.012088,
+        "kl_math": 0.023759,
+        "kl_code": 0.004883,
+        "kl_needle": 0.03125,
+        "needle_top1_match_pct": 96.88,
+        "nll": 0.23687,
+        "ppl": 1.2673,
+        "elapsed_s": 6.65
+      }
+    },
+    "kl_cut_pure_wsigma_pct": -4.31,
+    "kl_cut_wsigma_k2_rscale_pct": 99.61,
+    "gate_pct": 25.0,
+    "PART2_PASS": true
+  },
+  "EXP030_PASS": true,
+  "total_elapsed_s": 74.19
+}

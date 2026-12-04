@@ -1,0 +1,212 @@
+==============================================================================
+EXP-026: UBTREE-FREE-RIDE KILL-TEST ON thinkingmachines/Inkling-2-Mini
+==============================================================================
+[GPU] NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition (102.0 GB)
+[Config] L4_memory_guard=False | max_leaf_batch=6 | gen_tokens=80 | T=0.7, top_p=0.95 | branch_thresh=0.75 | chain=8, tree<=12/14
+[Check] Exact lossless tree verification self-test PASSED: {'tv_distance_vs_exact_P': 0.00321, 'empirical_accept_prob': 0.4961}
+[Load] device_map='auto' | max_memory={0: '88GiB', 'cpu': '46GiB'} | offload='/tmp/offload'
+[transformers] Unknown quantization type, got modelopt - supported types are: ['awq', 'bitsandbytes_4bit', 'bitsandbytes_8bit', 'gptq', 'aqlm', 'quanto', 'quark', 'fouroversix', 'fp_quant', 'eetq', 'higgs', 'hqq', 'compressed-tensors', 'fbgemm_fp8', 'torchao', 'bitnet', 'vptq', 'spqr', 'fp8', 'gguf', 'nvfp4', 'mxfp8', 'auto-round', 'mxfp4', 'metal', 'sinq', 'gemma']. Hence, we will skip the quantization. To remove the warning, you can delete the quantization_config attribute in config.json
+Loading weights:   0%|          | 0/1115 [00:00<?, ?it/s]Loading weights:   6%|▌         | 65/1115 [00:00<00:09, 112.16it/s]Loading weights:   9%|▉         | 105/1115 [00:00<00:05, 169.03it/s]Loading weights:  13%|█▎        | 145/1115 [00:00<00:04, 201.67it/s]Loading weights:  16%|█▌        | 174/1115 [00:00<00:04, 211.85it/s]Loading weights:  21%|██        | 233/1115 [00:01<00:03, 286.72it/s]Loading weights:  24%|██▍       | 268/1115 [00:01<00:03, 231.56it/s]Loading weights:  30%|██▉       | 329/1115 [00:01<00:02, 302.56it/s]Loading weights:  33%|███▎      | 366/1115 [00:01<00:02, 292.34it/s]Loading weights:  36%|███▌      | 400/1115 [00:01<00:02, 292.48it/s]Loading weights:  39%|███▉      | 433/1115 [00:01<00:02, 300.84it/s]Loading weights:  42%|████▏     | 466/1115 [00:01<00:02, 286.11it/s]Loading weights:  45%|████▍     | 497/1115 [00:02<00:02, 281.66it/s]Loading weights:  47%|████▋     | 527/1115 [00:02<00:02, 277.54it/s]Loading weights:  50%|█████     | 560/1115 [00:02<00:01, 285.20it/s]Loading weights:  53%|█████▎    | 590/1115 [00:02<00:01, 285.74it/s]Loading weights:  56%|█████▌    | 619/1115 [00:02<00:01, 262.78it/s]Loading weights:  58%|█████▊    | 646/1115 [00:02<00:03, 134.87it/s]Loading weights:  60%|█████▉    | 667/1115 [00:03<00:04, 97.67it/s] Loading weights: 100%|██████████| 1115/1115 [00:03<00:00, 328.48it/s]
+[Load] Loaded with AutoModelForImageTextToText (dtype=bfloat16, device_map=auto)
+[Load] Ready in 5.6s | input_device=cuda:0 | VRAM=52.82 GB | layers=24 | passes=3 | experts=128 (top-8)
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+[Check] Verified dynamic K=1 and K=3 loop switching on L17.
+
+[Rollouts] Generating 20 K=3 target rollouts (80 toks each, T=0.7, top_p=0.95)...
+[transformers] `causal_conv1d_update` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+  Generated  5/20 | last=code_05_sql_funnel (prompt=27, new=80) | elapsed=27.9s
+  Generated 10/20 | last=math_03_poly (prompt=69, new=80) | elapsed=55.7s
+  Generated 15/20 | last=reason_01_raft (prompt=36, new=80) | elapsed=83.3s
+  Generated 20/20 | last=reason_06_compilers (prompt=31, new=80) | elapsed=110.9s
+
+------------------------------------------------------------------------------
+REGIME 1 (PRIMARY): Sampled T=0.7, top_p=0.95 (140 paired anchors)
+------------------------------------------------------------------------------
+  [SAMPLED_T0.7  25/140] E[tau]: C8=4.350 | T12=4.574 | T14=4.627 (ratio14=1.064x) | uniqExp14=+19.0% | elapsed=33.1s
+  [SAMPLED_T0.7  50/140] E[tau]: C8=3.907 | T12=4.409 | T14=4.530 (ratio14=1.159x) | uniqExp14=+21.7% | elapsed=73.6s
+  [SAMPLED_T0.7  75/140] E[tau]: C8=3.822 | T12=4.288 | T14=4.414 (ratio14=1.155x) | uniqExp14=+20.3% | elapsed=111.5s
+  [SAMPLED_T0.7 100/140] E[tau]: C8=3.799 | T12=4.307 | T14=4.413 (ratio14=1.161x) | uniqExp14=+19.6% | elapsed=148.0s
+  [SAMPLED_T0.7 125/140] E[tau]: C8=3.439 | T12=3.946 | T14=4.031 (ratio14=1.172x) | uniqExp14=+20.7% | elapsed=194.8s
+  [SAMPLED_T0.7 140/140] E[tau]: C8=3.400 | T12=3.859 | T14=3.946 (ratio14=1.161x) | uniqExp14=+20.8% | elapsed=219.0s
+
+------------------------------------------------------------------------------
+REGIME 2 (CONTROL): Greedy T=0.0 (60 paired anchors)
+------------------------------------------------------------------------------
+  [GREEDY_T0.0  25/60] E[tau]: C8=3.600 | T12=4.400 | T14=4.520 (ratio14=1.256x) | uniqExp14=+21.9% | elapsed=34.2s
+  [GREEDY_T0.0  50/60] E[tau]: C8=3.640 | T12=4.260 | T14=4.360 (ratio14=1.198x) | uniqExp14=+21.2% | elapsed=68.8s
+  [GREEDY_T0.0  60/60] E[tau]: C8=3.483 | T12=4.100 | T14=4.183 (ratio14=1.201x) | uniqExp14=+19.8% | elapsed=85.1s
+
+------------------------------------------------------------------------------
+REGIME 3: Live GPU Verify Latency Microbenchmark (B=8 vs B=12 vs B=14)
+------------------------------------------------------------------------------
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+  [Latency] {'mode': 'wall_sync_device_map_auto_safe', 'use_cache_supported': True, 'ms_b8': 157.224, 'ms_b12': 158.294, 'ms_b14': 158.401, 'lat_ratio_12_vs_8': 1.0068, 'lat_ratio_14_vs_8': 1.0075}
+
+==============================================================================
+EXP-026 VERDICT: FAIL_KILL | T=0.7 E[tau] ratio(<=14/C8)=1.1606x (>=1.25: False) | Unique-Expert Growth=+20.79% (<+25%: True) | Sibling Overlap=51.31% | Net Speedup(BW)=-1.74% | Wall=430.9s
+==============================================================================
+EXP026_RESULT_JSON_START
+{
+  "experiment": "EXP-026_UBTREE_FREE_RIDE",
+  "model_id": "thinkingmachines/Inkling-2-Mini",
+  "gpu": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
+  "lossless_self_test": {
+    "tv_distance_vs_exact_P": 0.00321,
+    "empirical_accept_prob": 0.4961
+  },
+  "sampled_T07": {
+    "regime": "SAMPLED_T0.7",
+    "temperature": 0.7,
+    "top_p": 0.95,
+    "n_anchors": 140,
+    "draft_grounding": {
+      "draft_model": "Inkling-2-Mini K=1 single-pass",
+      "target_model": "Inkling-2-Mini K=3 full-pass",
+      "draft_top1_agreement_pct": 70.0,
+      "draft_mean_p1": 0.7737,
+      "draft_mean_kl_vs_target": 1.94421,
+      "width2_branch_trigger_pct": 23.08
+    },
+    "expected_accepted_tokens": {
+      "chain8_exact_dp": 3.4002,
+      "chain8_mc": 3.4232,
+      "tree12_exact_dp": 3.8586,
+      "tree12_mc": 3.8545,
+      "tree14_exact_dp": 3.9463,
+      "tree14_mc": 3.9161,
+      "mean_nodes_tree12": 11.61,
+      "mean_nodes_tree14": 13.26,
+      "ratio_tree12_vs_chain8": 1.1348,
+      "ratio_tree14_vs_chain8": 1.1606,
+      "ratio_tree14_ci95": [
+        1.0917,
+        1.2381
+      ]
+    },
+    "moe_free_ride": {
+      "unique_experts_chain8": 28.38,
+      "unique_experts_tree12": 32.56,
+      "unique_experts_tree14": 34.27,
+      "expert_growth_tree12_pct": 14.75,
+      "expert_growth_tree14_pct": 20.79,
+      "expert_growth_tree14_core_pct": 20.41,
+      "naive_linear_node_growth_14_pct": 65.71,
+      "sibling_expert_overlap_pct": 51.31,
+      "sibling_expert_jaccard_pct": 38.61,
+      "nonsib_chain_overlap_pct": 34.09
+    },
+    "by_category": {
+      "code": {
+        "chain8": 3.9576,
+        "tree12": 4.4446,
+        "tree14": 4.5621,
+        "ratio14_vs_chain8": 1.1527
+      },
+      "math": {
+        "chain8": 3.7506,
+        "tree12": 4.2783,
+        "tree14": 4.3776,
+        "ratio14_vs_chain8": 1.1672
+      },
+      "reasoning": {
+        "chain8": 2.341,
+        "tree12": 2.6852,
+        "tree14": 2.7248,
+        "ratio14_vs_chain8": 1.1639
+      }
+    },
+    "wall_sec": 219.0
+  },
+  "greedy_T00_control": {
+    "regime": "GREEDY_T0.0",
+    "temperature": 0.0,
+    "top_p": 1.0,
+    "n_anchors": 60,
+    "draft_grounding": {
+      "draft_model": "Inkling-2-Mini K=1 single-pass",
+      "target_model": "Inkling-2-Mini K=3 full-pass",
+      "draft_top1_agreement_pct": 61.67,
+      "draft_mean_p1": 0.5637,
+      "draft_mean_kl_vs_target": 1.23396,
+      "width2_branch_trigger_pct": 30.44
+    },
+    "expected_accepted_tokens": {
+      "chain8_exact_dp": 3.4833,
+      "chain8_mc": 3.4833,
+      "tree12_exact_dp": 4.1,
+      "tree12_mc": 4.1,
+      "tree14_exact_dp": 4.1833,
+      "tree14_mc": 4.1833,
+      "mean_nodes_tree12": 11.92,
+      "mean_nodes_tree14": 13.85,
+      "ratio_tree12_vs_chain8": 1.177,
+      "ratio_tree14_vs_chain8": 1.201,
+      "ratio_tree14_ci95": [
+        1.0764,
+        1.3804
+      ]
+    },
+    "moe_free_ride": {
+      "unique_experts_chain8": 28.74,
+      "unique_experts_tree12": 32.51,
+      "unique_experts_tree14": 34.45,
+      "expert_growth_tree12_pct": 13.09,
+      "expert_growth_tree14_pct": 19.84,
+      "expert_growth_tree14_core_pct": 19.11,
+      "naive_linear_node_growth_14_pct": 73.12,
+      "sibling_expert_overlap_pct": 51.56,
+      "sibling_expert_jaccard_pct": 38.73,
+      "nonsib_chain_overlap_pct": 34.65
+    },
+    "by_category": {
+      "code": {
+        "chain8": 3.9524,
+        "tree12": 4.9048,
+        "tree14": 5.0476,
+        "ratio14_vs_chain8": 1.2771
+      },
+      "math": {
+        "chain8": 3.7619,
+        "tree12": 4.2381,
+        "tree14": 4.3333,
+        "ratio14_vs_chain8": 1.1519
+      },
+      "reasoning": {
+        "chain8": 2.6111,
+        "tree12": 3.0,
+        "tree14": 3.0,
+        "ratio14_vs_chain8": 1.1489
+      }
+    },
+    "wall_sec": 85.2
+  },
+  "gpu_latency_microbench": {
+    "mode": "wall_sync_device_map_auto_safe",
+    "use_cache_supported": true,
+    "ms_b8": 157.224,
+    "ms_b12": 158.294,
+    "ms_b14": 158.401,
+    "lat_ratio_12_vs_8": 1.0068,
+    "lat_ratio_14_vs_8": 1.0075
+  },
+  "net_speedup_analysis": {
+    "verify_cost_ratio_bw_model": 1.1812,
+    "net_speedup_bw_model_pct": -1.74,
+    "net_speedup_conservative_pure_expert_pct": -3.92,
+    "net_speedup_gpu_measured_pct": 15.2
+  },
+  "kill_gate": {
+    "criterion": "E[tau_tree]/E[tau_chain] >= 1.25 at <=14 nodes on T=0.7 AND unique-expert growth < +25%",
+    "tau_ratio_tree14_vs_chain8": 1.1606,
+    "unique_expert_growth_14_pct": 20.79,
+    "net_speedup_bw_model_pct": -1.74,
+    "gate_tau_ratio_ge_1_25": false,
+    "gate_expert_growth_lt_25pct": true,
+    "gate_net_speedup_ge_12pct": false,
+    "EXP026_PASS": false,
+    "EXP026_PASS_STRICT_WITH_NET12": false,
+    "verdict": "FAIL_KILL"
+  },
+  "total_wall_sec": 430.9
+}
+EXP026_RESULT_JSON_END

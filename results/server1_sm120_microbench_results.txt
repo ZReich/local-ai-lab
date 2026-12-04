@@ -1,0 +1,184 @@
+========================================================================
+server1 Blackwell sm_120 Empirical Microbench Suite — Raw Verbatim Logs
+========================================================================
+Thu Dec  3 10:33:24 PM UTC 2026
+
+--- HOST & TOOLCHAIN ---
+server1
+CPU(s):                                  32
+Model name:                              AMD Ryzen Threadripper PRO 9955WX 16-Cores
+Socket(s):                               1
+NUMA node(s):                            1
+NUMA node0 CPU(s):                       0-31
+               total        used        free      shared  buff/cache   available
+Mem:           377Gi        18Gi       241Gi       175Mi       120Gi       358Gi
+Swap:          8.0Gi       228Mi       7.8Gi
+index, name, driver_version, memory.total [MiB], memory.used [MiB], memory.free [MiB], power.limit [W], utilization.gpu [%]
+0, NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition, 595.99.02, 97887 MiB, 94380 MiB, 2871 MiB, 300.00 W, 0 %
+1, NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition, 595.99.02, 97887 MiB, 93028 MiB, 4220 MiB, 300.00 W, 0 %
+	[4mGPU0	GPU1	CPU Affinity	NUMA Affinity	GPU NUMA ID[0m
+GPU0	 X 	NODE	0-31	0		N/A
+GPU1	NODE	 X 	0-31	0		N/A
+
+Legend:
+
+  X    = Self
+  SYS  = Connection traversing PCIe as well as the SMP interconnect between NUMA nodes (e.g., QPI/UPI)
+  NODE = Connection traversing PCIe as well as the interconnect between PCIe Host Bridges within a NUMA node
+  PHB  = Connection traversing PCIe as well as a PCIe Host Bridge (typically the CPU)
+  PXB  = Connection traversing multiple PCIe bridges (without traversing the PCIe Host Bridge)
+  PIX  = Connection traversing at most a single PCIe bridge
+  NV#  = Connection traversing a bonded set of # NVLinks
+Docker CUDA Image: nvidia/cuda:13.3.1-devel-ubuntu24.04 (nvcc V13.3.73, g++ 13.3.0)
+
+========================================================================
+=== BENCH 1: EXP-023 (P2P-PINGPONG-MXFP8) on server1 sm_120 ===
+CUDA Devices: 2
+GPU 0: NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition (SM 12.0, 188 SMs, L2 128.0 MB) | Free VRAM before alloc: 2314.9 MiB / 97249.5 MiB
+GPU 1: NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition (SM 12.0, 188 SMs, L2 128.0 MB) | Free VRAM before alloc: 3663.9 MiB / 97246.5 MiB
+P2P CanAccessPeer: 0->1=1, 1->0=1
+Explicit buffer allocation per GPU: 130.44 MiB (< 128 MiB limit)
+GPU 0 Free VRAM after alloc: 2168.9 MiB
+GPU 1 Free VRAM after alloc: 3517.9 MiB
+
+[Accuracy Check] Block-32 MXFP8 P2P AllReduce vs Exact BF16 (M=512, D=4608, N=2359296):
+  Payload bytes: BF16=4718592 B (4.72 MB) -> MXFP8=2433024 B (2.43 MB) [48.44% reduction]
+  Max Abs Err: 0.50000 | Mean Abs Err: 0.008981 | Rel L2 Err: 0.01897 (1.897%) | Cosine Sim: 0.9998200
+
+Workload per timed iter (M=1024 chunk, 96 collectives x 4 GEMMs/col): 17.395 TFLOP/GPU (34.789 TFLOP TP=2)
+
+--- Phase A: Isolated P2P AllReduce (96 collectives, M=1024 = 906.0 MB/dir BF16 vs 467.1 MB/dir MXFP8) ---
+  Isolated P2P BF16 (96 x 9.44 MB)           :  18.633 ms (min 18.569, max 18.896) | GPU0: 21.9W/2306MHz Gen5 | GPU1: 21.3W/2291MHz Gen5 (n=4)
+  Isolated P2P BF16 (192 x 4.72 MB)          :  19.905 ms (min 19.807, max 20.212) | GPU0: 21.9W/2334MHz Gen5 | GPU1: 21.3W/2302MHz Gen5 (n=4)
+  Isolated P2P MXFP8 (96 x 4.87 MB)          :  12.048 ms (min 11.917, max 12.241) | GPU0: 21.9W/2317MHz Gen5 | GPU1: 21.3W/2302MHz Gen5 (n=3)
+  Isolated P2P MXFP8 (192 x 2.43 MB)         :  13.689 ms (min 13.573, max 13.813) | GPU0: 52.3W/2317MHz Gen5 | GPU1: 21.3W/2287MHz Gen5 (n=3)
+  => BF16 P2P achieved: 48.62 GB/s/dir (97.24 GB/s bidir) @ 9.44MB | 45.51 GB/s/dir @ 4.72MB
+  => MXFP8 P2P (incl. quant+dequant-add): 12.048 ms vs 18.633 ms BF16 => 1.55x speedup (35.3% faster), eff 75.20 GB/s/dir (wire 38.77 GB/s/dir)
+  => MXFP8 P2P (2x512 microbatches)    : 13.689 ms vs 19.905 ms BF16 => 1.45x speedup (31.2% faster)
+
+--- Phase B (BF16 cuBLASLt): Isolated GEMM, Serial, and 2-Stream Ping-Pong (96 cols, M=1024) ---
+  1. Isolated GEMM (96 x M=1024)             :  51.361 ms (min 51.338, max 51.394) | GPU0: 113.1W/2338MHz Gen5 | GPU1: 133.9W/2315MHz Gen5 (n=10)
+  1b. Isolated GEMM (96 x 2x512)             :  52.785 ms (min 52.754, max 52.819) | GPU0: 148.7W/2340MHz Gen5 | GPU1: 263.5W/2311MHz Gen5 (n=10)
+  3. Serial GEMM(1024) -> P2P_BF16(1024)     :  70.428 ms (min 70.336, max 70.644) | GPU0: 275.9W/2317MHz Gen5 | GPU1: 282.4W/2296MHz Gen5 (n=14)
+  4. 2-Stream PingPong + P2P_BF16(2x512)     :  53.118 ms (min 53.089, max 53.157) | GPU0: 249.0W/2340MHz Gen5 | GPU1: 255.0W/2317MHz Gen5 (n=10)
+  5a. Serial GEMM(1024) -> P2P_MXFP8         :  63.808 ms (min 63.750, max 63.897) | GPU0: 296.7W/2325MHz Gen5 | GPU1: 268.8W/2302MHz Gen5 (n=13)
+  5b. 2-Stream PingPong + P2P_MXFP8(2x512)   :  53.725 ms (min 53.135, max 53.914) | GPU0: 279.6W/2312MHz Gen5 | GPU1: 279.7W/2306MHz Gen5 (n=11)
+  [BF16 cuBLASLt Summary]
+    Achieved GEMM: 338.7 TFLOPS/GPU (M=1024) | 329.5 TFLOPS/GPU (2x512)
+    Serial P2P overhead: 19.067 ms (27.1% of total 70.428 ms)
+    PingPong BF16 : 53.118 ms | Exposed P2P vs M=1024 GEMM: 1.757 ms | Hide vs Serial P2P: 90.8% (vs Iso P2P: 98.3%) | Net Speedup: +32.59%
+    Serial MXFP8  : 63.808 ms | Net Speedup vs Serial BF16: +10.37%
+    PingPong MXFP8: 53.725 ms | Exposed P2P vs M=1024 GEMM: 2.364 ms | Total P2P Saved vs Serial BF16: 87.6% | Net Speedup: +31.09%
+
+--- Phase B (FP8 E4M3 cuBLASLt): Isolated GEMM, Serial, and 2-Stream Ping-Pong (96 cols, M=1024) ---
+  1. Isolated GEMM (96 x M=1024)             :  24.449 ms (min 23.680, max 24.834) | GPU0: 302.5W/2292MHz Gen5 | GPU1: 306.0W/2301MHz Gen5 (n=5)
+  1b. Isolated GEMM (96 x 2x512)             :  27.731 ms (min 26.144, max 27.844) | GPU0: 302.5W/2182MHz Gen5 | GPU1: 305.5W/2191MHz Gen5 (n=6)
+  3. Serial GEMM(1024) -> P2P_BF16(1024)     :  42.976 ms (min 42.809, max 43.106) | GPU0: 282.6W/2283MHz Gen5 | GPU1: 302.8W/2269MHz Gen5 (n=8)
+  4. 2-Stream PingPong + P2P_BF16(2x512)     :  28.620 ms (min 27.805, max 28.804) | GPU0: 212.3W/2180MHz Gen5 | GPU1: 302.8W/2175MHz Gen5 (n=6)
+  5a. Serial GEMM(1024) -> P2P_MXFP8         :  36.266 ms (min 36.172, max 36.380) | GPU0: 225.2W/2298MHz Gen5 | GPU1: 273.8W/2260MHz Gen5 (n=7)
+  5b. 2-Stream PingPong + P2P_MXFP8(2x512)   :  30.107 ms (min 29.314, max 30.208) | GPU0: 257.4W/2178MHz Gen5 | GPU1: 273.8W/2161MHz Gen5 (n=6)
+  [FP8 E4M3 cuBLASLt Summary]
+    Achieved GEMM: 711.5 TFLOPS/GPU (M=1024) | 627.3 TFLOPS/GPU (2x512)
+    Serial P2P overhead: 18.527 ms (43.1% of total 42.976 ms)
+    PingPong BF16 : 28.620 ms | Exposed P2P vs M=1024 GEMM: 4.171 ms | Hide vs Serial P2P: 77.5% (vs Iso P2P: 95.5%) | Net Speedup: +50.16%
+    Serial MXFP8  : 36.266 ms | Net Speedup vs Serial BF16: +18.50%
+    PingPong MXFP8: 30.107 ms | Exposed P2P vs M=1024 GEMM: 5.658 ms | Total P2P Saved vs Serial BF16: 69.5% | Net Speedup: +42.75%
+
+========================================================================
+=== BENCH 2 (v2 SASS-Verified): EXP-025 (FITQ-FP8-SOSCALE-SM120) on server1 GPU 1 ===
+GPU 1: NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition (SM 12.0, 188 SMs, L2 128.0 MB) | Free VRAM before alloc: 3663.9 MiB
+Problem: E=32 experts, K=4608, N=2304 (339.74M weights @ 3.000 bpw)
+Traffic: W=127.40 MB + Scales=5.31 MB = 132.71 MB GDDR7/sweep | Total alloc=243.56 MiB (< 256 MiB)
+GPU 1 Free VRAM after alloc: 3415.9 MiB
+
+[GDDR7 Cold-L2 Ceiling] 127.40 MB pure read: 86.02 us => 1481.1 GB/s (97.4% of 1520 GB/s)
+
+--- Part 1: Software-Pipelined SIMT FP16x2 GEMV/GEMM (M = 1..16, identical 3.0 bpw GDDR7) ---
+M    |   EXL3(us)  BW(GB/s)   %1520 |   FITQ(us)  BW(GB/s)   %1520 |  EXL3/FITQ
+------------------------------------------------------------------------------------
+1    |     129.02    1033.1   68.0% |     104.10    1280.6   84.2% |     1.239x
+2    |     161.79     827.5   54.4% |     126.98    1054.5   69.4% |     1.274x
+4    |     243.39     554.9   36.5% |     208.64     647.4   42.6% |     1.167x
+8    |     387.07     355.0   23.4% |     386.78     355.3   23.4% |     1.001x
+16   |     745.47     190.7   12.5% |     853.73     166.5   11.0% |     0.873x
+
+--- Part 2: Double-Buffered sm_120 FP8 Tensor Core (mma.m16n8k32, identical 3.0 bpw GDDR7) ---
+M    |   EXL3(us)  BW(GB/s)   %1520 |   FITQ(us)  BW(GB/s)   %1520 |  EXL3/FITQ
+------------------------------------------------------------------------------------
+1    |     140.96     991.7   65.2% |     135.17    1034.2   68.0% |     1.043x
+2    |     140.93     991.9   65.3% |     134.88    1036.4   68.2% |     1.045x
+4    |     141.02     991.2   65.2% |     135.17    1034.2   68.0% |     1.043x
+8    |     140.93     991.9   65.3% |     135.17    1034.2   68.0% |     1.043x
+16   |     141.02     991.2   65.2% |     135.17    1034.2   68.0% |     1.043x
+32   |     200.70     731.8   48.1% |     196.29     748.2   49.2% |     1.022x
+64   |     225.28     714.8   47.0% |     220.90     728.9   48.0% |     1.020x
+
+--- Part 3: Production Best-Kernel Dispatch (min(SIMT, TC) per method at each M) ---
+M    |   EXL3(us) (Path)    %1520 |   FITQ(us) (Path)    %1520 |  EXL3/FITQ
+--------------------------------------------------------------------------------
+1    |     129.02 (SIMT)    68.0% |     104.10 (SIMT)    84.2% |     1.239x
+2    |     140.93 (TC  )    62.5% |     126.98 (SIMT)    69.4% |     1.110x
+4    |     141.02 (TC  )    63.0% |     135.17 (TC  )    65.7% |     1.043x
+8    |     140.93 (TC  )    64.2% |     135.17 (TC  )    66.9% |     1.043x
+16   |     141.02 (TC  )    66.3% |     135.17 (TC  )    69.2% |     1.043x
+32   |     200.70 (TC  )    49.7% |     196.29 (TC  )    50.8% |     1.022x
+64   |     225.28 (TC  )    49.8% |     220.90 (TC  )    50.8% |     1.020x
+
+=== BENCH 2 SASS VERIFICATION (v3 - cuobjdump -sass) ===
+_Z22moe_3bit_tc_fp8_kernelILi4ELb1EEvPKjPK6__halfPKhPfi tot= 408 LDC= 9 QMMA=16 LOP3= 42 SHF= 38 IMAD= 53 PRMT= 0
+_Z22moe_3bit_tc_fp8_kernelILi4ELb0EEvPKjPK6__halfPKhPfi tot= 632 LDC=10 QMMA=16 LOP3=142 SHF= 90 IMAD=115 PRMT= 8
+_Z22moe_3bit_tc_fp8_kernelILi2ELb1EEvPKjPK6__halfPKhPfi tot= 288 LDC= 9 QMMA= 8 LOP3= 32 SHF= 31 IMAD= 38 PRMT= 0
+_Z22moe_3bit_tc_fp8_kernelILi2ELb0EEvPKjPK6__halfPKhPfi tot= 528 LDC= 9 QMMA= 8 LOP3=134 SHF= 87 IMAD= 93 PRMT= 8
+_Z22moe_3bit_tc_fp8_kernelILi1ELb1EEvPKjPK6__halfPKhPfi tot= 256 LDC= 9 QMMA= 4 LOP3= 32 SHF= 31 IMAD= 34 PRMT= 0
+_Z22moe_3bit_tc_fp8_kernelILi1ELb0EEvPKjPK6__halfPKhPfi tot= 480 LDC= 9 QMMA= 4 LOP3=130 SHF= 86 IMAD= 89 PRMT= 8
+_Z20moe_3bit_simt_kernelILi16ELb1EEvPKjPK6__halfS4_Pfii tot= 896 LDC=11 QMMA= 0 LOP3= 26 SHF= 24 IMAD= 63 PRMT= 0
+_Z20moe_3bit_simt_kernelILi16ELb0EEvPKjPK6__halfS4_Pfii tot=1112 LDC=11 QMMA= 0 LOP3=124 SHF=118 IMAD= 79 PRMT= 8
+_Z20moe_3bit_simt_kernelILi8ELb1EEvPKjPK6__halfS4_Pfiij tot= 528 LDC=11 QMMA= 0 LOP3= 26 SHF= 23 IMAD= 40 PRMT= 0
+_Z20moe_3bit_simt_kernelILi8ELb0EEvPKjPK6__halfS4_Pfiij tot= 752 LDC=12 QMMA= 0 LOP3=124 SHF=105 IMAD= 70 PRMT= 8
+_Z20moe_3bit_simt_kernelILi4ELb1EEvPKjPK6__halfS4_Pfiij tot= 352 LDC=11 QMMA= 0 LOP3= 26 SHF= 22 IMAD= 29 PRMT= 0
+_Z20moe_3bit_simt_kernelILi4ELb0EEvPKjPK6__halfS4_Pfiij tot= 576 LDC=11 QMMA= 0 LOP3=124 SHF= 75 IMAD= 87 PRMT= 8
+_Z20moe_3bit_simt_kernelILi2ELb1EEvPKjPK6__halfS4_Pfiij tot= 264 LDC=11 QMMA= 0 LOP3= 26 SHF= 19 IMAD= 27 PRMT= 0
+_Z20moe_3bit_simt_kernelILi2ELb0EEvPKjPK6__halfS4_Pfiij tot= 480 LDC=11 QMMA= 0 LOP3=123 SHF= 74 IMAD= 82 PRMT= 8
+_Z20moe_3bit_simt_kernelILi1ELb1EEvPKjPK6__halfS4_Pfiij tot= 400 LDC=10 QMMA= 0 LOP3= 72 SHF= 33 IMAD= 25 PRMT= 0
+_Z20moe_3bit_simt_kernelILi1ELb0EEvPKjPK6__halfS4_Pfiij tot= 432 LDC=11 QMMA= 0 LOP3=123 SHF= 74 IMAD= 76 PRMT= 8
+
+========================================================================
+=== BENCH 3: EXP-027 (DDR5-ENGRAM-PIPE) on server1 (9955WX 8-ch DDR5-5600 + GPU 1 PCIe Gen5) ===
+GPU 1: NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition | Free VRAM before alloc: 3663.9 MiB | OpenMP max threads: 32
+Allocated & parallel first-touched 16.0 GiB DDR5 Engram table (65075262 rows x 264 B) in 0.19 s
+Allocated 256 MiB pinned staging + 112.0 MiB GPU 1 buffer | GPU 1 Free VRAM: 3547.9 MiB
+
+--- Scenario 1: Decode B=1 (24 random 264B rows = 6,336 B vs 75.3 us L0 window) ---
+  Standalone CPU Gather (naive)     : med   1.01 us | p95   1.49 us
+  Standalone CPU Gather (prefetched): med   0.50 us | p95   0.72 us
+  Standalone PCIe Gen5 H2D (6.3 KB) : med   5.02 us | p95   5.34 us
+  Standalone Gather + H2D Total     : med   5.47 us | p95   5.92 us
+  Baseline L0+L1 (no Engram)        : med  76.16 us | p95  77.44 us
+  Overlapped L0 || (Gather+H2D)->L1 : med  77.41 us | p95  78.50 us
+  => EXPOSED L0 WAIT STALL (B=1)    :  +1.25 us (+1.66% of 75.3 us) | Kill Gate <= 2% (<1.5 us): PASS
+
+--- Scenario 2: Verify B=8 (192 random 264B rows = 50.69 KB vs 165.7 us L0 window) ---
+  Standalone CPU Gather (1T prefetched): med   2.93 us | p95   3.43 us
+  Standalone CPU Gather (8T OpenMP)    : med   2.77 us | p95   3.77 us (selected: 8T OpenMP)
+  Standalone PCIe Gen5 H2D (50.7 KB)   : med   6.04 us | p95   6.32 us
+  Standalone Gather + H2D Total        : med   8.86 us | p95   9.27 us
+  Baseline L0+L1 (no Engram)           : med 168.45 us | p95 171.17 us
+  Overlapped L0 || (Gather+H2D)->L1    : med 169.09 us | p95 171.39 us
+  => EXPOSED L0 WAIT STALL (B=8)       :  +0.64 us (+0.39% of 165.7 us)
+
+--- Scenario 3: Prefill PF16k (393,216 random 264B rows = 103.81 MB, 16x1k chunks vs 14.50 ms L0) ---
+  Standalone DDR5 Random Gather (16T OpenMP): med  2.386 ms =>  43.51 GB/s random 264B-row gather
+  Standalone DDR5 Random Gather (32T OpenMP): med  5.995 ms =>  17.32 GB/s random 264B-row gather
+  Standalone PCIe Gen5 H2D (103.81 MB)     : med  1.851 ms =>  56.09 GB/s
+  Standalone Pipelined 16x1k Gather + H2D  : med  2.708 ms (p95  2.736 ms) => eff  38.34 GB/s
+  Baseline L0+L1 (no Engram)               : med 14.444 ms (p95 14.491 ms)
+  Overlapped L0 || Pipelined(Gather+H2D)   : med 14.449 ms (p95 14.452 ms)
+  => EXPOSED L0 WAIT STALL (PF16k)         : +0.005 ms (+0.04% of 14.50 ms) | Kill Gate <= 3% (<0.44 ms): PASS
+
+========================================================================
+--- FINAL POST-BENCH HEALTH CHECK ---
+index, name, memory.used [MiB], memory.free [MiB], power.draw [W], power.limit [W], utilization.gpu [%]
+0, NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition, 94380 MiB, 2871 MiB, 17.56 W, 300.00 W, 0 %
+1, NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition, 93028 MiB, 4220 MiB, 5.93 W, 300.00 W, 0 %
+inkling2-small-tp2 /v1/models HTTP status: 200
+{"object": "list", "data": [{"id": "Inkling-2-Small", "object": "model", "created": 1796337204, "owned_by": "tensorfold", "capabilities": {"text_generation": true, "context_fitted": false, "call_gates": false, "loop_guard": true, "thinking_budget": true, "reasoning": true, "reasoning_optional": false, "answer_limit": true, "structures": true, "logprobs": false, "penalties": false, "prompt_logprobs": false, "prompt_cache": true, "cache_salt": true, "warm_turns": false, "plain_only": false, "decides": false, "pictures": false, "greedy_only": false, "slide_conversations": false, "vision": true, "speech": false, "embeddings": false, "readouts": false, "rerank": false, "thinking_switch": true, "thinking_applicable": false}, "context_length": 1048576, "max_model_len": 1048576, "reasoning": {"default_enabled": true, "supported_efforts": ["max", "xhigh", "high", "medium", "low", "minimal"]}, "input_types": ["text", "image"]}]}
