@@ -5,6 +5,8 @@ This is the complete index of experiments, silicon microbenchmarks, self-tested 
 We keep the main [README.md](../README.md) focused on production recipes, Quick Start commands, and top-level findings, while every individual `EXP-xxx` proof, log, and script lives right here.
 
 > Prefer filtering interactively? Open the live dashboard at **[zreich.github.io/local-ai-lab](https://zreich.github.io/local-ai-lab/)** and click **Lab Experiments** (with **Plain English / Engineer Mode** toggle).
+>
+> **Active Next-Wave Queue (75 Ideas, `EXP-147..EXP-221`):** Track every queued, running, passing, and killed experiment in our live checklist **[`experiments/TESTING_QUEUE.md`](TESTING_QUEUE.md)** (Grok/Late-2026 Frontier Scout + 15 Zombie-Synergy Kill-Combos + 45 Wild Inventions — nothing gets missed or forgotten).
 
 ---
 
