@@ -1,0 +1,99 @@
+{
+  "oracle": {
+    "ppl": 1.86224,
+    "kl": 0.0,
+    "top1_pct": 100.0
+  },
+  "exp192_race_couple": {
+    "chi2_32dof_50k": 36.32,
+    "p_accept_1br_t07": 0.9293,
+    "p_accept_3br_t07": 0.977,
+    "p_accept_4br_t07": 0.9815,
+    "etau_k4_gain_3br_pct": 10.0
+  },
+  "exp193_diff_mirror": {
+    "sam16_tau": 5.94,
+    "diff_mirror_tau": 11.56,
+    "gain_pct": 94.4
+  },
+  "exp194_hive_trie": {
+    "iso_avg_tau": 1.08,
+    "hive_avg_tau": 1.51,
+    "gain_pct": 39.5
+  },
+  "exp202_indent_morph": {
+    "triggers": 46,
+    "hits": 35,
+    "hit_rate_pct": 76.1
+  },
+  "exp195_sink_clamp_spec": {
+    "ppl": 2.0498,
+    "kl": 0.103946,
+    "top1_pct": 97.56
+  },
+  "exp203_hadamard_2bit_kv_spec": {
+    "ppl": 1.87656,
+    "kl": 0.005308,
+    "top1_pct": 98.26
+  },
+  "exp196_coalescence_swap": {
+    "eps=0.02": {
+      "u16_base": 39.59,
+      "u16_swap": 36.42,
+      "u_cut_pct": 8.0,
+      "ppl": 1.8584,
+      "kl": 0.001694,
+      "top1_pct": 100.0
+    },
+    "eps=0.05": {
+      "u16_base": 39.52,
+      "u16_swap": 34.66,
+      "u_cut_pct": 12.3,
+      "ppl": 1.85302,
+      "kl": 0.002366,
+      "top1_pct": 99.65
+    },
+    "eps=0.1": {
+      "u16_base": 39.59,
+      "u16_swap": 34.13,
+      "u_cut_pct": 13.8,
+      "ppl": 1.86841,
+      "kl": 0.002771,
+      "top1_pct": 98.95
+    }
+  },
+  "exp197_shared_solo_gate": {
+    "has_shared": false,
+    "note": "Inkling-2-Mini has no shared_expert module"
+  },
+  "exp198_bigram_tma": {
+    "repeat_bigram_top4_hit_pct": 74.1,
+    "total_repeat_slots": 10656
+  },
+  "exp200_l2_hub_zipf": {
+    "top16_of_128_traffic_pct": 44.8
+  },
+  "exp199_attnres_span_prune": {
+    "spearman_nu_vs_moe_norm": -0.0692
+  },
+  "exp201_ternary_shadow_draft": {
+    "ppl": 2.15498,
+    "kl": 0.259255,
+    "top1_pct": 90.59
+  },
+  "exp204_verify_guillotine": {
+    "l8_reject_auroc": 0.516,
+    "false_cut_pct_at_35_recall": 34.7
+  },
+  "exp206_conflict_breaker": {
+    "valid_mean_kl": 10.027,
+    "loop_mean_kl": 12.233,
+    "loop_vs_valid_auroc": 0.4063
+  },
+  "exp205_synergy_beam": {
+    "ms_b1": 113.99,
+    "ms_b4": 119.53,
+    "b4_to_b1_wall_ratio": 1.05
+  },
+  "elapsed_s": 78.9
+}

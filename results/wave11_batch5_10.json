@@ -1,0 +1,116 @@
+{
+  "exp214_kv_interleaved_128b": {
+    "split_ms": 0.1039,
+    "interleaved_ms": 0.0943,
+    "speedup_pct": 10.1
+  },
+  "exp218_cluster_dsmem_splitk": {
+    "4k": {
+      "sdpa_us": 25.9,
+      "splitk_combine_us": 10.0,
+      "combine_share_pct": 27.7
+    },
+    "16k": {
+      "sdpa_us": 174.5,
+      "splitk_combine_us": 10.1,
+      "combine_share_pct": 5.5
+    },
+    "64k": {
+      "sdpa_us": 669.3,
+      "splitk_combine_us": 16.0,
+      "combine_share_pct": 2.3
+    }
+  },
+  "oracle": {
+    "ppl": 1.86224,
+    "kl": 0.0,
+    "top1_pct": 100.0,
+    "needle_kl": 0.0,
+    "needle_top1_pct": 100.0
+  },
+  "exp211_nvfp4_asym_attn": {
+    "FP8_K_FP8_V": {
+      "ppl": 1.85792,
+      "kl": 0.001105,
+      "top1_pct": 99.65,
+      "needle_kl": 0.004286,
+      "needle_top1_pct": 100.0
+    },
+    "NVFP4_K_FP8_V": {
+      "ppl": 1.8572,
+      "kl": 0.001175,
+      "top1_pct": 98.95,
+      "needle_kl": 0.005147,
+      "needle_top1_pct": 100.0
+    },
+    "FP8_K_NVFP4_V": {
+      "ppl": 1.86103,
+      "kl": 0.001005,
+      "top1_pct": 100.0,
+      "needle_kl": 0.005685,
+      "needle_top1_pct": 100.0
+    },
+    "NVFP4_K_NVFP4_V": {
+      "ppl": 1.85991,
+      "kl": 0.000805,
+      "top1_pct": 100.0,
+      "needle_kl": 0.003168,
+      "needle_top1_pct": 100.0
+    }
+  },
+  "exp209_ar1_deltakv": {
+    "median_rho_v": 0.4469,
+    "median_rho_k": 0.6904
+  },
+  "exp221_uma_rans_entropy": {
+    "empirical_4b_shannon_bits": 3.144,
+    "compression_vs_4b_x": 1.27
+  },
+  "exp210_cca_eventkv": {
+    "skip_50pct_oddGlobal": {
+      "ppl": 1.9483,
+      "kl": 0.059291,
+      "top1_pct": 98.61,
+      "needle_kl": 0.840304,
+      "needle_top1_pct": 80.0
+    },
+    "skip_70pct_oddGlobal": {
+      "ppl": 1.95762,
+      "kl": 0.058949,
+      "top1_pct": 97.56,
+      "needle_kl": 0.835236,
+      "needle_top1_pct": 65.0
+    }
+  },
+  "exp212_swa_hubrelay": {
+    "page64_spearman_rho": 0.5272
+  },
+  "exp219_grace_ghostindex": {
+    "top25pct_page_mass_recall_pct": 47.6,
+    "total_pages": 67
+  },
+  "exp213_stale_ar_swa": {
+    "25pct_SWA_g1.0": {
+      "ppl": 1.86969,
+      "kl": 0.003563,
+      "top1_pct": 98.95,
+      "needle_kl": 0.00846,
+      "needle_top1_pct": 100.0
+    },
+    "25pct_SWA_g1.5": {
+      "ppl": 1.87612,
+      "kl": 0.001986,
+      "top1_pct": 99.65,
+      "needle_kl": 0.004841,
+      "needle_top1_pct": 100.0
+    }
+  },
+  "exp220_roce_inline_bitplane": {
+    "ppl": 1.87115,
+    "kl": 0.003878,
+    "top1_pct": 97.91,
+    "needle_kl": 0.006426,
+    "needle_top1_pct": 100.0
+  },
+  "elapsed_s": 34.5
+}

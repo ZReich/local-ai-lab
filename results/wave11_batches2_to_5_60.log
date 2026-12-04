@@ -1,0 +1,196 @@
+==========================================
+[BATCH2-20] Running exp147_161_grok2026_and_silicon5_gpu.py
+
+================ PART 1: BLACKWELL sm_120 300 W SILICON PROBES ================
+
+--- EXP-215: CMOS-ZeroBoost (Sustained 8192^3 FP8 GEMM under 300 W cap) ---
+  p0= 0% zeros |  487.7 TFLOPS | 300.0 W |  1365 MHz
+  p0=30% zeros |  492.1 TFLOPS | 300.0 W |  1387 MHz
+  p0=50% zeros |  496.8 TFLOPS | 300.0 W |  1402 MHz
+  p0=70% zeros |  545.2 TFLOPS | 300.0 W |  1500 MHz
+  p0=90% zeros |  558.1 TFLOPS | 300.0 W |  1537 MHz
+
+--- EXP-217: ClockSurge-Pulse (300 W Duty-Cycled Burst TFLOPS vs Sustained) ---
+  sustained_100pct   |  523.3 TFLOPS (2.101 ms) |  1497 MHz
+  burst_2ms_50pct    |  579.5 TFLOPS (1.898 ms) |  2227 MHz
+  burst_5ms_50pct    |  570.9 TFLOPS (1.926 ms) |  2355 MHz
+  burst_15ms_50pct   |  571.0 TFLOPS (1.926 ms) |  2222 MHz
+
+--- EXP-216: GDDR7-CoprimeStride (Cold 512 MB Paged-KV Read BW on 16-Ch GDDR7) ---
+  Po2_16KiB        |  1.011 ms |   531.1 GB/s
+  Coprime_+256B    |  1.019 ms |   526.9 GB/s
+  Coprime_+512B    |  1.022 ms |   525.1 GB/s
+  XOR_Swizzle      |  1.019 ms |   527.0 GB/s
+
+--- EXP-159: PDL-CHAIN-SM120 (64L Decode Chain CUDA Graph + PDL Attribute Check) ---
+  [EXP-159 sm_120 Graph] L2-hot Eager=1.265ms -> Graph=1.057ms | Cold 16L Graph=0.609ms vs GDDR7 SOL=0.300ms (PDL tail headroom=50.8%!)
+
+--- EXP-160: SIFAR-DUALBUF (128x 16 KB Ping-Pong Dual-Buf vs Sync Barrier Overhead) ---
+  [EXP-160 SiFAR Dual-Buf] Sync barrier=11.51 us/layer -> Ping-Pong Dual-Buf=3.62 us/layer (-68.6%!)
+
+--- EXP-155: STATE-ERRFB-HYBRID (512-Step Gated-DeltaNet Recurrent State Quant) ---
+  BF16         | 512-step Rel L2 err = 0.00321
+  INT6_row     | 512-step Rel L2 err = 0.04735
+  INT4_naive   | 512-step Rel L2 err = 0.23542
+  INT4_SR      | 512-step Rel L2 err = 0.29931
+  INT4_EF0.5   | 512-step Rel L2 err = 0.15575
+[transformers] Unknown quantization type, got modelopt - supported types are: ['awq', 'bitsandbytes_4bit', 'bitsandbytes_8bit', 'gptq', 'aqlm', 'quanto', 'quark', 'fouroversix', 'fp_quant', 'eetq', 'higgs', 'hqq', 'compressed-tensors', 'fbgemm_fp8', 'torchao', 'bitnet', 'vptq', 'spqr', 'fp8', 'gguf', 'nvfp4', 'mxfp8', 'auto-round', 'mxfp4', 'metal', 'sinq', 'gemma']. Hence, we will skip the quantization. To remove the warning, you can delete the quantization_config attribute in config.json
+
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+
+[Model Oracle BF16] PPL=1.86224
+
+================ PART 2: KV FRONTIER (EXP-147, 149, 150, 151, 207, 208) ================
+  [Base Sym INT2] KL=0.071942 | Top1= 97.91% | Needle= 70.0%
+  [Base Sym INT3] KL=0.001567 | Top1= 99.65% | Needle=100.0%
+  [Base WHT  2b ] KL=0.001819 | Top1= 99.65% | Needle= 95.0%
+  [Base WHT  3b ] KL=0.000941 | Top1=100.00% | Needle=100.0%
+  [EXP-147 PageGauge INT2] KL=0.060792 (vs 0.071942) | Top1= 98.61% | Needle= 80.0%
+  [EXP-147 PageGauge INT3] KL=0.000852 (vs 0.001567) | Top1=100.00% | Needle=100.0%
+  [EXP-149 TurboQJL 2b+1b] KL=0.001939 (vs WHT3b 0.000941) | Top1=100.00% | Needle=100.0% (0.01904)
+  [EXP-150 PolarQuant ~2.6b] KL=0.001250 (vs SymINT3 0.001567) | Top1= 99.65% | Needle=100.0%
+  [EXP-208 PolarRoPE 2.0b K] KL=0.001413 (vs SymINT2 0.071942 / WHT2 0.001819) | Top1=100.00% | Needle=100.0%
+  [EXP-207 SVD-VPage r= 8 (0.80b)] KL=0.016865 | PPL=1.88640 | Top1= 99.30% | Needle= 90.0%
+  [EXP-207 SVD-VPage r=12 (1.20b)] KL=0.003439 | PPL=1.86538 | Top1= 99.65% | Needle= 95.0%
+  [EXP-207 SVD-VPage r=16 (1.59b)] KL=0.002164 | PPL=1.85910 | Top1=100.00% | Needle=100.0%
+  [EXP-207 SVD-VPage r=24 (2.38b)] KL=0.001033 | PPL=1.85820 | Top1=100.00% | Needle=100.0%
+  [EXP-151 AATC 2.45b V (20% 0-bit!)] KL=0.002673 (vs SymINT3 0.001567 / WHT3 0.000941) | Top1= 99.65% | Needle= 95.0%
+
+================ PART 3: SPARSE ATTN (EXP-148 & EXP-152) ================
+  [EXP-152 JSSA r=16 @ 5% KV] Top-10 Recall: JSSA=96.3% vs Quest-pg64=41.8%
+  [EXP-148 Innovation Proxy ] Spearman rho vs true Global attn mass = -0.3197
+
+================ PART 4: QUANT FRONTIERS (EXP-153, 154, 161) ================
+  [EXP-154 HARP-GHA L17_o_proj] MedRand=0.0000377 -> Best64=0.0000376 (+0.22%)
+  [EXP-154 HARP-GHA L23_q_proj] MedRand=0.0000503 -> Best64=0.0000502 (+0.13%)
+  [EXP-153 ResComp True-Y] Vanilla 2b KL=0.003809 -> ResComp=0.028731 (-654.3%)
+  [EXP-161 SharQ W4A4] Vanilla NVFP4 KL=0.000804 -> SharQ 1%+FWHT16=0.000761 (+5.3%)
+
+================ PART 5: SPEC FRONTIERS (EXP-156, 157, 158) ================
+  [EXP-158 Recycle-Trash-Tree] Mean accepted tau = 1.412 tok/step (0 draft weights!)
+  [EXP-157 CPA-Block-Lookback] Greedy parallel tau=4.692 -> CPA Viterbi=4.692 (+0.000 tok/step)
+  [EXP-156 EVICT-MoE-Budget] Static K=8=76.7 -> EVICT=77.5 (+1.1% | lat_k={'1': 89.59, '2': 88.98, '4': 91.7, '6': 95.54, '8': 99.37, '12': 106.22})
+
+[WAVE11-BATCH2 DONE] Elapsed 107.3s -> /tmp/wave11_batch2_20.json
+[BATCH2-20] Exit code: 0
+==========================================
+[BATCH3-15] Running exp177_191_alien_quant_15_gpu.py
+[transformers] Unknown quantization type, got modelopt - supported types are: ['awq', 'bitsandbytes_4bit', 'bitsandbytes_8bit', 'gptq', 'aqlm', 'quanto', 'quark', 'fouroversix', 'fp_quant', 'eetq', 'higgs', 'hqq', 'compressed-tensors', 'fbgemm_fp8', 'torchao', 'bitnet', 'vptq', 'spqr', 'fp8', 'gguf', 'nvfp4', 'mxfp8', 'auto-round', 'mxfp4', 'metal', 'sinq', 'gemma']. Hence, we will skip the quantization. To remove the warning, you can delete the quantization_config attribute in config.json
+
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+[Batch 3 Oracle BF16] PPL=1.88609
+
+--- EXP-177: MoE-CentroidDelta (Inter-Expert Common-Mode Variance R^2) ---
+  L 5 | W_down shared R^2 =  0.78% | W_gate_up shared R^2 =  0.87%
+  L11 | W_down shared R^2 =  0.78% | W_gate_up shared R^2 =  0.89%
+  L17 | W_down shared R^2 =  0.78% | W_gate_up shared R^2 =  0.96%
+  L23 | W_down shared R^2 =  0.78% | W_gate_up shared R^2 =  0.91%
+
+--- EXP-187: Givens-GateUp (Paired W_gate & W_up Row Correlation + 2b MSE) ---
+  Mean |rho|=0.2734 (Q75=0.4059) | SwiGLU 2b MSE: 0.010084 -> 0.010275 (-1.89%)
+
+--- MATRIX LAB (L23.o_proj w/ real Hessian): EXP-178, 179, 181, 182, 186, 188, 190, 191 ---
+  [Base 2.00b WHT128] HessianMSE=0.001092 | SQNR=7.32 dB
+  [EXP-178 SeedHunt-64/tile] HessianMSE=0.000939 (+14.07%, 0% runtime!)
+  [EXP-179 E8-Gosset 2.00b ] HessianMSE=0.000372 (+65.93% | SQNR 7.32 -> 12.00 dB, +4.68 dB)
+  [EXP-181 SphereByte-7L 4D] HessianMSE=0.000963 (+11.84% @ exact 2.00 bpw!)
+  [EXP-182 Skew-Codebook   ] skew=-0.0003, ex_kurt=-0.048 | HessianMSE=0.001091 (+0.11%)
+  [EXP-186 DualCode 1b/tile] heavy= 0.1% | HessianMSE=0.001093 (-0.01%)
+  [EXP-188 SuperBlk Knapsack] HessianMSE=0.001367 (-25.13% @ exact 2.00b!)
+  [EXP-190 Bifurcate-2b dSB] RTN=0.001725 | LDLQ=0.000023 -> dSB=0.000023 (+0.00% vs LDLQ!)
+  [EXP-191 Impedance-Perm  ] Phi ratio=0.8829 | HessianMSE=0.000975 (+10.76%)
+
+--- END-TO-END MODEL KL SUITE (L20..23): EXP-180, 183, 184, 185, 189 ---
+  [E2E Base L20..23 o_proj 2b] KL=0.002536 | PPL=1.89039
+  [EXP-183 OutlierCol-1%   ] KL=0.002517 ( +0.7% | fire_rate=1.2%)
+<sys>:0: UserWarning: Full backward hook is firing when gradients are computed with respect to module outputs since no inputs require gradients. See https://docs.pytorch.org/docs/main/generated/torch.nn.Module.html#torch.nn.Module.register_full_backward_hook for more details.
+  [EXP-185 input_only_svd_r16  ] KL=0.002186 (+13.8%)
+  [EXP-185 bi_fisher_nvfp4_r16 ] KL=0.002181 (+14.0%)
+  [EXP-184 BitFlip-KL 0.5% ] KL=1.467987 (-57785.9%, 0% runtime!)
+  [EXP-180 ErrorSink Norm  ] KL=0.003605 (-42.2%, 0% BW!)
+  [EXP-189 RoPE-PhaseLock  ] Std WHT128 QK KL=0.001400 -> Complex A2=0.002730 (-95.0%)
+
+[WAVE11-BATCH3 DONE] Elapsed 20.2s -> /tmp/wave11_batch3_15.json
+[BATCH3-15] Exit code: 0
+==========================================
+[BATCH4-15] Running exp192_206_crazy_moe_spec_15_gpu.py
+[transformers] Unknown quantization type, got modelopt - supported types are: ['awq', 'bitsandbytes_4bit', 'bitsandbytes_8bit', 'gptq', 'aqlm', 'quanto', 'quark', 'fouroversix', 'fp_quant', 'eetq', 'higgs', 'hqq', 'compressed-tensors', 'fbgemm_fp8', 'torchao', 'bitnet', 'vptq', 'spqr', 'fp8', 'gguf', 'nvfp4', 'mxfp8', 'auto-round', 'mxfp4', 'metal', 'sinq', 'gemma']. Hence, we will skip the quantization. To remove the warning, you can delete the quantization_config attribute in config.json
+
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+[Batch 4 Oracle BF16] PPL=1.86224
+
+--- EXP-192: RACE-COUPLE (Keyed Exp(1) Multi-Branch Tree @ T=0.7) ---
+  Chi2(32 dof, 50k)=36.32 (exact!) | T=0.7 accept: 1-br=0.929 -> 3-br=0.977 (E[tau] K=4: +10.0%!)
+
+--- EXP-193 (DIFF-MIRROR), EXP-194 (HIVE-TRIE C=3) & EXP-202 (INDENT-MORPH) ---
+  [EXP-193 DIFF-MIRROR] Edit tau: SAM16=5.94 -> DIFF-MIRROR=11.56 (+94.4%, 100% bit-exact!)
+  [EXP-194 HIVE-TRIE C=3] Isolated SAM=1.08 -> Shared Hive=1.51 (+39.5%, bit-exact!)
+  [EXP-202 INDENT-MORPH] Triggers=46 | 3-branch indent hits=35 (76.1%)
+
+--- EXP-195 (SINK-CLAMP-SPEC) & EXP-203 (HADAMARD-2BIT-KV-SPEC) ---
+  [EXP-195 Sink-Clamp 64+256 Draft] Draft-Target alpha (Top-1)=97.56% | KL=0.10395
+  [EXP-203 2b FWHT Shadow-KV Draft] Draft-Target alpha (Top-1)=98.26% | KL=0.00531
+
+--- MoE ROUTING & SHADOW PHYSICS: EXP-196, 197, 198, 199, 200, 201 ---
+  [EXP-196 Coalesce eps=0.02] U(16): 39.59->36.42 (-8.0%) | KL=0.00169 | Top1=100.00%
+  [EXP-196 Coalesce eps=0.05] U(16): 39.52->34.66 (-12.3%) | KL=0.00237 | Top1=99.65%
+  [EXP-196 Coalesce eps=0.10] U(16): 39.59->34.13 (-13.8%) | KL=0.00277 | Top1=98.95%
+  [EXP-197 Shared-Solo] Model has no shared_expert module
+  [EXP-198 Bigram-TMA Prefetch] Repeat bigram top-4 hit rate = 74.1% (7891/10656)
+  [EXP-200 L2-Hub Zipf Share  ] Top-16/128 experts absorb 44.8% of all routing traffic
+  [EXP-199 AttnRes-Span Novelty] Spearman(nu_l, ||MoE||_2) = -0.0692
+  [EXP-201 1.58b Ternary Shadow] Draft-Target alpha (Top-1)=90.59% | PPL=2.1550 | KL=0.2593
+
+--- EXP-204 (VERIFY-GUILLOTINE L/3), EXP-205 (SYNERGY-BEAM) & EXP-206 (CONFLICT-BREAKER) ---
+  [EXP-204 Verify-Guillotine L8] Reject AUROC=0.5160 | False-cut @ 35% recall=34.7%
+  [EXP-206 Conflict-Breaker] Valid D_conflict=10.027 vs Loop=12.233 | AUROC=0.4063
+  [EXP-205 Synergy-Beam B=4/B=1] B=1=113.99ms vs B=4=119.53ms (ratio=1.05x!)
+
+[WAVE11-BATCH4 DONE] Elapsed 78.9s -> /tmp/wave11_batch4_15.json
+[BATCH4-15] Exit code: 0
+==========================================
+[BATCH5-10] Running exp209_221_kv_silicon_spark_10_gpu.py
+
+================ PART 1: sm_120 SILICON (EXP-214 & EXP-218) ================
+  [EXP-214 KV-Interleaved] Split=0.1039ms -> Interleaved=0.0943ms (+10.1%)
+  [EXP-218 Cluster-DSMEM  4k] SDPA=  25.9 us | Combine tax= 10.0 us (27.7% ceiling!)
+  [EXP-218 Cluster-DSMEM 16k] SDPA= 174.5 us | Combine tax= 10.1 us ( 5.5% ceiling!)
+  [EXP-218 Cluster-DSMEM 64k] SDPA= 669.3 us | Combine tax= 16.0 us ( 2.3% ceiling!)
+[transformers] Unknown quantization type, got modelopt - supported types are: ['awq', 'bitsandbytes_4bit', 'bitsandbytes_8bit', 'gptq', 'aqlm', 'quanto', 'quark', 'fouroversix', 'fp_quant', 'eetq', 'higgs', 'hqq', 'compressed-tensors', 'fbgemm_fp8', 'torchao', 'bitnet', 'vptq', 'spqr', 'fp8', 'gguf', 'nvfp4', 'mxfp8', 'auto-round', 'mxfp4', 'metal', 'sinq', 'gemma']. Hence, we will skip the quantization. To remove the warning, you can delete the quantization_config attribute in config.json
+
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+
+[Batch 5 Oracle BF16] PPL=1.86224
+
+--- EXP-211: NVFP4-AsymAttn (Asymmetric NVFP4/FP8 KV Pareto Grid) ---
+  FP8_K_FP8_V      | KL=0.001105 | PPL=1.85792 | Top1= 99.65% | Needle=100.0%
+  NVFP4_K_FP8_V    | KL=0.001175 | PPL=1.85720 | Top1= 98.95% | Needle=100.0%
+  FP8_K_NVFP4_V    | KL=0.001005 | PPL=1.86103 | Top1=100.00% | Needle=100.0%
+  NVFP4_K_NVFP4_V  | KL=0.000805 | PPL=1.85991 | Top1=100.00% | Needle=100.0%
+
+--- EXP-209 (AR1-DeltaKV) & EXP-221 (4b KV Empirical Shannon Entropy) ---
+  [EXP-209 AR1-DeltaKV] Median lag-1 rho: V=0.4469 | K=0.6904
+  [EXP-221 UMA-rANS 4b] Empirical 4-bit KV Shannon entropy = 3.144 bits/elem (1.27x lossless cut!)
+
+--- EXP-210: CCA-EventKV (Cross-Layer Global Ridge + Event-Only K Storage) ---
+  [EXP-210 CCA-EventKV skip=50%] KL=0.059291 | PPL=1.94830 | Needle= 80.0%
+  [EXP-210 CCA-EventKV skip=70%] KL=0.058949 | PPL=1.95762 | Needle= 65.0%
+
+--- EXP-212: SWA-HubRelay (Upstream SWA Hubness -> Global Page Tiering) ---
+  [EXP-212 SWA-HubRelay] Page-64 Spearman(SWA hubness, Global mass) = +0.5272
+
+--- EXP-219: Grace-GhostIndex Stage-1 (Lookahead h_l -> q_{l+1} Recall) ---
+  [EXP-219 Grace-GhostIndex] Lookahead h16->q17 top-25% pages capture 47.6% of true Global mass!
+
+--- EXP-213 (StaleAR-SWA) & EXP-220 (RoCE-InlineBitPlane 4.25b SWA AR) ---
+  [EXP-213 StaleAR 25pct_SWA_g1.0] KL=0.00356 | PPL=1.86969 | Top1= 98.95% | Needle=100.0%
+  [EXP-213 StaleAR 25pct_SWA_g1.5] KL=0.00199 | PPL=1.87612 | Top1= 99.65% | Needle=100.0%
+  [EXP-220 RoCE Plane-0 4.25b SWA] KL=0.003878 | PPL=1.87115 | Top1= 97.91% | Needle=100.0%
+
+[WAVE11-BATCH5 DONE] Elapsed 34.5s -> /tmp/wave11_batch5_10.json
+[BATCH5-10] Exit code: 0
+[WAVE11-60] All 4 suites complete! Triggering EXIT auto-restore...
+==========================================
+fe5971760c019d0625859bd3697f69b42494f34872e48a0187e6d1fb10dc150d
+0, NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition, 300.00 W, 93994 MiB
+1, NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition, 300.00 W, 92642 MiB

@@ -509,15 +509,15 @@
     <div class="card">
       <div class="card-head">
         <div>
-          <h2>Every Experiment: 20 Proven GPU Wins, 13 Honest Kills, 17 Ready Next (161 Audited + 60 Queued)</h2>
-          <div class="meta">Tested on real weights and real GPUs before writing production C++ or CUDA. Track all 75 Wave-11 ideas in <a href="https://github.com/ZReich/local-ai-lab/blob/main/experiments/TESTING_QUEUE.md" target="_blank" rel="noopener">TESTING_QUEUE.md ↗</a>. Flip Plain English / Engineer Mode up top anytime.</div>
+          <h2>Every Experiment: 23 Proven GPU Wins, 14 Honest Kills, 17 Ready Next (221 Audited — 75/75 Wave-11 Done!)</h2>
+          <div class="meta">Tested on real weights and real GPUs before writing production C++ or CUDA. Browse all 75 completed Wave-11 rows in <a href="https://github.com/ZReich/local-ai-lab/blob/main/experiments/TESTING_QUEUE.md" target="_blank" rel="noopener">TESTING_QUEUE.md ↗</a>. Flip Plain English / Engineer Mode up top anytime.</div>
         </div>
       </div>
       <div class="controls-bar">
         <div class="filters" id="exp-filters">
-          <button class="fbtn active" data-cat="all">All (50)</button>
-          <button class="fbtn" data-cat="win">Proven GPU Wins (20)</button>
-          <button class="fbtn" data-cat="kill">Honest Kills &amp; Holds (13)</button>
+          <button class="fbtn active" data-cat="all">All (54)</button>
+          <button class="fbtn" data-cat="win">Proven GPU Wins (23)</button>
+          <button class="fbtn" data-cat="kill">Honest Kills &amp; Holds (14)</button>
           <button class="fbtn" data-cat="next">Ready Next (17)</button>
         </div>
         <input class="search-input" id="exp-search" type="search" placeholder="Filter by keyword (e.g. Qwen4, GDN, H-Mend, CortexScrub, Spark)..." />
@@ -642,6 +642,19 @@
       </div>
       <div class="chart-img-wrap">
         <img src="assets/chart_09_50_idea_blitz.svg" alt="50-Idea Real-GPU Blitz chart" loading="lazy" />
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="card-head">
+        <div>
+          <h2>10. Wave-11 75-Idea Real-GPU Blitz (EXP-147..221) &amp; Patch 0097 LIVE</h2>
+          <div class="meta">75 / 75 completed (221 total lab experiments): Patch 0097 LIVE (+14.7% 3x eval, GEO +2.18% A-B-B-A), JSSA 96.3% recall @ 5% KV, E8 2.00b lattice (-65.9% H-MSE), PolarRoPE 2.0b K, 4x SWA shrink, 1.75b Kill+Kill KV, and real 300 W CMOS-ZeroBoost (+14.4% TF) &amp; ClockSurge (+858 MHz).</div>
+        </div>
+        <a class="btn" href="assets/chart_10_wave11_75_idea_blitz.svg" target="_blank" rel="noopener">Open Full SVG ↗</a>
+      </div>
+      <div class="chart-img-wrap">
+        <img src="assets/chart_10_wave11_75_idea_blitz.svg" alt="Wave-11 75-Idea Real-GPU Blitz chart" loading="lazy" />
       </div>
     </div>
   </section>
@@ -1163,6 +1176,54 @@ const EXPERIMENTS = [
     plain: "Uses a fixed-grid GPU work queue so EXP-047 Live-Router Trim and EXP-055 FSM Pruning can dynamically skip 20–40% of experts inside ONE captured CUDA graph with zero CPU-GPU sync stalls.",
     eng: "6 static buckets {1,2,4,6,12,18} + fixed-grid 188/48-CTA atomicAdd tile cursor; zero padded expert reads; TP=2 lockstep BAR1 / IBGDA graph capture.",
     links: [{ label: "PR Blueprint", path: "recipes/pr-blueprints-and-master-roadmap.md" }]
+  },
+  {
+    id: "EXP-152/208/147/207", cat: "win", badge: "WAVE-11 KV BREAKTHROUGH",
+    title: "JSSA Spectral Sparse Attn (96.3% vs 41.8% Quest), PolarRoPE 2.0b, PageGauge INT3 & SVD-VPage",
+    metric: "96.3% recall @ 5% KV · PolarRoPE 2.0b beats WHT2b · PageGauge INT3 -45.6% KL",
+    plain: "Closed-form rank-16 spectral indexing (JSSA) beat Quest page-64 2.3x at 5% KV budget; complex-plane PolarRoPE 2.0b K beat both INT2 (51x) and WHT2b with 100% Needle; PageGauge INT3 beat WHT3b without Hadamard rotation; and 1.59b SVD-VPage beat BF16 PPL at 100% Needle!",
+    eng: "Real Inkling-2-Mini BF16: EXP-152 JSSA r=16 96.3% vs Quest-pg64 41.8% top-10 recall @ 5% KV; EXP-208 PolarRoPE 2.0b K KL=0.00141, 100% Top-1 & Needle (beats WHT2b 0.00182); EXP-147 PageGauge INT3 KL 0.00157->0.00085 (-45.6%, 100% Needle); EXP-207 SVD-VPage r=16 (1.59b) PPL 1.8591, 100% Top-1 & Needle; EXP-211 NVFP4/NVFP4 KL=0.00081 beats FP8/FP8 0.00111.",
+    links: [
+      { label: "Write-up 14", path: "writeups/14-wave11-75-idea-blitz-and-kill-combos.md" },
+      { label: "75/75 Queue", path: "experiments/TESTING_QUEUE.md" },
+      { label: "Raw GPU Log", path: "results/wave11_batches2_to_5_60.log" }
+    ]
+  },
+  {
+    id: "EXP-179/178/181/191", cat: "win", badge: "WAVE-11 2B LATTICE",
+    title: "E8 Gosset 2.00b Lattice (-65.9% H-MSE), Per-Tile SeedHunt (-14.1%, 0% Cost) & SphereByte-7L",
+    metric: "E8 +4.68 dB SQNR @ 2.00b · SeedHunt -14.1% (0% runtime!) · Impedance -10.8%",
+    plain: "Packing 8 post-WHT weights into an 8D E8 sphere lattice slashed real Hessian MSE 65.9% (+4.68 dB SQNR) at exact 2.00 bpw; mining best-of-64 PRNG sign seeds per 128-row tile cut MSE 14.1% for literally zero inference cost; and 4D SphereByte-7L (-11.8%) & Impedance Permutation (-10.8%) both delivered clean 2b wins!",
+    eng: "Real L23.o_proj Hessian lab (base 2.00b WHT128 H-MSE=0.001092, SQNR=7.32 dB): EXP-179 E8 2.00b -> 0.000372 (-65.93%, 12.00 dB = +4.68 dB); EXP-178 SeedHunt-64/tile -> 0.000939 (-14.07%, 0% runtime); EXP-181 SphereByte-7L 4D -> 0.000963 (-11.84%); EXP-191 Impedance-Perm -> 0.000975 (-10.76%); EXP-185 NVFP4-Stitch r=16 -> -14.0% E2E KL.",
+    links: [
+      { label: "Write-up 14", path: "writeups/14-wave11-75-idea-blitz-and-kill-combos.md" },
+      { label: "Batch 3 Script", path: "scripts/exp177_191_alien_quant_15_gpu.py" },
+      { label: "Batch 3 JSON", path: "results/wave11_batch3_15.json" }
+    ]
+  },
+  {
+    id: "EXP-215/217/213/193/205", cat: "win", badge: "300 W SILICON & SPEC",
+    title: "Real 300 W CMOS-ZeroBoost (+14.4% TF), ClockSurge (+858 MHz), StaleAR-SWA & DIFF-MIRROR",
+    metric: "+135-172 MHz @ 300W · 579.5 TF burst · DIFF-MIRROR +94%..+154% · B=4 @ 1.05x",
+    plain: "Exact IEEE +0.0 FP8 zeros cut CMOS toggle watts on RTX PRO 6000 (+172 MHz & +14.4% TFLOPS at 300 W), 2–15 ms duty bursts surged +858 MHz (579.5 TFLOPS), deferring 25% of SWA All-Reduces held 100% Needle, DIFF-MIRROR doubled file-edit drafting (+94%..+154% bit-exact), and B=4 parallel reasoning cost only 1.05x B=1!",
+    eng: "Real sm_120 300W: EXP-215 0%->70%->90% FP8 zeros: 487.7->545.2->558.1 TF (1365->1500->1537 MHz); EXP-217 2-5ms burst 523.3->579.5 TF (1497->2355 MHz); EXP-213 StaleAR-SWA g=1.5 KL=0.00199, 100% Needle; EXP-214 Interleaved KV +10.1%; EXP-193 DIFF-MIRROR +94.4% (Inkling tok) / +154.2% @ K<=16; EXP-194 HIVE-TRIE +39.5%/+170.9%; EXP-201/203/195 Shadow drafts 90.6%/98.3%/97.6%; EXP-205 B=4/B=1=1.05x.",
+    links: [
+      { label: "Write-up 14", path: "writeups/14-wave11-75-idea-blitz-and-kill-combos.md" },
+      { label: "75/75 Queue", path: "experiments/TESTING_QUEUE.md" },
+      { label: "Raw GPU Log", path: "results/wave11_batches2_to_5_60.log" }
+    ]
+  },
+  {
+    id: "EXP-148..221", cat: "kill", badge: "33 WAVE-11 KILLS",
+    title: "Wave-11 Batches 1, 3, 4 & 5 Honest Kills: CentroidDelta (0.8%), Guillotine (0.516) & rANS (3.14b)",
+    metric: "33 more dead ends killed cleanly on real silicon (42 total kills across 75 ideas)",
+    plain: "Testing 75 wild ideas fast means killing the misses cleanly: MoE experts are >99% orthogonal (0.8% shared R^2), WHT128 already Gaussianizes weights completely (skew -0.0003), early L/3 verify-guillotine was a coin flip (0.516 AUROC), GDDR7 hardware already beats coprime strides, and 4b KV entropy (3.14b) is too flat for rANS.",
+    eng: "33 clean kills across Batches 1, 3, 4, 5: EXP-148 (rho -0.32), 149 (QJL 2x worse than WHT3), 151 (AATC 0.00267), 153 (ResComp -654%), 154 (matrix GHA +0.2%), 155, 156 (+1.1%), 157 (+0.0), 158 (1.41), 161 (+5.3%), 177 (0.8% R^2), 180 (-42%), 182 (+0.1%), 183 (+0.7%), 184 (-57k%), 186 (0.1%), 187 (-1.9%), 188 (-25%), 189 (-95%), 190 (+0.0% vs LDLQ), 196, 199 (-0.07), 202 (76%), 204 (0.516), 206 (0.406), 209, 210, 212 (0.527), 216, 219 (47.6%), 220, 221 (3.144b).",
+    links: [
+      { label: "Write-up 14", path: "writeups/14-wave11-75-idea-blitz-and-kill-combos.md" },
+      { label: "75/75 Queue", path: "experiments/TESTING_QUEUE.md" },
+      { label: "Raw GPU Log", path: "results/wave11_batches2_to_5_60.log" }
+    ]
   },
   {
     id: "EXP-162/165", cat: "win", badge: "ZOMBIE-SYNERGY WIN",

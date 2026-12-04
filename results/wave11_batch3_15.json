@@ -1,0 +1,120 @@
+{
+  "oracle": {
+    "ppl": 1.88609,
+    "kl": 0.0,
+    "top1_pct": 100.0
+  },
+  "exp177_moe_centroid_delta": {
+    "L5": {
+      "down_r2_pct": 0.78,
+      "gate_up_r2_pct": 0.87
+    },
+    "L11": {
+      "down_r2_pct": 0.78,
+      "gate_up_r2_pct": 0.89
+    },
+    "L17": {
+      "down_r2_pct": 0.78,
+      "gate_up_r2_pct": 0.96
+    },
+    "L23": {
+      "down_r2_pct": 0.78,
+      "gate_up_r2_pct": 0.91
+    }
+  },
+  "exp187_givens_gateup": {
+    "mean_abs_rho": 0.2734,
+    "q75_abs_rho": 0.4059,
+    "swiglu_mse_raw": 0.010084,
+    "swiglu_mse_givens": 0.010275,
+    "mse_cut_pct": -1.89
+  },
+  "exp178_seedhunt": {
+    "base_hmse": 0.001092,
+    "seedhunt64_hmse": 0.000939,
+    "cut_pct": 14.07
+  },
+  "exp179_e8_gosset": {
+    "hmse": 0.000372,
+    "sqnr_db": 12.0,
+    "delta_sqnr_db": 4.68,
+    "cut_pct": 65.93
+  },
+  "exp181_spherebyte_7l": {
+    "hmse": 0.000963,
+    "cut_pct": 11.84
+  },
+  "exp182_skewtrellis": {
+    "skew": -0.0003,
+    "ex_kurt": -0.048,
+    "hmse": 0.001091,
+    "cut_pct": 0.11
+  },
+  "exp186_dualcode": {
+    "heavy_tile_pct": 0.1,
+    "hmse": 0.001093,
+    "cut_pct": -0.01
+  },
+  "exp188_superblock_knapsack": {
+    "hmse": 0.001367,
+    "cut_pct": -25.13
+  },
+  "exp190_bifurcate_dsb": {
+    "rtn_e": 0.001725,
+    "ldlq_e": 2.3e-05,
+    "dsb_e": 2.3e-05,
+    "vs_ldlq_cut_pct": 0.0
+  },
+  "exp191_impedance_permute": {
+    "phi_ratio": 0.8829,
+    "hmse": 0.000975,
+    "cut_pct": 10.76
+  },
+  "exp183_outliercol_rescue": {
+    "ppl": 1.88925,
+    "kl": 0.002517,
+    "top1_pct": 98.23,
+    "kl_cut_pct": 0.7,
+    "fire_rate_pct": 1.2
+  },
+  "exp185_fisher_nvfp4_stitch": {
+    "input_only_svd_r16": {
+      "ppl": 1.88289,
+      "kl": 0.002186,
+      "top1_pct": 98.23,
+      "kl_cut_pct": 13.8
+    },
+    "bi_fisher_nvfp4_r16": {
+      "ppl": 1.8839,
+      "kl": 0.002181,
+      "top1_pct": 98.23,
+      "kl_cut_pct": 14.0
+    }
+  },
+  "exp184_trellis_bitflip_kl": {
+    "ppl": 7.71936,
+    "kl": 1.467987,
+    "top1_pct": 40.99,
+    "kl_cut_pct": -57785.9
+  },
+  "exp180_crosslayer_errorsink": {
+    "ppl": 1.89047,
+    "kl": 0.003605,
+    "top1_pct": 98.59,
+    "kl_cut_pct": -42.2
+  },
+  "exp189_rope_phaselock": {
+    "std_wht128_qk": {
+      "ppl": 1.8871,
+      "kl": 0.0014,
+      "top1_pct": 99.29
+    },
+    "complex_wht64_a2": {
+      "ppl": 1.89567,
+      "kl": 0.00273,
+      "top1_pct": 99.29
+    },
+    "kl_cut_pct": -95.0
+  },
+  "elapsed_s": 20.2
+}
