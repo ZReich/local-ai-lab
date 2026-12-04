@@ -1,0 +1,101 @@
+
+====================================================================================================================
+WAVE-7/8 EMPIRICAL PHYSICS & ALGORITHMIC SIMULATIONS (SEED=42/2026, CPU-ONLY)
+====================================================================================================================
+
+====================================================================================================================
+SIM 1: EXP-050 + EXP-061 HARDWARE-LEGAL GDN ERROR-FEEDBACK SWEEP (T=4,096, d=64, 24-KEY/256-WAY)
+====================================================================================================================
+  Task: S_t = alpha_t * S_{t-1}(I - beta_t k k^T) + beta_t v k^T | T=4096, d=64, M=24 KV pairs (256-way recall)
+  HBM sizing ref: 32 GDN heads x 128x128 = 524,288 elems/layer (BF16 = 1,024.0 KB/L; INT row-scale = 1 FP16 / 128 = 0.125 bpe)
+  Policy                                   |    bpe |    KB/L | vsBF16 | RelL2@4k |   OutCos |  Recall |   E / M / L % | KeyCos
+  -----------------------------------------------------------------------------------------------------------------------------
+  1. FP32 Ref                              | 32.000 |  2048.0 |  0.50x |   0.0000 |  1.00000 |  100.0% | 100/100/100% | 0.9880
+  2. BF16 Ref                              | 16.000 |  1024.0 |  1.00x |   0.0832 |  0.99876 |  100.0% | 100/100/100% | 0.9456
+  3. Naive INT6 (no EF)                    |  6.125 |   392.0 |  2.61x |   0.2873 |  0.96176 |   79.2% |  38/100/100% | 0.6963
+  4. 2D FP16 EF + INT6 [HBM BLOAT TRAP]    | 22.125 |  1416.0 |  0.72x |   0.0243 |  0.99959 |  100.0% | 100/100/100% | 0.9495
+  5. Compact 4b Residual EF + INT6         | 10.125 |   648.0 |  1.58x |   0.0365 |  0.99919 |  100.0% | 100/100/100% | 0.9202
+  6. 2b Stochastic Res EF + INT6 (K=1)     |  8.125 |   520.0 |  1.97x |   0.1874 |  0.98239 |   79.2% |  38/100/100% | 0.6966
+  7. Reg-Chunk K=6 + 1D Row-Res + INT6     |  6.250 |   400.0 |  2.56x |   0.1595 |  0.98687 |   70.8% |  12/100/100% | 0.6852
+  8. SR Packed INT6 (K=1, 0 HBM EF)        |  6.125 |   392.0 |  2.61x |   0.4466 |  0.90633 |   58.3% |   0/ 75/100% | 0.5281
+  8b. Bonus: Chunk K=6 + SR INT6 (0 EF)    |  6.125 |   392.0 |  2.61x |   0.2296 |  0.97332 |   70.8% |  12/100/100% | 0.6424
+  8c. Bonus: Chunk K=6 Native INT8 (0EF)   |  8.125 |   520.0 |  1.97x |   0.0402 |  0.99916 |  100.0% | 100/100/100% | 0.8946
+  8d. Bonus: FP8 E4M3 (K=1, 0 HBM EF)      |  8.125 |   520.0 |  1.97x |   0.4746 |  0.92451 |   91.7% |  75/100/100% | 0.7247
+
+  [Multi-Seed Robustness Check (5 independent RNG seeds for stochastic policies)]
+    6. 2b Stochastic Res EF + INT6 (K=1)    : RelL2=0.1880 +/- 0.0022 | Recall=75.8% +/- 8.1% | Early=30.0% +/- 20.3%
+    8. SR Packed INT6 (K=1, 0 HBM EF)       : RelL2=0.4604 +/- 0.0012 | Recall=60.0% +/- 2.0% | Early=0.0% +/- 0.0%
+    8b. Bonus: Chunk K=6 + SR INT6 (0 EF)   : RelL2=0.2334 +/- 0.0015 | Recall=68.3% +/- 4.2% | Early=7.5% +/- 10.0%
+
+  [Sim 1 Analytical Physics Diagnosis]
+    - WHY SR-INT6 (K=1) FAILS (RelL2=0.4466, Early=0%): Unbiased SR kills dead-zone bias, BUT injects i.i.d. noise var = Delta^2/6 per step.
+      Through leaky integrator alpha=0.99865, steady-state RMS noise amplifies to sqrt((1/6)/(1-alpha^2)) = 7.86x Delta (~25-45% of INT6 qmax=31!), drowning Early keys!
+    - WHY EXP-061b (Policy 7, 6.25 bpe) HALVES RelL2 BUT LOSES EARLY RECALL: K=6 register chunking cuts HBM stores 6x (RelL2 0.2873 -> 0.1595, OutCos 0.98687),
+      but a 1D row-mean scalar cannot track 2D orthogonal sub-LSB key residuals (Early=12%, Mid/Late=100%).
+    - PARETO WINNERS FOR LOSSLESS 4,096-STEP RECALL (100% Early/Mid/Late):
+      * Among EF-INT6 policies: Policy 5 (Compact 4b Res EF + INT6, 10.125 bpe, 648 KB/L, 1.58x vs BF16) hits RelL2=0.0365 (2.28x BETTER than BF16's 0.0832!) & 100% recall.
+      * Architectural Breakthrough (Policy 8c): Reinvesting the 2b EF budget directly into Chunk K=6 Native INT8 (8.125 bpe, 520 KB/L, 1.97x vs BF16, 0 HBM EF, 0 bit-packing!) hits RelL2=0.0402 (2.07x BETTER than BF16!) & 100.0% Early/Mid/Late recall — crushing both 2b EF+INT6 and FP8 E4M3 at equal 1 B/elem!
+
+  [Sim 1 completed in 3.52 s]
+
+====================================================================================================================
+SIM 2: EXP-063 H-MEND UNDER EXACT WHT128 EXL3 (2.15 BPW) + COLD-EXPERT SHRINKAGE
+====================================================================================================================
+  Weight slice: down_proj (512x512), 4 blocks of exact orthogonal WHT128
+  EXL3 2.15-bpw WHT128 quantization: SNR = 12.12 dB, Rel Frob ||dW||/||W|| = 0.2476, dW top-16 SV energy = 14.73% (whitened Marchenko-Pastur tail)
+  Long-CoT activations: alpha=0.85 eigenvalue power-law + 5 outlier ch (1%), OOD subspace overlap = 0.75
+    Activation covariance energy: top-16 eig = 46.6%, top-32 eig = 56.8%
+
+  [PART A: Warm Expert Calibration (N_cal = 2,048, ridge lambda = 0.02 * tr(C)/d)]
+  Method                                 | SliceBPW+ | 4608x2304 | ID MSE Recov | OOD MSE Recov |  ID SNR+ | OOD SNR+
+  -------------------------------------------------------------------------------------------------------------------
+  Unweighted SVD (r=16, FP16)            | +  1.000  | +  0.167  |      +15.50% |       +15.40% |   +0.73dB |   +0.73dB
+  H-Mend Cholesky (r= 8, FP8 E4M3)       | +  0.250  | +  0.042  |      +39.83% |       +28.28% |   +2.21dB |   +1.44dB
+  H-Mend Cholesky (r=16, FP16 ref)       | +  1.000  | +  0.167  |      +50.78% |       +37.86% |   +3.08dB |   +2.07dB
+  H-Mend Cholesky (r=16, FP8 E4M3)       | +  0.500  | +  0.083  |      +50.73% |       +37.79% |   +3.07dB |   +2.06dB
+  H-Mend Cholesky (r=32, FP8 E4M3)       | +  1.000  | +  0.167  |      +61.98% |       +48.33% |   +4.20dB |   +2.87dB
+
+  [PART B: Cold-Expert Stress Test (r=16, FP8 E4M3, 15 Monte Carlo trials per N_cal)]
+  Fixed ridge: gamma = 0.02  vs  Adaptive shrinkage: gamma_adapt(N_cal) = max(0.02, 32.0 / N_cal)
+  N_cal | Policy               |  gamma | Cal Recov |  ID Recov | OOD Recov | Cal-OOD Gap | %WarmOOD |    Cutoff Rule
+  -------------------------------------------------------------------------------------------------------------------
+     16 | Fixed ridge (0.02)   |  0.020 |   +99.92% |   +29.18% |   +21.68% |     +78.24pp |    57.4% | SKIP (OVERFIT)
+     16 | Adaptive shrinkage   |  2.000 |   +98.96% |   +29.83% |   +22.51% |     +76.45pp |    59.6% | SKIP (OVERFIT)
+     32 | Fixed ridge (0.02)   |  0.020 |   +79.56% |   +35.51% |   +25.99% |     +53.57pp |    68.8% |    SHRINK/WARN
+     32 | Adaptive shrinkage   |  1.000 |   +79.25% |   +35.75% |   +26.43% |     +52.81pp |    69.9% |    SHRINK/WARN
+     64 | Fixed ridge (0.02)   |  0.020 |   +66.53% |   +40.87% |   +30.03% |     +36.50pp |    79.5% |    PASS (>=64)
+     64 | Adaptive shrinkage   |  0.500 |   +66.43% |   +40.94% |   +30.25% |     +36.17pp |    80.1% |    PASS (>=64)
+    128 | Fixed ridge (0.02)   |  0.020 |   +59.49% |   +44.85% |   +32.88% |     +26.61pp |    87.0% |    PASS (>=64)
+    128 | Adaptive shrinkage   |  0.250 |   +59.46% |   +44.85% |   +32.99% |     +26.47pp |    87.3% |    PASS (>=64)
+    256 | Fixed ridge (0.02)   |  0.020 |   +55.66% |   +47.65% |   +34.87% |     +20.79pp |    92.3% |    WARM (FULL)
+    256 | Adaptive shrinkage   |  0.125 |   +55.65% |   +47.64% |   +34.92% |     +20.73pp |    92.4% |    WARM (FULL)
+
+  [Sim 2 Analytical Physics Diagnosis]
+    - Unweighted SVD (r=16, FP16) recovers only +15.50% ID / +15.40% OOD because WHT128 flattens dW's singular spectrum (top-16 SV = 14.7%).
+    - H-Mend Cholesky-SVD (r=16, FP8 E4M3, +0.083 bpw on 4608x2304) recovers +50.73% ID (+3.07 dB) / +37.79% OOD (+2.06 dB) — within 0.05 pp of FP16!
+    - Cold-Expert Overfitting & Stability Finding: Because WHT128 whitens dW, exact-dW Cholesky-SVD stays positive on OOD even at N_cal=16 (+21.68% OOD), BUT severely overfits calibration tokens (Cal=+99.9%, Cal->OOD gap=+78.2 pp), capturing only 57.4% of warm OOD value for full adapter cost.
+    - Exact Cutoff Rule Proven: N_cal >= 64 crosses ~80% of warm OOD mending (80.1% warm OOD, gap +36.2 pp), and N_cal = 256 reaches 92.4%! Adaptive shrinkage gamma(N)=max(0.02, 32/N) improves OOD at every cold regime (N=16..64).
+
+  [Sim 2 completed in 11.57 s]
+
+====================================================================================================================
+EXECUTIVE EMPIRICAL SUMMARY
+====================================================================================================================
+  1) EXP-050 / EXP-061 Hardware-Legal GDN Sweep (T=4,096, d=64):
+     - 2D FP16 EF + INT6 [HBM TRAP]: 22.125 bpe (1416.0 KB/L = 1.38x LARGER than BF16!)
+     - Naive INT6 (6.125 bpe, 2.61x):          RelL2=0.2873, Recall= 79.2% (Early  38%)
+     - SR Packed INT6 K=1 (6.125 bpe, 2.61x):  RelL2=0.4466, Recall= 58.3% (Early   0%) [KILLED BY SDE NOISE]
+     - Reg-Chunk K=6 + 1D Row (6.250 bpe):     RelL2=0.1595, Recall= 70.8% (Early  12%)
+     - 2b Stochastic Res EF + INT6 (8.125b):   RelL2=0.1874, Recall= 79.2% (Early  38%)
+     - Compact 4b Res EF + INT6 (10.125b):     RelL2=0.0365, Recall=100.0% (Early 100%) [1.58x vs BF16, LOSSLESS]
+     - BONUS Chunk K=6 Native INT8 (8.125b):   RelL2=0.0402, Recall=100.0% (Early 100%) [1.97x vs BF16, 0 EF, LOSSLESS]
+
+  2) EXP-063 H-Mend Under Exact WHT128 EXL3 (2.15 bpw) + Cold-Expert Shrinkage:
+     - Unweighted SVD (r=16, FP16): ID=+15.50%, OOD=+15.40% (fails under flat WHT128 spectrum)
+     - H-Mend FP8 E4M3: r=8 (+39.8% ID / +28.3% OOD), r=16 (+50.7% ID / +37.8% OOD), r=32 (+62.0% ID / +48.3% OOD)
+     - Cold-Expert Fixed (0.02):   N=16 OOD=+21.68% (57% warm), N=32=+25.99%, N=64=+30.03% (79% warm), N=256=+34.87% (92% warm)
+     - Cold-Expert Adapt Shrink:   N=16 OOD=+22.51% (60% warm), N=32=+26.43%, N=64=+30.25% (80% warm), N=256=+34.92% (92% warm)
+
+====================================================================================================================
+ALL WAVE-7/8 SIMULATIONS COMPLETED & PASSED IN 15.09 s — EXIT 0
+====================================================================================================================

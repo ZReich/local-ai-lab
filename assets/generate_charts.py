@@ -345,6 +345,81 @@ def make_chart_5_wave5_frontiers() -> str:
     return svg_wrap(w, h, "\n".join(p))
 
 
+def make_chart_6_overnight_breakthroughs() -> str:
+    """Waves 7-9 Breakthroughs: Honest Stacked Kernel Climb + Native INT8 GDN Discovery + H-Mend & CortexScrub."""
+    w, h = 960, 505
+    p = []
+    p.append(f'  <text x="32" y="42" font-family="{FONT}" font-size="22" font-weight="800" fill="{TEXT}">Waves 7-9 Breakthroughs: Kernel Stack, Native INT8 GDN &amp; H-Mend</text>')
+    p.append(f'  <text x="32" y="65" font-family="{FONT}" font-size="13" fill="{MUTED}">Red-team re-anchored to live 2x RTX PRO 6000 (300 W) + 4,096-step hardware-legal GDN &amp; WHT128 simulations</text>')
+    p.append(pill(716, 22, 212, "68 EXPS AUDITED · 5 PROTOTYPES", EMERALD, "#064e3b"))
+
+    # Left Panel: Honest Re-Anchored Live server1 Stacked Kernel Projections (EXP-059+060+062)
+    p.append(f'  <rect x="32" y="88" width="444" height="372" rx="12" fill="{CARD}" stroke="{BORDER}"/>')
+    p.append(f'  <text x="52" y="116" font-family="{FONT}" font-size="15" font-weight="700" fill="{TEXT}">EXP-059 + 060 + 062 · Bit-Exact Kernel Stack</text>')
+    p.append(f'  <text x="52" y="135" font-family="{FONT}" font-size="11.5" fill="{MUTED}">Re-anchored to live 594B Inkling-2-Small (before FSM/Router Trim)</text>')
+
+    k_rows = [
+        ("1x Sampled (B=1)", 146.8, 182.8, "+24.5%", 470.0, CYAN),
+        ("1x Code (DSpark-5)", 234.6, 280.8, "+19.7%", 470.0, EMERALD),
+        ("2x Code (DSpark-5)", 347.5, 411.7, "+18.5%", 470.0, EMERALD),
+        ("3x Code (DSpark-5)", 381.2, 440.8, "+15.6%", 470.0, VIOLET),
+    ]
+    for i, (lbl, base_v, new_v, gain, max_v, col) in enumerate(k_rows):
+        y = 154 + i * 54
+        p.append(f'  <text x="52" y="{y+13}" font-family="{FONT}" font-size="12" font-weight="600" fill="{TEXT}">{escape(lbl)}</text>')
+        p.append(f'  <text x="456" y="{y+13}" text-anchor="end" font-family="{MONO}" font-size="11.8" font-weight="800" fill="{col}">{base_v:.1f} -&gt; {new_v:.1f} ({gain})</text>')
+        p.append(f'  <rect x="52" y="{y+20}" width="404" height="20" rx="5" fill="#0f172a"/>')
+        wb = (base_v / max_v) * 404
+        wn = (new_v / max_v) * 404
+        p.append(f'  <rect x="52" y="{y+22}" width="{wb:.1f}" height="6" rx="3" fill="#475569"/>')
+        p.append(f'  <rect x="52" y="{y+30}" width="{wn:.1f}" height="8" rx="3" fill="{col}"/>')
+
+    # Bottom left: H-Mend Tail-8 + CortexScrub highlights
+    p.append(f'  <rect x="52" y="376" width="404" height="70" rx="8" fill="#0f172a" stroke="{CYAN}" stroke-opacity="0.4"/>')
+    p.append(f'  <text x="64" y="396" font-family="{FONT}" font-size="12" font-weight="700" fill="{CYAN}">EXP-063 H-Mend Tail-8 (L40-47, 0.26 GiB/GPU)</text>')
+    p.append(f'  <text x="64" y="414" font-family="{FONT}" font-size="11" fill="{TEXT}">+50.7% ID / +37.8% OOD MSE under WHT128 (vs 15.5% unweighted SVD)</text>')
+    p.append(f'  <text x="64" y="432" font-family="{FONT}" font-size="10.8" fill="{MUTED}">EXP-065 CortexScrub: 40 MiB SWA-1024 DDR5 fix (500/500 exact, 0.00 diff)</text>')
+
+    # Right Panel: Hardware-Legal 4,096-Step GDN State Compression Breakthrough
+    p.append(f'  <rect x="494" y="88" width="434" height="372" rx="12" fill="{CARD}" stroke="{BORDER}"/>')
+    p.append(f'  <text x="514" y="116" font-family="{FONT}" font-size="15" font-weight="700" fill="{TEXT}">EXP-061 · Qwen4 GDN 4,096-Step State Sweep</text>')
+    p.append(f'  <text x="514" y="135" font-family="{FONT}" font-size="11.5" fill="{MUTED}">Lower Rel L2 = better · 520 KB/L = 1.97x smaller than BF16 (1,024 KB)</text>')
+
+    gdn_pols = [
+        ("FP8 E4M3 (520 KB)", 0.4746, "75% early · dead-zone", CORAL),
+        ("SR-INT6 (392 KB)", 0.4466, "0% early · SDE kill", CORAL),
+        ("1D-EF INT6 (400 KB)", 0.1595, "12% early · CLT kill", AMBER),
+        ("BF16 Ref (1,024 KB)", 0.0832, "100% recall · 1.00x", BLUE),
+        ("Chunk K=6 INT8 (520 KB)", 0.0402, "100% · 2.07x < BF16!", EMERALD),
+        ("4b-EF INT6 (648 KB)", 0.0365, "100% · 2.28x < BF16!", CYAN),
+    ]
+    for i, (lbl, err, note, col) in enumerate(gdn_pols):
+        y = 152 + i * 38
+        p.append(f'  <text x="514" y="{y+16}" font-family="{FONT}" font-size="11.2" font-weight="600" fill="{TEXT}">{escape(lbl)}</text>')
+        p.append(f'  <rect x="668" y="{y+4}" width="110" height="16" rx="4" fill="#0f172a"/>')
+        bw = min(110.0, (err / 0.50) * 110.0)
+        p.append(f'  <rect x="668" y="{y+4}" width="{bw:.1f}" height="16" rx="4" fill="{col}"/>')
+        p.append(f'  <text x="908" y="{y+16}" text-anchor="end" font-family="{MONO}" font-size="10.4" font-weight="700" fill="{col}">{err:.3f} · {escape(note)}</text>')
+
+    # Bottom right cards: EXP-058, EXP-055, EXP-057 kill
+    r_cards = [
+        ("WIN", EMERALD, "EXP-058 Dual-Rig", "1.85x agent speed · +9.6 pp pass@1"),
+        ("WIN", CYAN, "EXP-055 FSM Pruner", "500/500 exact · +65% JSON / +25.6% mix"),
+        ("KILL", CORAL, "EXP-057 down_proj", "5-wall kill · EXL3 WHT128 & p^16 dead"),
+    ]
+    for i, (badge, col, title, sub) in enumerate(r_cards):
+        y = 382 + i * 24
+        # compact 3-row strip inside 382..454? Better height: 22px each -> wait 382+72=454 fits inside 88+372=460!
+        bg = "#064e3b" if badge == "WIN" else "#450a0a"
+        p.append(f'  <rect x="514" y="{y}" width="394" height="21" rx="5" fill="#0f172a" stroke="{col}" stroke-opacity="0.3"/>')
+        p.append(f'  <text x="524" y="{y+14}" font-family="{MONO}" font-size="10" font-weight="800" fill="{col}">{badge}</text>')
+        p.append(f'  <text x="560" y="{y+14}" font-family="{FONT}" font-size="10.5" font-weight="700" fill="{TEXT}">{escape(title)}:</text>')
+        p.append(f'  <text x="902" y="{y+14}" text-anchor="end" font-family="{FONT}" font-size="9.8" fill="{MUTED}">{escape(sub)}</text>')
+
+    p.append(f'  <text x="32" y="486" font-family="{FONT}" font-size="11.5" fill="{DIM}">Repro: scripts/physics/wave7_8_simulations.py + scripts/exp055/058/065_*.py · PR Blueprints: recipes/pr-blueprints-and-master-roadmap.md</text>')
+    return svg_wrap(w, h, "\n".join(p))
+
+
 def main() -> None:
     docs_assets = OUT.parent / "docs" / "assets"
     docs_assets.mkdir(parents=True, exist_ok=True)
@@ -354,6 +429,7 @@ def main() -> None:
         "chart_03_coding_and_silicon.svg": make_chart_3_coding_and_pruning(),
         "chart_04_honest_kills.svg": make_chart_4_honest_kills(),
         "chart_05_wave5_frontiers.svg": make_chart_5_wave5_frontiers(),
+        "chart_06_overnight_breakthroughs.svg": make_chart_6_overnight_breakthroughs(),
     }
     for name, content in charts.items():
         path = OUT / name

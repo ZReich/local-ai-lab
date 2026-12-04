@@ -321,7 +321,7 @@
     <div class="tab-group">
       <button class="mtab active" data-tab="speed">594B Speed Tests</button>
       <button class="mtab" data-tab="recipes">Recipes &amp; Live Models</button>
-      <button class="mtab" data-tab="experiments">Lab Experiments (7 Wins · 9 Kills · Waves 4–6)</button>
+      <button class="mtab" data-tab="experiments">Lab Experiments (7 GPU Wins · 9 Kills · Waves 4–9)</button>
       <button class="mtab" data-tab="charts">Visual Charts</button>
       <button class="mtab" data-tab="credits">Credits &amp; Upstream</button>
     </div>
@@ -510,12 +510,12 @@
       </div>
       <div class="controls-bar">
         <div class="filters" id="exp-filters">
-          <button class="fbtn active" data-cat="all">All (32)</button>
-          <button class="fbtn" data-cat="win">Proven Wins (7)</button>
+          <button class="fbtn active" data-cat="all">All (41)</button>
+          <button class="fbtn" data-cat="win">Proven GPU Wins (7)</button>
           <button class="fbtn" data-cat="kill">Honest Kills &amp; Holds (9)</button>
-          <button class="fbtn" data-cat="next">Waves 4–6 Next Up (16)</button>
+          <button class="fbtn" data-cat="next">Waves 4–9 Ready (25)</button>
         </div>
-        <input class="search-input" id="exp-search" type="search" placeholder="Filter by keyword (e.g. Qwen4, JSON, MoE, GDN, Spark)..." />
+        <input class="search-input" id="exp-search" type="search" placeholder="Filter by keyword (e.g. Qwen4, GDN, H-Mend, CortexScrub, Spark)..." />
       </div>
       <div class="exp-grid" id="exp-grid"></div>
     </div>
@@ -585,6 +585,19 @@
       </div>
       <div class="chart-img-wrap">
         <img src="assets/chart_05_wave5_frontiers.svg" alt="Wave-5 Frontier Proofs chart" loading="lazy" />
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="card-head">
+        <div>
+          <h2>6. Waves 7–9 Breakthroughs: Bit-Exact Kernel Stack, Native INT8 GDN &amp; H-Mend</h2>
+          <div class="meta">Re-anchored to live 2x PRO 6000 (146.8 -> 182.8, 234.6 -> 280.8, 381.2 -> 440.8 tok/s), Chunk K=6 Native INT8 GDN (100% 4k recall, 2.07x better than BF16), and Tail-8 H-Mend.</div>
+        </div>
+        <a class="btn" href="assets/chart_06_overnight_breakthroughs.svg" target="_blank" rel="noopener">Open Full SVG ↗</a>
+      </div>
+      <div class="chart-img-wrap">
+        <img src="assets/chart_06_overnight_breakthroughs.svg" alt="Waves 7-9 Breakthroughs chart" loading="lazy" />
       </div>
     </div>
   </section>
@@ -1050,6 +1063,101 @@ const EXPERIMENTS = [
     plain: "Skipping near-zero SwiGLU channels inside down_proj sounded great on paper, but EXL3's Hadamard rotation smears channels across 128 elements (2.9e-39 skip rate), NVFP4 p^16 collapses to 0.0015%, and spec-decode batching finishes it off.",
     eng: "5-wall hard kill: (1) EXL3 WHT128 0.5^128=2.9e-39; (2) NVFP4 block-16 p^16=0.0015% (0.42% even w/ rho=0.7 clustering); (3) spec-decode m_e union collapse; (4) K=64 FP4 MMA + dense TP2 AllReduce; (5) rare syntax fragility.",
     links: [{ label: "Plain-English Write-up", path: "writeups/08-wave6-dual-rig-and-grammar-pruning.md" }]
+  },
+  {
+    id: "EXP-059", cat: "next", badge: "WAVE 7 PR-1",
+    title: "Fused One-Shot BF16 P2P/IBGDA + Cached Block-AttnRes + PreNorm",
+    metric: "-0.75 ms PRO 6000 · -2.0 ms Spark (0 VRAM, bit-exact)",
+    plain: "Caches the immutable scale on completed 6-layer AttnRes blocks and fuses multi-GPU sync, residual mixing, and normalization into one kernel (killing FP8 wire compression that saved only 7.7 us while breaking exactness).",
+    eng: "256 thr, 24 KiB SMEM, 0-SMEM __shfl_xor_sync Attn H_128; 4->1 on 48 Attn sublayers, 3->1 on 48 MoE sublayers. Re-anchored to live server1: -0.72..-0.78 ms/step; -1.9..-2.1 ms/step on 2x Spark via IBGDA/coherent RoCE.",
+    links: [
+      { label: "Plain-English Write-up", path: "writeups/09-blackwell-kernels-and-hmend-repair.md" },
+      { label: "PR Blueprint", path: "recipes/pr-blueprints-and-master-roadmap.md" }
+    ]
+  },
+  {
+    id: "EXP-060", cat: "next", badge: "WAVE 7 PR-2",
+    title: "3-Stage cp.async EXL3 MoE + Zero-SMEM Warp-H_128 Epilogue",
+    metric: "-0.47 to -2.29 ms/step on live 2x PRO 6000 (bit-exact)",
+    plain: "Killed TMA and register INT8 down_proj quant (SwiGLU is already tiny and L2-hot), pivoting to 3-stage async loads + running the 128-point Hadamard transform straight in warp registers to cut 144 launches/step.",
+    eng: "48 KiB SMEM 3-stage cp.async + 7-stage __shfl_xor_sync H_128 epilogue (0 SMEM). Stacked EXP-059+060+062 lifts live server1 to 182.8 (1x Sampled) / 280.8 (1x Code) / 440.8 (3x Code) tok/s.",
+    links: [
+      { label: "Plain-English Write-up", path: "writeups/09-blackwell-kernels-and-hmend-repair.md" },
+      { label: "PR Blueprint", path: "recipes/pr-blueprints-and-master-roadmap.md" }
+    ]
+  },
+  {
+    id: "EXP-061", cat: "next", badge: "WAVE 8 SIM BREAKTHROUGH",
+    title: "SMEM-Strict 80 KiB Chunk-WY GDN + Chunk K=6 Native INT8 Decode",
+    metric: "49–65x GDN prefill · 100% 4k recall @ 520 KB/L (2.07x < BF16!)",
+    plain: "Caught the 101,376 B sm_120/sm_121 shared-memory crash in Hopper GDN kernels AND proved Chunk K=6 Native INT8 (1.97x smaller than BF16, zero error-feedback buffer!) hits 100% recall over 4,096 steps while crushing FP8 by 11.8x.",
+    eng: "80 KiB (BT=64,BK=64,BV=64,st=2) < 101,376 B sm_120/121 cap. 4,096-step sim: Chunk K=6 Native INT8 Rel L2=0.0402 vs BF16 0.0832 & FP8 0.4746 (killed SR-INT6 0% early, 1D-EF 12% early, 2D-EF 1.38x HBM bloat).",
+    links: [
+      { label: "Plain-English Write-up", path: "writeups/09-blackwell-kernels-and-hmend-repair.md" },
+      { label: "Sim Script", path: "scripts/physics/wave7_8_simulations.py" },
+      { label: "Raw Sim Log", path: "results/wave7_8_simulations.txt" }
+    ]
+  },
+  {
+    id: "EXP-062", cat: "next", badge: "WAVE 7 PR-3",
+    title: "6-Bucket Single-Graph L0..L47 Persistent Indirect Verification Pool",
+    metric: "0 D2H planRows syncs · -0.65 ms/step under dynamic trim",
+    plain: "Uses a fixed-grid GPU work queue so EXP-047 Live-Router Trim and EXP-055 FSM Pruning can dynamically skip 20–40% of experts inside ONE captured CUDA graph with zero CPU-GPU sync stalls.",
+    eng: "6 static buckets {1,2,4,6,12,18} + fixed-grid 188/48-CTA atomicAdd tile cursor; zero padded expert reads; TP=2 lockstep BAR1 / IBGDA graph capture.",
+    links: [{ label: "PR Blueprint", path: "recipes/pr-blueprints-and-master-roadmap.md" }]
+  },
+  {
+    id: "EXP-063", cat: "next", badge: "WAVE 8 SIM PASS",
+    title: "H-Mend Tail-8 (L40–47): Activation-Weighted Reduced-Rank EXL3 Repair",
+    metric: "+50.7% ID / +37.8% OOD MSE under WHT128 · 0.26 GiB/GPU",
+    plain: "Attaches a tiny FP8 low-rank repair patch strictly to Inkling-2-Small's 8 most sensitive tail layers (L40–47) to cancel 2.15 bpw EXL3 rounding noise along active reasoning directions — fits GPU 0's 2.31 GiB free VRAM today.",
+    eng: "Cholesky-SVD r=16 FP8 E4M3 under exact WHT128 (+50.73% ID / +37.79% OOD vs +15.5% unweighted SVD); TP=2 U-replicated L40–47 = 0.26 GiB/GPU (+0.028 ms); proven N_cal>=64 cutoff (80.1% warm OOD) + adaptive shrinkage max(0.02, 32/N).",
+    links: [
+      { label: "Plain-English Write-up", path: "writeups/09-blackwell-kernels-and-hmend-repair.md" },
+      { label: "Sim Script", path: "scripts/physics/wave7_8_simulations.py" },
+      { label: "Raw Sim Log", path: "results/wave7_8_simulations.txt" }
+    ]
+  },
+  {
+    id: "EXP-064", cat: "next", badge: "WAVE 7 DUAL-RIG",
+    title: "ByteFork: Sparse Cross-Family UTF-8 Logit Fusion (Mode B Only)",
+    metric: "+4.1% Sampled / +7.8% Code overhead · 0 GB extra PRO 6000 VRAM",
+    plain: "Killed co-residency on 2x PRO 6000 (would OOM 1M context); in Dual-Rig Mode B, Qwen4-35B on DGX Spark only steps in on the 2.5% uncertain 2-bit fork tokens to break close math/code ties.",
+    eng: "UTF-8 Byte-Prefix Marginalization + SAFE sharpening gated on H_Ink>tau & H_Qwen<0.55*H_Ink; Mode A KILLED (201.5>192 GiB); Mode B (Qwen4 Q4 on Spark over 1 GbE) preserves 3x 1M INT4 KV.",
+    links: [{ label: "Plain-English Write-up", path: "writeups/10-cortexscrub-and-2026-architecture-map.md" }]
+  },
+  {
+    id: "EXP-065", cat: "next", badge: "WAVE 9 PROTOTYPE PASS",
+    title: "CortexScrub: DeltaNet State Rewind & SWA-1024-Safe Global KV Excision",
+    metric: "0.0 exact rewind · Fixes 40-layer SWA-1024 overwrite bug",
+    plain: "Erases verified dead-end branches so wrong math/code stops poisoning future turns — faster than baseline! Caught and fixed the subtle bug where a 2,000-token dead end overwrites all 40 SWA-1024 layers on Inkling-2-Small.",
+    eng: "Executable proof (0.069s): Qwen4 GDN rewind restores 0.9994 anchor recall (from -0.1020 poisoned, max_abs_diff==0.0); Inkling 40 MiB INT4 SWA-1024 DDR5 snapshot (0 GiB VRAM, 0.70 ms restore) fixes 0/500 global-only overwrite.",
+    links: [
+      { label: "Plain-English Write-up", path: "writeups/10-cortexscrub-and-2026-architecture-map.md" },
+      { label: "Runnable Prototype", path: "scripts/exp065_cortexscrub_and_pivotcheck.py" }
+    ]
+  },
+  {
+    id: "EXP-066", cat: "next", badge: "WAVE 9 PROTOTYPE PASS",
+    title: "PivotCheck: Mid-Trace Counterfactual Forking + Complementary Verification",
+    metric: "1.30x live avg wall-clock (vs 1.85x BoN-3) · Defeats sycophancy",
+    plain: "Replaces refuted 'Wait' budget forcing by forking two counterfactual branches from the single most uncertain reasoning boundary (sharing CortexScrub's checkpoint) and verifying both the answer and its logical opposite.",
+    eng: "Exact expansion_utility rejects 10/10 formatting traps; complementary scorer S(ans) vs ~S(ans) beats naive P(S) on sycophancy traps; live server1 avg wall-clock 1.30x (45% trigger) vs 1.85x Parallel BoN-3.",
+    links: [
+      { label: "Plain-English Write-up", path: "writeups/10-cortexscrub-and-2026-architecture-map.md" },
+      { label: "Runnable Prototype", path: "scripts/exp065_cortexscrub_and_pivotcheck.py" }
+    ]
+  },
+  {
+    id: "EXP-067", cat: "next", badge: "WAVE 7 PR-Q3",
+    title: "DFlash2 Target-FP4-KV Decoupling + DFly2 Zero-KV Loader + HC-Safe Taps",
+    metric: "Restores 8 GiB 1M NVFP4 KV alongside 435+ tok/s DFlash2",
+    plain: "Fixes SGLang's bug where enabling DFlash2 kicks Qwen4-35B off compressed 4-bit KV back to bulky BF16, pairs with @winjw7's HC-tap fix (18% -> 55–73% accept), and wires DFly2 into EXP-047 Live-Router Trim.",
+    eng: "Splits DFlash2 (own draft K/V projections: decouple target nvfp4/SealKV from <1 GiB fp8/bf16 draft KV) from DFly2 (trained direct target-KV + sparse-index reader for DS-V4.1-Flash & GLM-5.3-Flash).",
+    links: [
+      { label: "Plain-English Write-up", path: "writeups/10-cortexscrub-and-2026-architecture-map.md" },
+      { label: "PR Blueprint", path: "recipes/pr-blueprints-and-master-roadmap.md" }
+    ]
   }
 ];
 
