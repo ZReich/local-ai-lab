@@ -52,6 +52,14 @@ Speed numbers only matter if you can actually run them on real models and verify
 
 For the brand-new research wins below (`EXP-034`, `EXP-030`, `EXP-031`, `EXP-032`, `EXP-023`, `EXP-022-Arm3`), every single one already includes a standalone Python repro script and raw GPU log. As each one lands in `TensorFold`, we will publish an updated plug-and-play recipe with full before/after model tests right here.
 
+**Verify your own local server (zero pip dependencies):**
+```bash
+python scripts/verify_endpoint.py --base-url http://127.0.0.1:8000/v1 --concurrency 1,2,3
+# Or run the built-in self-test with a local mock server:
+python scripts/verify_endpoint.py --self-test
+```
+It runs `1x/2x/3x` SSE throughput, pinned-seed determinism, 5 deterministic Code/Math/JSON quality checks, and 4k/16k verbatim Needle-in-a-Haystack recall, outputting a GitHub-ready Markdown scorecard.
+
 ---
 
 ## What Actually Worked (7 Real-Hardware Research Wins)
@@ -132,7 +140,9 @@ We keep testing brand-new architectures (like day-0 `Qwen4-35B-A3B`) and untried
    - Plain-English story: [writeups/06-qwen4-35b-and-hybrid-serving.md](writeups/06-qwen4-35b-and-hybrid-serving.md)
 3. **Surgical Tail-8 Precision (`EXP-044`), Mixed P+D Piggybacking (`EXP-046`) & 1M Sparse Index (`EXP-053`):** Upgrading only `Inkling-2-Small`'s 8 native-MXFP8 tail layers (`L40-47`) to `2.75-3.00 bpw` costs only `+1.2%..+1.7%` decode latency; piggybacking decode onto 128-token prefill chunks adds only `+0.84` extra experts/layer (near-free concurrent decode); and RoPE-safe FP8 sparse indexing cuts 1M global-KV reads `8.3x-52x`.
 4. **Two Wave-5 Kills Caught Before Writing CUDA:** Pinning hot experts in Blackwell's 128 MB L2 (`EXP-045`, killed: 1 pass of 594B = `1,643 MB` = `12.8x` L2, `4.4%` max hit) and `K=1 -> K=3` loop self-drafting on sparse MoE (`EXP-043`, killed: `Small` is 48 unlooped layers, and on looped `Mini` sparse expert union breaks dense speedup claims).
-5. **Wave-4 Intelligence & Long-Context Queue (`EXP-037..042`):** Prefix-shared `B=3` parallel reasoning race, `0.09 ms` L2 prompt tweak + overthinking brake, anchor block-sparse 1M prefill, and middle-layer MoE token skipping with intact KV.
+5. **Wave-6 Dual-Rig Collaboration (`EXP-058`), Pre-Layer-0 Grammar Pruning (`EXP-055`) & `down_proj` Kill (`EXP-057`):** Splitting `2x DGX Spark` into two independent `Qwen4-35B-A3B` 1M-ctx helpers (`Spark-1` Repo Cartographer + `Spark-2` Speculative Read-Tool Prefetcher & CoW `pytest` Critic) alongside `2x RTX PRO 6000` cuts 10-turn coding-agent wall-clock **`1.85x` (`119.5s -> 64.6s`)** and boosts **pass@1 `+9.6 pp`** (`65% -> 74.6%`) with zero custom CUDA; Pre-Layer-0 FSM masking (`llguidance`) adds **`+25.6%` blended (`+65%` JSON)** 100% losslessly; and 16-channel dynamic `down_proj` skipping (`EXP-057`) was hard-killed by 5 independent physics walls.
+   - Plain-English story: [writeups/08-wave6-dual-rig-and-grammar-pruning.md](writeups/08-wave6-dual-rig-and-grammar-pruning.md) | Bit-exact `EXP-047` prototype: [scripts/exp047_live_router_trim_prototype.py](scripts/exp047_live_router_trim_prototype.py)
+6. **Wave-4 Intelligence & Long-Context Queue (`EXP-037..042`):** Prefix-shared `B=3` parallel reasoning race, `0.09 ms` L2 prompt tweak + overthinking brake, anchor block-sparse 1M prefill, and middle-layer MoE token skipping with intact KV.
 
 Deterministic physics & simulation scripts live in [scripts/physics/](scripts/physics/) (raw Wave-5 log: [results/wave5_physics_and_sims.txt](results/wave5_physics_and_sims.txt)).
 

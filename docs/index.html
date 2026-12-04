@@ -321,7 +321,7 @@
     <div class="tab-group">
       <button class="mtab active" data-tab="speed">594B Speed Tests</button>
       <button class="mtab" data-tab="recipes">Recipes &amp; Live Models</button>
-      <button class="mtab" data-tab="experiments">Lab Experiments (7 Wins · 8 Kills · Wave 5)</button>
+      <button class="mtab" data-tab="experiments">Lab Experiments (7 Wins · 9 Kills · Waves 4–6)</button>
       <button class="mtab" data-tab="charts">Visual Charts</button>
       <button class="mtab" data-tab="credits">Credits &amp; Upstream</button>
     </div>
@@ -510,12 +510,12 @@
       </div>
       <div class="controls-bar">
         <div class="filters" id="exp-filters">
-          <button class="fbtn active" data-cat="all">All (28)</button>
+          <button class="fbtn active" data-cat="all">All (32)</button>
           <button class="fbtn" data-cat="win">Proven Wins (7)</button>
-          <button class="fbtn" data-cat="kill">Honest Kills &amp; Holds (8)</button>
-          <button class="fbtn" data-cat="next">Wave 4 &amp; 5 Next Up (13)</button>
+          <button class="fbtn" data-cat="kill">Honest Kills &amp; Holds (9)</button>
+          <button class="fbtn" data-cat="next">Waves 4–6 Next Up (16)</button>
         </div>
-        <input class="search-input" id="exp-search" type="search" placeholder="Filter by keyword (e.g. Qwen4, JSON, MoE, GDN, DDR5)..." />
+        <input class="search-input" id="exp-search" type="search" placeholder="Filter by keyword (e.g. Qwen4, JSON, MoE, GDN, Spark)..." />
       </div>
       <div class="exp-grid" id="exp-grid"></div>
     </div>
@@ -1018,6 +1018,38 @@ const EXPERIMENTS = [
       { label: "Plain-English Write-up", path: "writeups/07-wave5-live-router-trim-and-tail-precision.md" },
       { label: "Physics Model", path: "scripts/physics/wave5_unified_physics.py" }
     ]
+  },
+  {
+    id: "EXP-058", cat: "next", badge: "WAVE 6 TIER-1",
+    title: "Async Dual-Role 2x DGX Spark + 2x RTX PRO 6000 Serving",
+    metric: "1.85x faster 10-turn agent (119.5s -> 64.6s) · +9.6 pp pass@1",
+    plain: "Puts both local boxes to work without slowing either down: Spark-1 holds the whole 1M-token repo warm in Qwen4-35B and sends tight 4k–8k context packs, while Spark-2 prefetches read-only tools and runs background shadow pytest + diff reviews.",
+    eng: "1-Spark replica of Qwen4-35B-A3B Q4 (31.9 GB + 10–20 GB 1M KV) fits inside 128 GB UMA w/ 75 GB free. Commit-only prefetch keyed by (git_head, dirty_hash) + cgroup 16G CoW sandbox cuts 10-turn agent 119.5s->64.6s (C1) / 151.1s->87.2s (C3), pass@1 65.0%->74.6%.",
+    links: [{ label: "Plain-English Write-up", path: "writeups/08-wave6-dual-rig-and-grammar-pruning.md" }]
+  },
+  {
+    id: "EXP-055", cat: "next", badge: "WAVE 6 TIER-1",
+    title: "Pre-Layer-0 Incremental FSM/Grammar Speculative Pruning",
+    metric: "+65% JSON/tool · +25.6% blended (381 -> ~479 tok/s @ C3)",
+    plain: "Runs a 50-microsecond CPU grammar check (llguidance) over draft tokens strictly BEFORE Layer 0, killing illegal JSON/syntax tokens before they touch a single MoE expert — 100% lossless at all temperatures.",
+    eng: "Stacks llguidance bitmasking + prefix truncation before Layer 0 on top of EXP-031 SAM16 & EXP-047 Live-Router Trim (forkable FSM state + rollback to accepted cursor, varlen C3 packing). Killing 2 dead tokens cuts MoE HBM ~30% (0 distribution shift vs GaaD).",
+    links: [{ label: "Plain-English Write-up", path: "writeups/08-wave6-dual-rig-and-grammar-pruning.md" }]
+  },
+  {
+    id: "EXP-056", cat: "next", badge: "WAVE 6 PROBE",
+    title: "Block-AttnRes Circular-Loop Detector & 1-Sentence Rewind",
+    metric: "324 B/tok telemetry (<1 us) · ~1,260 wasted tokens saved/loop",
+    plain: "Watches Inkling-2-Small's built-in Block-AttnRes depth weights (1,365x smaller than full hidden states) to spot circular overthinking early and cleanly rewind one sentence using a tiny W+64 sliding-window buffer.",
+    eng: "Sentence-level CUSUM autocorrelation + early-block mass decay on B5–B7 AttnRes weights (162 FP16 scalars = 324 B/tok) + W+64=1088 SWA ring buffer (31.5 MB @ C3) + opener ban + 16-tok T=0.6 kick.",
+    links: [{ label: "Plain-English Write-up", path: "writeups/08-wave6-dual-rig-and-grammar-pruning.md" }]
+  },
+  {
+    id: "EXP-057", cat: "kill", badge: "WAVE 6 KILL",
+    title: "Zero-Retrain 16-Channel Dynamic down_proj Skipping",
+    metric: "~0% real gain · Killed by 5 independent physical walls",
+    plain: "Skipping near-zero SwiGLU channels inside down_proj sounded great on paper, but EXL3's Hadamard rotation smears channels across 128 elements (2.9e-39 skip rate), NVFP4 p^16 collapses to 0.0015%, and spec-decode batching finishes it off.",
+    eng: "5-wall hard kill: (1) EXL3 WHT128 0.5^128=2.9e-39; (2) NVFP4 block-16 p^16=0.0015% (0.42% even w/ rho=0.7 clustering); (3) spec-decode m_e union collapse; (4) K=64 FP4 MMA + dense TP2 AllReduce; (5) rare syntax fragility.",
+    links: [{ label: "Plain-English Write-up", path: "writeups/08-wave6-dual-rig-and-grammar-pruning.md" }]
   }
 ];
 
