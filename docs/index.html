@@ -605,6 +605,19 @@
         <img src="assets/chart_06_overnight_breakthroughs.svg" alt="Waves 7-9 Breakthroughs chart" loading="lazy" />
       </div>
     </div>
+
+    <div class="chart-card">
+      <div class="card-head">
+        <div>
+          <h2>7. Day-0 Real-Weights Blackwell Proofs: Anchor-Protected Prefill &amp; Qwen4-35B-A3B</h2>
+          <div class="meta">EXP-069 cuts prefill skip KL -54.7% (100% Needle) by protecting Global+AttnRes boundaries; Day-0 Qwen4-35B-A3B-FP8 proves 7.05x–9.03x live CUDA-Graph HC fusion, 99.06% Full-GDN NVFP4, and L0-FP32+29L INT8 beating BF16.</div>
+        </div>
+        <a class="btn" href="assets/chart_07_qwen4_and_anchor_prefill.svg" target="_blank" rel="noopener">Open Full SVG ↗</a>
+      </div>
+      <div class="chart-img-wrap">
+        <img src="assets/chart_07_qwen4_and_anchor_prefill.svg" alt="Day-0 Qwen4 and Anchor-Protected Prefill chart" loading="lazy" />
+      </div>
+    </div>
   </section>
 
   <!-- ==================== TAB 4: CREDITS & UPSTREAM ==================== -->
@@ -1124,6 +1137,42 @@ const EXPERIMENTS = [
     plain: "Uses a fixed-grid GPU work queue so EXP-047 Live-Router Trim and EXP-055 FSM Pruning can dynamically skip 20–40% of experts inside ONE captured CUDA graph with zero CPU-GPU sync stalls.",
     eng: "6 static buckets {1,2,4,6,12,18} + fixed-grid 188/48-CTA atomicAdd tile cursor; zero padded expert reads; TP=2 lockstep BAR1 / IBGDA graph capture.",
     links: [{ label: "PR Blueprint", path: "recipes/pr-blueprints-and-master-roadmap.md" }]
+  },
+  {
+    id: "EXP-069", cat: "win", badge: "PROVEN GPU WIN",
+    title: "Anchor-Protected Non-Uniform Prefill MoE Skip (Patch 0097 Candidate)",
+    metric: "-54.7% KL @ iso-35% · 24.8% model skip @ 100% Needle",
+    plain: "Uniform 40% prefill MoE skipping broke because every 6th layer is a Global-Attention + Block-AttnRes boundary (L17 spiked 8.7x KL). Keeping those boundary layers at 0% cut error in half and unlocked +41.7% more skipped work than Patch 0096 with 100% needle accuracy.",
+    eng: "Real Inkling-2-Mini BF16 GPU proof: L17 Global+AttnRes KL=0.01428 (8.7x SWA). Global-Prot iso-35% KL 0.12694->0.05748 (-54.7%), Top1 97.93%, Needle 100%; Tier-A expanded SWA skips 24.8% of full model (+41.7% vs P0096) at Top1 95.24% & 3.58x better Needle KL (0.01312). 069b peak guard honestly KILLED (Needle KL 12.6x worse).",
+    links: [
+      { label: "Write-up 11", path: "writeups/11-qwen4-day0-and-anchor-protected-prefill.md" },
+      { label: "GPU Script", path: "scripts/exp069_exp042v2_nonuniform_skip_gpu.py" },
+      { label: "Raw GPU Log", path: "results/exp069_nonuniform_skip.log" }
+    ]
+  },
+  {
+    id: "EXP-054/072a", cat: "win", badge: "PROVEN DAY-0 QWEN4",
+    title: "Real-Weights Qwen4-35B-A3B Dense-FP8 & Full-GDN NVFP4 (arXiv:2609.04098)",
+    metric: "-1.75 GB/tok @ 99.30% Top-1 · ALL 30 GDN NVFP4 @ 99.06%",
+    plain: "Official Qwen4-35B-A3B-FP8 leaves 412 dense projections (6.54 GB) in uncompressed BF16. Quantizing them to FP8 cuts 1.75 GB/tok with near-zero drift, and pushing all 30 GDN layers to 4-bit NVFP4 still holds 99.06% Top-1 while doubling Blackwell GDN Tensor Core peak.",
+    eng: "Real Qwen/Qwen4-35B-A3B-FP8 (2x PRO 6000, transformers 5.27): Arm A Dense-FP8 (lm_head BF16) PPL 1.33255 vs 1.33183 oracle, KL=0.00526, Top1=99.30%; Arm C EXP-072a (90 GDN projs = 1.007B -> NVFP4 E2M1 blk-16) KL=0.00708, Top1=99.06%, NeedleKL=0.01478.",
+    links: [
+      { label: "Write-up 11", path: "writeups/11-qwen4-day0-and-anchor-protected-prefill.md" },
+      { label: "GPU Script", path: "scripts/exp054_061_qwen4_35b_real_gpu.py" },
+      { label: "Raw GPU Log", path: "results/exp054_072a_061b_qwen4.log" }
+    ]
+  },
+  {
+    id: "EXP-072b/061b", cat: "win", badge: "PROVEN DAY-0 QWEN4",
+    title: "Qwen4 Live CUDA-Graph 4-Stream HC Fusion (7–9x) & Real 30L INT8 GDN State",
+    metric: "7.05x–9.03x in-graph (-1.97 ms/tok) · L0-FP32+29L INT8 beats BF16",
+    plain: "Unlike 8-layer Block-AttnRes (EXP-059, killed under live CUDA-Graph), Qwen4's 80 4-stream Hyper-Connection blocks burn 1.6–2.2 ms/tok even inside a captured graph — fusing them saves up to 1.97 ms/tok. On live 30-layer GDN states, keeping just Layer 0 in FP32 and 29 layers in INT8 beats BF16 at half the memory.",
+    eng: "Real sm_120 CUDA-Graph (80 HC blocks, D=2048): B=1 1605->227.8 us (7.05x, -1.377 ms), B=16 2209.5->244.7 us (9.03x, -1.965 ms). Real 30L Qwen4 DynamicCache GDN (32x128x128): L0-FP32+29L INT8 KL=0.00345 & NeedleKL=0.00824 (2.13x better than BF16 0.01750); Chunk K=6 INT8 KL=0.00338 (beats BF16 0.00351 & FP8 0.00386).",
+    links: [
+      { label: "Write-up 11", path: "writeups/11-qwen4-day0-and-anchor-protected-prefill.md" },
+      { label: "HC Graph Script", path: "scripts/exp072b_qwen4_hc_cudagraph_sm120.py" },
+      { label: "HC Graph Log", path: "results/exp072b_hc_cudagraph.log" }
+    ]
   },
   {
     id: "EXP-063", cat: "win", badge: "PROVEN GPU WIN",

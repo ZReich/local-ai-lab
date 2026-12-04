@@ -1,0 +1,6 @@
+[EXP-072b] Device: NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition | Qwen4 40L x 2 = 80 4-stream HC blocks (D=2048)
+  B= 1 | Unfused Eager= 5676.1us | Unfused Graph= 1605.0us | Fused Graph= 227.8us | Graph Speedup= 7.05x (saves 1.377 ms/tok) | max_err=(0.0, 0.00781)
+  B= 4 | Unfused Eager= 6376.4us | Unfused Graph= 2000.2us | Fused Graph= 240.4us | Graph Speedup= 8.32x (saves 1.760 ms/tok) | max_err=(0.0, 0.00781)
+  B= 8 | Unfused Eager= 6416.3us | Unfused Graph= 2071.7us | Fused Graph= 241.1us | Graph Speedup= 8.59x (saves 1.831 ms/tok) | max_err=(0.0, 0.01562)
+  B=16 | Unfused Eager= 6313.4us | Unfused Graph= 2209.5us | Fused Graph= 244.7us | Graph Speedup= 9.03x (saves 1.965 ms/tok) | max_err=(0.0, 0.01562)
+[DONE] Saved /tmp/exp072b_hc_cudagraph.json

@@ -1,0 +1,35 @@
+[GPU] 2x NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition
+Loading weights:   0%|          | 0/1389 [00:00<?, ?it/s]Loading weights:   1%|▏         | 19/1389 [00:00<00:13, 98.26it/s]Loading weights:   3%|▎         | 45/1389 [00:00<00:12, 103.97it/s]Loading weights:   5%|▍         | 64/1389 [00:02<01:00, 22.04it/s] Loading weights:  12%|█▏        | 160/1389 [00:02<00:15, 80.68it/s]Loading weights:  15%|█▍        | 203/1389 [00:02<00:10, 107.98it/s]Loading weights:  19%|█▉        | 264/1389 [00:02<00:07, 155.87it/s]Loading weights:  22%|██▏       | 307/1389 [00:02<00:05, 183.08it/s]Loading weights:  26%|██▋       | 368/1389 [00:02<00:04, 228.70it/s]Loading weights:  29%|██▉       | 407/1389 [00:03<00:04, 225.15it/s]Loading weights:  32%|███▏      | 446/1389 [00:03<00:04, 216.48it/s]Loading weights:  36%|███▌      | 498/1389 [00:03<00:03, 264.72it/s]Loading weights:  40%|███▉      | 550/1389 [00:03<00:02, 313.16it/s]Loading weights:  43%|████▎     | 602/1389 [00:03<00:02, 352.87it/s]Loading weights:  47%|████▋     | 654/1389 [00:03<00:02, 304.60it/s]Loading weights:  51%|█████     | 706/1389 [00:03<00:01, 343.81it/s]Loading weights:  56%|█████▋    | 784/1389 [00:04<00:01, 415.53it/s]Loading weights:  62%|██████▏   | 862/1389 [00:04<00:01, 471.85it/s]Loading weights:  67%|██████▋   | 931/1389 [00:04<00:00, 492.42it/s]Loading weights:  73%|███████▎  | 1018/1389 [00:04<00:00, 546.53it/s]Loading weights: 100%|██████████| 1389/1389 [00:04<00:00, 307.34it/s]
+Some parameters are on the meta device because they were offloaded to the cpu.
+[transformers] This FP8 model spans multiple CUDA devices in one process; routing its FP8 linear and experts layers through Triton/grouped_mm instead of DeepGEMM (DeepGEMM's cached kernels are bound to a single CUDA context and corrupt across devices). Run tensor/expert parallel (one device per process) to use the faster DeepGEMM path.
+[Load] Qwen/Qwen4-35B-A3B-FP8 via AutoModelForImageTextToText
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is either not installed or doesn't support the device or the arguments of the inputs. This is correct but much slower.
+[transformers] `chunk_gated_delta_rule` is falling back to its reference PyTorch implementation because `flash-linear-attention` is either not installed or doesn't support the device or the arguments of the inputs. This is correct but much slower.
+Fetching 13 files:   0%|          | 0/13 [00:00<?, ?it/s]Fetching 13 files:   8%|▊         | 1/13 [00:00<00:04,  2.95it/s]Fetching 13 files:  31%|███       | 4/13 [00:00<00:00, 10.77it/s]Fetching 13 files:  69%|██████▉   | 9/13 [00:00<00:00, 22.03it/s]Fetching 13 files: 100%|██████████| 13/13 [00:00<00:00, 18.95it/s]Fetching 13 files: 100%|██████████| 13/13 [00:00<00:00, 16.25it/s]
+[Official Qwen4-35B-A3B-FP8 Oracle] PPL=1.33183
+
+================ TEST 1: EXP-054 (REAL QWEN4-35B-A3B DENSE-FP8) ================
+[EXP-054] Full model parameter dtype census: {'torch.bfloat16': 6.54, 'torch.float8_e4m3fn': 52.69, 'torch.float32': 0.01} GB
+[EXP-054] Sample target BF16 dense layers: ['model.language_model.layers.0.linear_attn.out_proj', 'model.language_model.layers.0.linear_attn.in_proj_qkv', 'model.language_model.layers.0.linear_attn.in_proj_z', 'model.language_model.layers.0.mlp.shared_expert.gate_proj', 'model.language_model.layers.0.mlp.shared_expert.up_proj', 'model.language_model.layers.0.mlp.shared_expert.down_proj']
+[EXP-054] Found 412 large BF16 dense projections (1.745 B params -> cuts 1.745 GB/tok BF16->FP8!) + lm_head (0.509 B)
+  Arm A (Dense-FP8, lm_head=BF16) : PPL=1.33255 | KL=0.005258 | Top1=99.30% | NeedleKL=0.009856
+  Arm B (Dense-FP8 + lm_head=FP8) : PPL=1.33643 | KL=0.005689 | Top1=98.59% | NeedleKL=0.010272
+  Arm C (EXP-072a GDN-NVFP4 + rest Dense-FP8, 90 GDN projs, 1.007B): PPL=1.34058 | KL=0.007081 | Top1=99.06% | NeedleKL=0.014777
+
+================ TEST 2: EXP-061b (REAL 30-LAYER QWEN4 GDN STATE SWEEP) ================
+/tmp/tf_src/transformers/utils/generic.py:1081: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen4MoeForConditionalGeneration.forward`. Use `cache` instead.
+  output = func(self, *args, **kwargs)
+[EXP-061b] Hooked live DynamicCache GDN layer 0: shape=(1, 32, 128, 128) dtype=torch.float32
+[transformers] `past_key_values`/`cache_params` are deprecated. Use `cache` instead.
+[transformers] `causal_conv1d_update` is falling back to its reference PyTorch implementation because `causal_conv1d` is either not installed or doesn't support the device or the arguments of the inputs. This is correct but much slower.
+[transformers] `fused_recurrent_gated_delta_rule` is falling back to its reference PyTorch implementation because `flash-linear-attention` is either not installed or doesn't support the device or the arguments of the inputs. This is correct but much slower.
+  FP32 Ref (K=1, 2048 KB/L)          : PPL=1.33681
+  BF16 (K=1, 1024 KB/L)              : PPL=1.33342 | KL=0.003505 | Top1= 99.50% | NeedleKL=0.017500
+  FP8 E4M3 (K=1, 520 KB/L)           : PPL=1.34374 | KL=0.003858 | Top1=100.00% | NeedleKL=0.018414
+  Naive INT6 (K=1, 392 KB/L)         : PPL=1.35794 | KL=0.009184 | Top1= 98.02% | NeedleKL=0.008657
+  Plain INT8 (K=1, 520 KB/L)         : PPL=1.34299 | KL=0.005125 | Top1= 98.51% | NeedleKL=0.019580
+  L0-FP32 + 29L INT8 (K=1, 520 KB/L) : PPL=1.33683 | KL=0.003452 | Top1= 99.50% | NeedleKL=0.008236
+  Chunk K=6 Native INT8 (520 KB/L)   : PPL=1.34043 | KL=0.003376 | Top1= 99.50% | NeedleKL=0.018719
+  Plain INT10 (K=1, 648 KB/L)        : PPL=1.33320 | KL=0.002482 | Top1=100.00% | NeedleKL=0.009261
+
+[DONE] Saved /tmp/exp054_072a_061b_qwen4_results.json

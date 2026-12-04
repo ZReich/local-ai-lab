@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 540" width="1120" height="540">
+  <defs>
+    <linearGradient id="bg7" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#070a11"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="gTeal" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#14b8a6"/>
+      <stop offset="100%" stop-color="#38e2c9"/>
+    </linearGradient>
+    <linearGradient id="gGreen" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#34d399"/>
+    </linearGradient>
+    <linearGradient id="gBlue" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#60a5fa"/>
+    </linearGradient>
+    <linearGradient id="gRed" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ef4444"/>
+      <stop offset="100%" stop-color="#f87171"/>
+    </linearGradient>
+    <linearGradient id="gAmber" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#fbbf24"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1120" height="540" rx="16" fill="url(#bg7)" stroke="#24324c" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="32" y="42" fill="#eaf0fa" font-family="Inter, system-ui, sans-serif" font-size="22" font-weight="800">Day-0 Real-Weights Blackwell (sm_120) Proofs: Anchor-Protected Prefill &amp; Qwen4-35B-A3B</text>
+  <text x="32" y="66" fill="#9aa9c4" font-family="Inter, system-ui, sans-serif" font-size="13">Measured on 2x NVIDIA RTX PRO 6000 Blackwell (300 W/card) · Real Inkling-2-Mini BF16 &amp; Official Qwen/Qwen4-35B-A3B-FP8 Weights</text>
+
+  <!-- LEFT PANEL: EXP-069 Anchor-Protected Prefill MoE Skipping -->
+  <rect x="28" y="88" width="522" height="424" rx="12" fill="#0f1522" stroke="#24324c" stroke-width="1.2"/>
+  <text x="48" y="118" fill="#38e2c9" font-family="Inter, system-ui, sans-serif" font-size="15" font-weight="800">EXP-069 · Anchor-Protected Prefill MoE Skip (Lower KL = Better)</text>
+  <text x="48" y="137" fill="#8ca0be" font-family="Inter, system-ui, sans-serif" font-size="11.5">Protecting Global-Attn/AttnRes layers (L11, L17 = 0%) slashes KL -54.7% &amp; hits 100% Needle</text>
+
+  <!-- Bars Left Panel -->
+  <text x="48" y="176" fill="#eaf0fa" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700">Uniform 40% (16/20 kill)</text>
+  <rect x="215" y="162" width="272" height="20" rx="5" fill="url(#gRed)"/>
+  <text x="494" y="177" fill="#f87171" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700" text-anchor="end">0.193</text>
+  <text x="215" y="196" fill="#9aa9c4" font-family="ui-monospace, monospace" font-size="10.5">20.0% model skip · Top1 92.13% · Needle 93.3%</text>
+
+  <text x="48" y="226" fill="#eaf0fa" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700">Uniform 35% (Patch 0096)</text>
+  <rect x="215" y="212" width="179" height="20" rx="5" fill="url(#gAmber)"/>
+  <text x="403" y="227" fill="#fbbf24" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700">0.127</text>
+  <text x="215" y="246" fill="#9aa9c4" font-family="ui-monospace, monospace" font-size="10.5">17.5% model skip · Top1 94.20% · Needle 93.3%</text>
+
+  <text x="48" y="276" fill="#eaf0fa" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700">Tier-A SWA (24.8% skip!)</text>
+  <rect x="215" y="262" width="191" height="20" rx="5" fill="url(#gBlue)"/>
+  <text x="415" y="277" fill="#60a5fa" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700">0.136</text>
+  <text x="215" y="296" fill="#60a5fa" font-family="ui-monospace, monospace" font-size="10.5">+41.7% MORE MoE skipped · Top1 95.24% · 100% Needle!</text>
+
+  <text x="48" y="326" fill="#eaf0fa" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700">Global-Prot Avg 40%</text>
+  <rect x="215" y="312" width="137" height="20" rx="5" fill="url(#gTeal)"/>
+  <text x="361" y="327" fill="#38e2c9" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700">0.097</text>
+  <text x="215" y="346" fill="#38e2c9" font-family="ui-monospace, monospace" font-size="10.5">20.0% model skip · -23.4% KL vs P0096 · 100% Needle!</text>
+
+  <text x="48" y="376" fill="#6ee7b7" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="800">Global-Prot Iso-35%</text>
+  <rect x="215" y="362" width="81" height="20" rx="5" fill="url(#gGreen)"/>
+  <text x="305" y="377" fill="#34d399" font-family="ui-monospace, monospace" font-size="12" font-weight="800">0.057 (-54.7%)</text>
+  <text x="215" y="396" fill="#6ee7b7" font-family="ui-monospace, monospace" font-size="10.5">17.5% iso-skip · Top1 97.93% (+3.73 pp) · 100% Needle!</text>
+
+  <!-- Callout Box Left -->
+  <rect x="46" y="418" width="486" height="78" rx="9" fill="#131b2b" stroke="#2f4366" stroke-width="1"/>
+  <text x="60" y="440" fill="#fbbf24" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="800">Root Cause &amp; Honest Kill (069b):</text>
+  <text x="60" y="459" fill="#cbd5e1" font-family="Inter, system-ui, sans-serif" font-size="11.5">• Global+AttnRes L17 alone spiked 8.7x KL (0.0143) &amp; 5.5x Needle KL (0.0274).</text>
+  <text x="60" y="478" fill="#cbd5e1" font-family="Inter, system-ui, sans-serif" font-size="11.5">• 069b Router-Peak Guard killed honestly: blew Needle KL 8-12x (100% -&gt; 93.3%).</text>
+
+  <!-- RIGHT PANEL: Day-0 Real-Weights Qwen4-35B-A3B-FP8 on sm_120 -->
+  <rect x="570" y="88" width="522" height="424" rx="12" fill="#0f1522" stroke="#24324c" stroke-width="1.2"/>
+  <text x="590" y="118" fill="#60a5fa" font-family="Inter, system-ui, sans-serif" font-size="15" font-weight="800">Day-0 Real Qwen/Qwen4-35B-A3B-FP8 on RTX PRO 6000</text>
+  <text x="590" y="137" fill="#8ca0be" font-family="Inter, system-ui, sans-serif" font-size="11.5">Four real-weights &amp; live CUDA-Graph proofs closing the 3x local Qwen4 speed gap</text>
+
+  <!-- Sub-section 1: EXP-072b CUDA-Graph HC Fusion -->
+  <rect x="588" y="152" width="486" height="106" rx="9" fill="#131b2b" stroke="#24324c" stroke-width="1"/>
+  <text x="602" y="173" fill="#38e2c9" font-family="Inter, system-ui, sans-serif" font-size="12.5" font-weight="800">1. EXP-072b · 80x 4-Stream Hyper-Connections (Live CUDA-Graph)</text>
+  <text x="602" y="196" fill="#9aa9c4" font-family="Inter, system-ui, sans-serif" font-size="11.5">Unfused Graph (B=1)</text>
+  <rect x="738" y="184" width="248" height="16" rx="4" fill="url(#gRed)"/>
+  <text x="994" y="196" fill="#f87171" font-family="ui-monospace, monospace" font-size="11" font-weight="700">1,605 us</text>
+  <text x="602" y="220" fill="#6ee7b7" font-family="Inter, system-ui, sans-serif" font-size="11.5" font-weight="700">Fused Triton Graph</text>
+  <rect x="738" y="208" width="35" height="16" rx="4" fill="url(#gGreen)"/>
+  <text x="782" y="220" fill="#34d399" font-family="ui-monospace, monospace" font-size="11.5" font-weight="800">227.8 us (7.05x · B=16: 9.03x, -1.97 ms/tok!)</text>
+  <text x="602" y="244" fill="#9aa9c4" font-family="ui-monospace, monospace" font-size="10.5">Contrast w/ EXP-059 (only 8L AttnRes): Qwen4 has 80 HC blocks = huge live graph win!</text>
+
+  <!-- Sub-section 2: EXP-054 + EXP-072a Real Weights -->
+  <rect x="588" y="268" width="486" height="98" rx="9" fill="#131b2b" stroke="#24324c" stroke-width="1"/>
+  <text x="602" y="289" fill="#60a5fa" font-family="Inter, system-ui, sans-serif" font-size="12.5" font-weight="800">2. EXP-054 &amp; EXP-072a · Quantizing Qwen4's 412 BF16 Dense Layers</text>
+  <text x="602" y="311" fill="#eaf0fa" font-family="ui-monospace, monospace" font-size="11">• Dense-FP8 (lm_head BF16): -1.745 GB/tok | KL 0.0053 | Top1 99.30% | PPL +0.0007</text>
+  <text x="602" y="331" fill="#38e2c9" font-family="ui-monospace, monospace" font-size="11">• EXP-072a ALL 30 GDN -&gt; NVFP4 (90 projs): KL 0.0071 | Top1 99.06% (2x TC peak!)</text>
+  <text x="602" y="351" fill="#9aa9c4" font-family="ui-monospace, monospace" font-size="10.5">Verified official checkpoint keeps 412 dense projs (1.745B) + lm_head (0.509B) in BF16.</text>
+
+  <!-- Sub-section 3: EXP-061b Real 30L GDN State Sweep -->
+  <rect x="588" y="376" width="486" height="120" rx="9" fill="#131b2b" stroke="#2f4366" stroke-width="1"/>
+  <text x="602" y="397" fill="#34d399" font-family="Inter, system-ui, sans-serif" font-size="12.5" font-weight="800">3. EXP-061b · Live 30-Layer Qwen4 GDN State Precision (32x128x128)</text>
+  <text x="602" y="418" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="11">BF16 (1024 KB/L)       : KL 0.00351 | Top1  99.50% | NeedleKL 0.01750</text>
+  <text x="602" y="436" fill="#fbbf24" font-family="ui-monospace, monospace" font-size="11">FP8 E4M3 (520 KB/L)    : KL 0.00386 | Top1 100.00% | NeedleKL 0.01841</text>
+  <text x="602" y="454" fill="#6ee7b7" font-family="ui-monospace, monospace" font-size="11" font-weight="700">L0-FP32+29L INT8 (520K): KL 0.00345 | Top1  99.50% | NeedleKL 0.00824 (2.13x!)</text>
+  <text x="602" y="472" fill="#38e2c9" font-family="ui-monospace, monospace" font-size="11" font-weight="700">Chunk K=6 INT8 (520K)  : KL 0.00338 | Top1  99.50% | Beats BF16 &amp; FP8 KL!</text>
+  <text x="602" y="489" fill="#f87171" font-family="ui-monospace, monospace" font-size="10.5">Naive INT6 (392 KB/L)  : KL 0.00918 | Top1  98.02% (2.7x worse KL -&gt; KILLED)</text>
+</svg>

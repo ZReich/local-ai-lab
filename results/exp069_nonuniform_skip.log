@@ -1,0 +1,36 @@
+[transformers] Unknown quantization type, got modelopt - supported types are: ['awq', 'bitsandbytes_4bit', 'bitsandbytes_8bit', 'gptq', 'aqlm', 'quanto', 'quark', 'fouroversix', 'fp_quant', 'eetq', 'higgs', 'hqq', 'compressed-tensors', 'fbgemm_fp8', 'torchao', 'bitnet', 'vptq', 'spqr', 'fp8', 'gguf', 'nvfp4', 'mxfp8', 'auto-round', 'mxfp4', 'metal', 'sinq', 'gemma']. Hence, we will skip the quantization. To remove the warning, you can delete the quantization_config attribute in config.json
+Loading weights:   0%|          | 0/1115 [00:00<?, ?it/s]Loading weights:   6%|▌         | 65/1115 [00:00<00:08, 127.03it/s]Loading weights:   8%|▊         | 86/1115 [00:00<00:07, 131.25it/s]Loading weights:  11%|█         | 125/1115 [00:00<00:05, 182.32it/s]Loading weights:  13%|█▎        | 148/1115 [00:00<00:05, 187.40it/s]Loading weights:  18%|█▊        | 201/1115 [00:01<00:03, 260.40it/s]Loading weights:  21%|██        | 234/1115 [00:01<00:03, 265.41it/s]Loading weights:  24%|██▍       | 266/1115 [00:01<00:03, 261.92it/s]Loading weights:  27%|██▋       | 298/1115 [00:01<00:03, 270.83it/s]Loading weights:  30%|██▉       | 330/1115 [00:01<00:02, 269.24it/s]Loading weights:  34%|███▎      | 374/1115 [00:01<00:02, 296.13it/s]Loading weights:  38%|███▊      | 429/1115 [00:01<00:02, 341.83it/s]Loading weights:  42%|████▏     | 464/1115 [00:01<00:02, 278.02it/s]Loading weights:  47%|████▋     | 525/1115 [00:02<00:01, 330.36it/s]Loading weights:  50%|█████     | 560/1115 [00:02<00:02, 258.55it/s]Loading weights:  53%|█████▎    | 589/1115 [00:02<00:02, 259.22it/s]Loading weights:  56%|█████▌    | 621/1115 [00:03<00:04, 106.72it/s]Loading weights: 100%|██████████| 1115/1115 [00:03<00:00, 339.86it/s]
+[EXP-069] Loaded Inkling-2-Mini (24 physical layers)
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+[Oracle BF16] PPL=1.3033
+
+--- Per-Layer Single-Layer 40% ||x||_2 Skip Sensitivity (L6..L17) ---
+  L06              : KL=0.00165 | Top1= 99.79% | NeedleKL=0.00683
+  L07              : KL=0.00200 | Top1= 99.79% | NeedleKL=0.00457
+  L08              : KL=0.00242 | Top1= 99.59% | NeedleKL=0.00487
+  L09              : KL=0.00246 | Top1= 99.79% | NeedleKL=0.00492
+  L10              : KL=0.00271 | Top1=100.00% | NeedleKL=0.00556
+  L11 [GLOBAL-ATTN]: KL=0.00492 | Top1= 99.79% | NeedleKL=0.00713
+  L12              : KL=0.00322 | Top1= 99.79% | NeedleKL=0.00712
+  L13              : KL=0.00407 | Top1= 99.59% | NeedleKL=0.00485
+  L14              : KL=0.00321 | Top1= 99.38% | NeedleKL=0.00536
+  L15              : KL=0.00388 | Top1= 98.96% | NeedleKL=0.00398
+  L16              : KL=0.00467 | Top1= 99.17% | NeedleKL=0.00488
+  L17 [GLOBAL-ATTN]: KL=0.01428 | Top1= 99.38% | NeedleKL=0.02741
+
+--- Head-to-Head Schedule Comparison (||x||_2 vs 069b Specialist-Peak Guard) ---
+  uniform_35             (eq=4.20L / 17.5% model) | PPL=1.4507 | KL=0.12694 | Top1= 94.20% | NeedleKL=0.04692 ( 93.3%)
+  uniform_40             (eq=4.80L / 20.0% model) | PPL=1.5352 | KL=0.19261 | Top1= 92.13% | NeedleKL=0.08278 ( 93.3%)
+  uniform_40+069b        (eq=4.80L / 20.0% model) | PPL=1.3786 | KL=0.10528 | Top1= 95.86% | NeedleKL=0.14938 ( 93.3%)
+  uniform_45             (eq=5.40L / 22.5% model) | PPL=1.7051 | KL=0.30191 | Top1= 89.65% | NeedleKL=0.11595 ( 93.3%)
+  global_prot_iso35      (eq=4.20L / 17.5% model) | PPL=1.3494 | KL=0.05748 | Top1= 97.93% | NeedleKL=0.01702 (100.0%)
+  global_prot_avg40      (eq=4.80L / 20.0% model) | PPL=1.4002 | KL=0.09725 | Top1= 95.65% | NeedleKL=0.01965 (100.0%)
+  tierA_expanded_swa     (eq=5.95L / 24.8% model) | PPL=1.4542 | KL=0.13551 | Top1= 95.24% | NeedleKL=0.01312 (100.0%)
+  tierA_expanded_swa+069b (eq=5.95L / 24.8% model) | PPL=1.4010 | KL=0.12540 | Top1= 93.58% | NeedleKL=0.16572 ( 93.3%)
+  tierB_expanded_swa     (eq=7.10L / 29.6% model) | PPL=1.6899 | KL=0.28198 | Top1= 89.44% | NeedleKL=0.02564 (100.0%)
+  tierB_expanded_swa+069b (eq=7.10L / 29.6% model) | PPL=1.6202 | KL=0.26500 | Top1= 90.27% | NeedleKL=0.18313 ( 93.3%)
+  inv_sens_avg35         (eq=4.20L / 17.5% model) | PPL=1.3514 | KL=0.05628 | Top1= 97.10% | NeedleKL=0.01741 (100.0%)
+  inv_sens_avg40         (eq=4.80L / 20.0% model) | PPL=1.3707 | KL=0.08705 | Top1= 95.86% | NeedleKL=0.03133 (100.0%)
+  inv_sens_avg45         (eq=5.40L / 22.5% model) | PPL=1.4170 | KL=0.11731 | Top1= 94.62% | NeedleKL=0.06330 ( 93.3%)
+
+[DONE] Saved /tmp/exp069_nonuniform_skip.json

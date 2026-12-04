@@ -1,0 +1,83 @@
+{
+  "oracle": {
+    "ppl": 1.33183,
+    "kl": 0.0,
+    "top1_pct": 100.0,
+    "needle_kl": 0.0
+  },
+  "exp054_dense_fp8": {
+    "n_dense_layers": 412,
+    "dense_params_B": 1.745,
+    "lm_head_params_B": 0.509,
+    "n_gdn_nvfp4_layers": 90,
+    "gdn_nvfp4_params_B": 1.007,
+    "arm_a_lm_bf16": {
+      "ppl": 1.33255,
+      "kl": 0.005258,
+      "top1_pct": 99.3,
+      "needle_kl": 0.009856
+    },
+    "arm_b_lm_fp8": {
+      "ppl": 1.33643,
+      "kl": 0.005689,
+      "top1_pct": 98.59,
+      "needle_kl": 0.010272
+    },
+    "arm_c_exp072a_gdn_nvfp4": {
+      "ppl": 1.34058,
+      "kl": 0.007081,
+      "top1_pct": 99.06,
+      "needle_kl": 0.014777
+    }
+  },
+  "exp061b_real_gdn": {
+    "fp32_k1": {
+      "ppl": 1.33681,
+      "kl": 0.0,
+      "top1_pct": 100.0,
+      "needle_kl": 0.0
+    },
+    "bf16_k1": {
+      "ppl": 1.33342,
+      "kl": 0.003505,
+      "top1_pct": 99.5,
+      "needle_kl": 0.0175
+    },
+    "fp8_k1": {
+      "ppl": 1.34374,
+      "kl": 0.003858,
+      "top1_pct": 100.0,
+      "needle_kl": 0.018414
+    },
+    "int6_k1": {
+      "ppl": 1.35794,
+      "kl": 0.009184,
+      "top1_pct": 98.02,
+      "needle_kl": 0.008657
+    },
+    "int8_k1": {
+      "ppl": 1.34299,
+      "kl": 0.005125,
+      "top1_pct": 98.51,
+      "needle_kl": 0.01958
+    },
+    "int8_l0fp32_k1": {
+      "ppl": 1.33683,
+      "kl": 0.003452,
+      "top1_pct": 99.5,
+      "needle_kl": 0.008236
+    },
+    "int8_k6": {
+      "ppl": 1.34043,
+      "kl": 0.003376,
+      "top1_pct": 99.5,
+      "needle_kl": 0.018719
+    },
+    "int10_k1": {
+      "ppl": 1.3332,
+      "kl": 0.002482,
+      "top1_pct": 100.0,
+      "needle_kl": 0.009261
+    }
+  }
+}
