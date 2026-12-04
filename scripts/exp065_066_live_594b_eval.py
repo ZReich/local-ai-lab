@@ -22,7 +22,7 @@ only Python 3.10+ stdlib:
      Measuring exact pass@1, total tokens, and wall-clock seconds.
 
 Usage:
-  python3 scripts/exp065_066_live_594b_eval.py --base-url http://127.0.0.1:8890/v1 --model Inkling-2-Small
+  python3 scripts/exp065_066_live_594b_eval.py --base-url http://127.0.0.1:8000/v1 --model Inkling-2-Small
 """
 from __future__ import annotations
 
@@ -667,7 +667,7 @@ def run_exp066_live(base_url: str, model: str) -> dict[str, Any]:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--base-url", default="http://127.0.0.1:8890/v1")
+    ap.add_argument("--base-url", default="http://127.0.0.1:8000/v1")
     ap.add_argument("--model", default="Inkling-2-Small")
     ap.add_argument("--json-out", default="")
     args = ap.parse_args()
