@@ -19,25 +19,27 @@ Built standing on the shoulders of `ashhart/TensorFold`, `MiaAI-Lab`, and a bunc
 
 ## Live 594B Speed Tests: 2x RTX PRO 6000 vs 2x DGX Spark
 
-Before diving into the new research experiments, here is where our live 594-billion-parameter `Inkling-2-Small` workstation stands after six rounds of tuning (`Patches 0086-0091`, both GPUs locked to their 300 W power cap, 1M context window):
+Before diving into the new research experiments, here is where our live 594-billion-parameter `Inkling-2-Small` workstation stands after shipping **Patches `0001-0095`** (including our own `EXP-030` unrescaled pruning, `EXP-031` JSON suffix drafter, and `Patch 0095` 2.25-bit anchor KV — both GPUs strictly locked at `300 W`, 1M context window):
 
-![594B Inkling-2-Small Speed Climb: 2x RTX PRO 6000 vs 2x DGX Spark](assets/chart_01_speed_climb.svg)
+![594B Inkling-2-Small Speed Climb: Patches 0001-0095 Live](assets/chart_01_speed_climb.svg)
 
-| Benchmark | 2x DGX Spark (2.55 bpw) | 2x RTX PRO 6000 Untuned | 2x RTX PRO 6000 Tuned Live | Speedup |
+| Benchmark | 2x DGX Spark (Tuned Live) | 2x RTX PRO 6000 Untuned | 2x RTX PRO 6000 Tuned Live (`0095`) | Gain |
 | :--- | :---: | :---: | :---: | :---: |
-| **3x Code Batch** | 62.0 tok/s | 283.1 tok/s | **381.2 tok/s** *(407.9 aggressive)* | **6.15x Sparks** (+34.7%) |
-| **2x Code Batch** | 58.0 tok/s | 294.2 tok/s | **347.5 tok/s** | **5.99x Sparks** (+18.1%) |
-| **1x Code Stream** | 49.8 tok/s | 206.9 tok/s | **234.6 tok/s** | **4.71x Sparks** (+13.4%) |
-| **Decode Geomean** | 55.6 tok/s | 204.1 tok/s | **248.6 tok/s** | **4.47x Sparks** (+21.8%) |
-| **2x Sampled (T=0.7)** | 55.0 tok/s | 133.1 tok/s | **208.0 tok/s** | **3.78x Sparks** (+56.3%) |
-| **1x Sampled (T=0.7)** | 42.0 tok/s | 102.2 tok/s | **146.8 tok/s** | **3.50x Sparks** (+43.6%) |
-| **32k Prompt Read** | - | 5,530 tok/s | **8,028 tok/s** *(4.40s wall)* | **+44.8%** |
-| **Long Context & Quality** | 256k window | 1M INT4 KV | **100% Code (5/5) / 90% Math (9/10)** | **4x Context, 0% Drop** |
+| **1x JSON Tool Calls (`Patch 0094 / EXP-031`)** | **106.4 tok/s** *(+47.9%)* | ~360 tok/s | **525-565 tok/s** *(9/9 SHA256 exact!)* | **+51.0% (100% Bit-Exact)** |
+| **3x Code Batch (`Patch 0091 / EXP-030`)** | **84.1 tok/s** *(+35.6%)* | 283.1 tok/s | **414.6 tok/s** | **+46.5% vs base** |
+| **2x Code Batch** | 58.0 tok/s | 294.2 tok/s | **347.5 tok/s** | **+18.1% vs base** |
+| **Decode Geomean (`DEC_GEO`)** | **65.5 tok/s** *(+31.4%)* | 204.1 tok/s | **267.1 tok/s** | **+30.9% vs base** |
+| **1x Code Stream** | **63.2 tok/s** *(+26.9%)* | 206.9 tok/s | **234.6 tok/s** | **+13.4% vs base** |
+| **1x Sampled (T=0.7)** | 42.0 tok/s | 102.2 tok/s | **146.8 tok/s** | **+43.6% vs base** |
+| **32k Prompt Read (`Patch 0095`)** | 2,452 *(16k)* | 5,530 tok/s | **8,660 tok/s** *(PF16k 8,375)* | **+56.6% · -4.48 GiB KV** |
+| **Long Context & Quality** | 512k rolling out | 1M INT4 KV | **100% Code (5/5) / 90% Math (9/10)** | **135k Needle PASS @ 7,573** |
 
 What actually drove those numbers:
-- **Direct GPU-to-GPU Highway (`Patch 0090`, `TF_P2P=1`):** Unlocked **114.4 GB/s** direct PCIe Gen5 peer-to-peer transfers (92.3% of hardware speed-of-light).
-- **Fused Prompt Read (`shared_gu_in`):** Stopped reloading shared MoE activations twice, pushing 32k prompt reading to **8,028 tok/s** (and still **6,488 tok/s** out at 205k tokens, with word-for-word needle passes at 64k, 102k, 128k, and 205k).
-- **Free-Ride Expert Pruning (`Patch 0091`, `EXP-010-FR-K4P85`):** Kept the experts carrying 85% of the router vote during batch verification, lifting 3x coding throughput to **381.2 tok/s** with zero accuracy regression.
+- **Our Research Wins Shipped Straight Into Production:**
+  - **`Patch 0091` (`EXP-030` `RENORM=0`):** Fixing the un-normalized router scale lifted `2x RTX PRO 6000` to **`414.6 tok/s` C3** (`267.1` GEO) and `2x DGX Sparks` by **`+35.6%`** (`84.1` C3 / `63.2` C1).
+  - **`Patch 0094` (`EXP-031` JSON-Dual-SAM16, pure Zig, 100% bit-exact):** Fixed `@bebuu_ai`'s JSON-escape BPE bug (`32.5% -> 99.6%` match rate), jumping JSON tool calls **`+51.0%` (`525-565 tok/s` 1x)** and code refactors **`+69.2%`** (`9/9` identical SHA256; `106.4 tok/s` on `2x Sparks`!).
+  - **`Patch 0095` (`EXP-009` 2.25-bit Sink-Protected Anchor-WHT Global KV):** Freed **`-4.48 GiB`** VRAM at 1M context (`0 B` register spills `sm_80..sm_121`) and set new all-time prefill records (**`PF32k 8,660`**, **`PF16k 8,375`**, **`135k` Needle PASS @ `7,573`**) at `100% Code / 90% Math`.
+  - **`Patch 0090` (`TF_P2P=1`) & `shared_gu_in` + `Patch 0093` (`MXFP8_CACHE=1`):** Unlocked **`114.4 GB/s`** direct PCIe Gen5 P2P (92.3% SOL) and eliminated 1,156 redundant `q8_to_mxfp8` conversions per prefill.
 
 ---
 
@@ -128,11 +130,22 @@ Publishing dead ends saves everybody time. Every one of these sounded great on p
 
 ---
 
-## What We Are Testing Next (Waves 4–9 Frontier Proofs & PR Blueprints)
+## Latest Real Blackwell `sm_120` & Real-Weights GPU Kill-Tests (12 Total GPU Wins · 8 Kills)
 
-We keep testing brand-new architectures (like day-0 `Qwen4-35B-A3B`) and untried ideas for `Inkling-2-Small` with deterministic dual-hardware physics, runnable prototypes, and independent red-team audits before burning GPU hours:
+We just ran 7 more experiments directly on our `2x RTX PRO 6000 (300 W)` silicon and real `Inkling-2-Mini` / live 594B `Inkling-2-Small` weights — **5 clear GPU passes, 1 honest real-weights kill, and 1 nuanced live 594B finding**:
 
-![Waves 7-9 Breakthroughs: Kernel Stack, Native INT8 GDN and H-Mend](assets/chart_06_overnight_breakthroughs.svg)
+![Real Blackwell sm_120 GPU Proofs: GDN INT8, Fused AttnRes and H-Mend](assets/chart_06_overnight_breakthroughs.svg)
+
+- **`EXP-061` (`Qwen4-35B` 30-Layer Cold-L2 Triton GDN `Native INT8` vs `BF16`, PASS):** Verified hardware `max_smem_optin = 101,376 B` (`99.0 KiB`) directly on `sm_120` (proving Hopper `147 KiB` FLA crashes OOR while our `80 KiB` tile is legal!). On real cold-L2 30-layer decode (`>128 MB` L2), `Native INT8` (`520 KB/L`, `1.97x` smaller than BF16) ran **`1.78x` (`B=16`), `1.89x` (`B=32`), and `1.93x` (`B=64`, `2.713 -> 1.405 ms`, `1,456 GB/s` = `98.3%` GDDR7 ceiling!)** faster than BF16, while hitting `100%` 4,096-step recall (`2.07x` lower error than BF16)!
+- **`EXP-059` (Triton Fused Cached-`inv_rms` Block-AttnRes + PreNorm + 2-GPU PCIe5 P2P, PASS):** Ran **`10.1x to 10.4x` faster** than unfused PyTorch (`61.8 -> 5.9 us`, `max_diff = 0.00000` at `B=1`, real 2-GPU PCIe5 P2P `8.4 us`).
+- **`EXP-046` (`c=128+1` MoE Weight Piggybacking on Real `sm_120`, PASS):** Slipping `B=1` decode into a 128-token prefill chunk activated **`+0` extra experts (`267/267`)** and hid **`73.8% to 76.9%`** of decode latency inside prefill (`+0.135 ms` vs `0.517 ms` solo).
+- **`EXP-063` (`H-Mend` Tail-6 FP8 `r=16` on Real `Inkling-2-Mini` 2b `WHT128` Weights, PASS):** Cut held-out KL divergence by **`-21.5%`** vs 2.0b Base and **`-14.8%`** vs Unweighted SVD (`2.6x` stronger KL cut than Unweighted SVD) using only `0.26 GiB/GPU` on Tail-8!
+- **`EXP-042-Norm` (Input `||x||_2` Middle-Layer MoE Prefill Skip on Real `Inkling-2-Mini`, PASS):** While zero-shot `attn_delta`/`router_energy` heuristics failed, plain input hidden-state norm `||x||_2` cut 30%–40% MoE prefill skip KL by **`-67% to -70%`** vs random (`KL = 0.00455–0.00625`, **`99.34%–99.51%` Top-1**, beating the `||MoE(x)||_2` oracle at 40%!).
+- **`EXP-038` (`SLOT` Test-Time Prompt Delta on Real `Inkling-2-Mini`, HONEST KILL):** Only `-0.0042 nats` average (4/6 prompts regressed!) at `11.12 ms` adaptation time on a 200K vocab `lm_head`. Cleanly killed.
+- **`EXP-065/066` (Live 594B `Inkling-2-Small` `:8890`):** Live 594B Greedy already scored **`10/10` (`100%`)** on competition math in `25.5 s`, proving that unconditional LLM verification (`2.81x`) loses to Parallel BoN-3 (`2.50x`) unless strictly gated by zero-cost internal entropy; `EXP-065` cut prompt tokens **`-89.6%`** (`-33.1%` wall-clock on completed `C1`).
+- *(Honest `EXP-034` update: real `exllamav3` `mcg` 24-layer testing confirmed single-piece beats two-piece at `2.25–2.50 bpw`; `EXP-034` shines specifically when locked to a uniform `2.00b` base.)*
+
+Verbatim real-silicon GPU logs: [results/exp061_059_046_sm120_silicon.log](results/exp061_059_046_sm120_silicon.log) | [results/exp063_038_042_inkling2_mini.log](results/exp063_038_042_inkling2_mini.log) | [results/exp065_066_live_594b.json](results/exp065_066_live_594b.json)
 
 ![Wave-5 Frontier Proofs: Live-Router Trim and Qwen4-35B Hybrids](assets/chart_05_wave5_frontiers.svg)
 

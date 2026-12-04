@@ -1,0 +1,19 @@
+
+================ BENCH 1: EXP-061 (sm_120 SMEM & GDN INT8 vs BF16) ================
+[GPU 0] NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition | cc=12.0 | SMs=188 | max_smem_optin=101,376 B (99.0 KiB)
+  Hopper FLA (147,456 B) legal on sm_120? NO (OOR CRASH!) | EXP-061a (81,920 B) legal? YES
+  B= 1 (30L cold=30MB BF16 / 15MB INT8) | BF16:  0.184 ms (   341 GB/s) | INT8:  0.188 ms (   170 GB/s) | Speedup=0.98x
+  B=16 (30L cold=480MB BF16 / 244MB INT8) | BF16:  0.651 ms (  1546 GB/s) | INT8:  0.366 ms (  1396 GB/s) | Speedup=1.78x
+  B=32 (30L cold=960MB BF16 / 488MB INT8) | BF16:  1.336 ms (  1507 GB/s) | INT8:  0.708 ms (  1444 GB/s) | Speedup=1.89x
+  B=64 (30L cold=1920MB BF16 / 975MB INT8) | BF16:  2.713 ms (  1484 GB/s) | INT8:  1.405 ms (  1456 GB/s) | Speedup=1.93x
+
+================ BENCH 2: EXP-059 (FUSED ATTNRES+PRENORM + 2-GPU P2P) ================
+  B= 1 | Unfused=  61.8 us | Fused=  6.1 us (10.14x) | 96-sublayer save=5.34 ms | max_diff=0.00000 | P2P copy=8.4 us
+  B= 6 | Unfused=  61.7 us | Fused=  5.9 us (10.42x) | 96-sublayer save=5.35 ms | max_diff=0.00781 | P2P copy=8.4 us
+  B=18 | Unfused=  61.0 us | Fused=  5.9 us (10.31x) | 96-sublayer save=5.29 ms | max_diff=0.00024 | P2P copy=8.5 us
+
+================ BENCH 3: EXP-046 (c=128+1 MoE WEIGHT PIGGYBACKING) ================
+  Unique Experts: PF(128)=267, Dec(1)=8, Piggyback(128+1)=267 (+0 extra E!)
+  Latency/Layer: PF=17.268 ms | Dec solo=0.517 ms | Serial=17.785 ms | Piggyback=17.403 ms (extra decode cost = +0.135 ms vs 0.517 ms solo -> 73.8% decode hidden!)
+
+[DONE] Saved JSON to /tmp/exp061_059_046_sm120.json

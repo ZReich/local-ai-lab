@@ -1,0 +1,39 @@
+[GPU] NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition (95.0 GiB)
+[transformers] Unknown quantization type, got modelopt - supported types are: ['awq', 'bitsandbytes_4bit', 'bitsandbytes_8bit', 'gptq', 'aqlm', 'quanto', 'quark', 'fouroversix', 'fp_quant', 'eetq', 'higgs', 'hqq', 'compressed-tensors', 'fbgemm_fp8', 'torchao', 'bitnet', 'vptq', 'spqr', 'fp8', 'gguf', 'nvfp4', 'mxfp8', 'auto-round', 'mxfp4', 'metal', 'sinq', 'gemma']. Hence, we will skip the quantization. To remove the warning, you can delete the quantization_config attribute in config.json
+Loading weights:   0%|          | 0/1115 [00:00<?, ?it/s]Loading weights:   6%|▌         | 65/1115 [00:00<00:09, 115.62it/s]Loading weights:  11%|█         | 125/1115 [00:00<00:05, 184.77it/s]Loading weights:  13%|█▎        | 150/1115 [00:00<00:04, 193.59it/s]Loading weights:  16%|█▌        | 174/1115 [00:00<00:04, 198.42it/s]Loading weights:  18%|█▊        | 202/1115 [00:01<00:04, 214.03it/s]Loading weights:  24%|██▍       | 265/1115 [00:01<00:02, 310.76it/s]Loading weights:  27%|██▋       | 301/1115 [00:01<00:02, 314.69it/s]Loading weights:  33%|███▎      | 363/1115 [00:01<00:01, 382.83it/s]Loading weights:  36%|███▋      | 405/1115 [00:01<00:01, 367.97it/s]Loading weights:  40%|███▉      | 444/1115 [00:01<00:02, 302.37it/s]Loading weights:  44%|████▍     | 494/1115 [00:01<00:02, 284.40it/s]Loading weights:  47%|████▋     | 529/1115 [00:02<00:01, 298.42it/s]Loading weights:  50%|█████     | 562/1115 [00:02<00:01, 304.33it/s]Loading weights:  53%|█████▎    | 595/1115 [00:02<00:01, 305.21it/s]Loading weights:  56%|█████▌    | 627/1115 [00:02<00:03, 149.31it/s]Loading weights:  59%|█████▉    | 661/1115 [00:03<00:03, 135.23it/s]Loading weights: 100%|██████████| 1115/1115 [00:03<00:00, 358.67it/s]
+[Load] thinkingmachines/Inkling-2-Mini via AutoModelForImageTextToText (BF16 on cuda:0)
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+[Oracle BF16] NLL=0.2696 | PPL=1.3095
+
+================ TEST 1: EXP-063 (H-MEND TAIL-6 REAL WEIGHTS) ================
+[EXP-063] Target tail MoE layers: [18, 19, 20, 21, 22, 23]
+[EXP-063] Expert storage format: fused 3D tensor
+[EXP-063] Collected real SwiGLU covariances for 731 (layer, expert) pairs
+[EXP-063] Built 2b RHT + SVD + H-Mend in 89.9s (patched=500, cold_skipped=268)
+  Base 2.0b WHT128   : PPL=1.3076 | KL=0.00195 | Top1=99.84%
+  Unweighted SVD r=16: PPL=1.3059 | KL=0.00179 | Top1=99.84%
+  EXP-063 H-Mend r=16: PPL=1.2977 | KL=0.00153 | Top1=99.67% | KL vs Base: -21.5% | KL vs USVD: -14.8%
+
+================ TEST 2: EXP-038 (SLOT TEST-TIME PROMPT DELTA) ================
+  math_mod       | Base NLL=1.6978 -> SLOT NLL=1.7029 (delta=+0.0051) | adapt=31.63 ms
+  math_poly      | Base NLL=2.5433 -> SLOT NLL=2.6026 (delta=+0.0593) | adapt=7.16 ms
+  code_lru       | Base NLL=0.6845 -> SLOT NLL=0.6844 (delta=-0.0000) | adapt=6.92 ms
+  code_bsearch   | Base NLL=0.5703 -> SLOT NLL=0.5836 (delta=+0.0132) | adapt=6.85 ms
+  code_topo      | Base NLL=0.6803 -> SLOT NLL=0.6910 (delta=+0.0107) | adapt=7.07 ms
+  math_geom      | Base NLL=3.1281 -> SLOT NLL=3.0148 (delta=-0.1133) | adapt=7.10 ms
+EXP-038 SUMMARY: Base NLL=1.5507 (PPL 4.715) -> SLOT NLL=1.5465 (PPL 4.695) | delta=-0.0042 nats | mean adapt=11.12 ms
+
+================ TEST 3: EXP-042-LEARNED (TINY ||MoE(x)||_2 PROBE) ================
+[EXP-042-L] Target middle layers: [8, 10, 12, 14]
+  --- Skip fraction = 30% across layers [8, 10, 12, 14] ---
+    random          | PPL=1.3177 | KL=0.01378 | Top1=98.52%
+    zeroshot_norm   | PPL=1.3092 | KL=0.00455 | Top1=99.51%
+    learned_probe   | PPL=1.3081 | KL=0.00484 | Top1=98.69%
+    oracle          | PPL=1.3019 | KL=0.00396 | Top1=98.85%
+  --- Skip fraction = 40% across layers [8, 10, 12, 14] ---
+    random          | PPL=1.3200 | KL=0.02074 | Top1=98.36%
+    zeroshot_norm   | PPL=1.3112 | KL=0.00625 | Top1=99.34%
+    learned_probe   | PPL=1.3137 | KL=0.00837 | Top1=99.18%
+    oracle          | PPL=1.3037 | KL=0.00683 | Top1=98.85%
+
+[DONE] Saved JSON to /tmp/exp063_038_042_results.json

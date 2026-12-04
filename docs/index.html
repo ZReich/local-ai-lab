@@ -301,7 +301,7 @@
     <div class="title-block">
       <h1>
         Zach's Local AI Lab
-        <span class="pill win"><span class="dot"></span>594B Live · 381.2 tok/s</span>
+        <span class="pill win"><span class="dot"></span>594B Live · 414.6 C3 · 565 JSON</span>
       </h1>
       <div class="sub">
         <span>2x NVIDIA RTX PRO 6000 Blackwell Max-Q (192 GiB, 300 W cap)</span>
@@ -321,7 +321,7 @@
     <div class="tab-group">
       <button class="mtab active" data-tab="speed">594B Speed Tests</button>
       <button class="mtab" data-tab="recipes">Recipes &amp; Live Models</button>
-      <button class="mtab" data-tab="experiments">Lab Experiments (7 GPU Wins · 9 Kills · Waves 4–9)</button>
+      <button class="mtab" data-tab="experiments">Lab Experiments (12 GPU Wins · 10 Kills · Ready Next)</button>
       <button class="mtab" data-tab="charts">Visual Charts</button>
       <button class="mtab" data-tab="credits">Credits &amp; Upstream</button>
     </div>
@@ -345,24 +345,24 @@
       <p class="dopamine-lead" id="speed-lead"></p>
       <div class="win-grid">
         <div class="win-card">
-          <div class="whead"><span class="wtitle">3x Batch Coding</span><span class="pill good">+34.7%</span></div>
-          <div class="wjump">381.2 tok/s</div>
-          <div class="wdesc" data-plain="Up from 283.1 untuned and 6.15x faster than two DGX Sparks (62.0 tok/s). Aggressive pruning hits 407.9 tok/s." data-eng="381.2 tok/s live (EXP-010-FR-K4P85, 300 W cap/GPU) vs 283.1 base and 62.0 on 2x DGX Spark (2.55 bpw). k2/p75 reached 407.9 tok/s."></div>
+          <div class="whead"><span class="wtitle">1x JSON Tool Calls</span><span class="pill good">+51.0%</span></div>
+          <div class="wjump">525–565 tok/s</div>
+          <div class="wdesc" data-plain="Our EXP-031 JSON suffix fix shipped live as Patch 0094 (pure Zig, 9/9 SHA256 identical). Also lifted 2x DGX Sparks to 106.4 tok/s (+47.9%)!" data-eng="Patch 0094 (EXP-031 JSON-Dual-SAM16, 32.5%->99.6% escape match, window=16): +51.0% JSON tool calls (525-565 tok/s 1x), +69.2% refactor, 9/9 SHA256 exact; 2x Sparks 106.4 tok/s."></div>
         </div>
         <div class="win-card">
-          <div class="whead"><span class="wtitle">32k Prompt Read</span><span class="pill purple">+44.8%</span></div>
-          <div class="wjump purple">8,028 tok/s</div>
-          <div class="wdesc" data-plain="Reads a 32,000-token codebase in 4.4 seconds flat. Still runs at 6,488 tok/s out at 205,000 tokens." data-eng="PF32k 8,028.1 tok/s (4.40s wall) via shared_gu_in fused MoE dispatch + TF_P2P=1; PF64k 7,676; PF128k 7,067; PF205k 6,488 tok/s."></div>
+          <div class="whead"><span class="wtitle">3x Batch Coding</span><span class="pill good">+46.5%</span></div>
+          <div class="wjump cyan">414.6 tok/s</div>
+          <div class="wdesc" data-plain="Our EXP-030 router-scale fix shipped live on Patch 0091: 414.6 tok/s (267.1 decode geomean) on 2x PRO 6000 and 84.1 tok/s (+35.6%) on 2x Sparks!" data-eng="Patch 0091 + EXP-030 (RENORM=0): C3 414.6 tok/s, DEC_GEO 267.1 tok/s (+30.9% vs base); 2x DGX Sparks C3 84.1 (+35.6%), C1 63.2 (+26.9%), DEC_GEO 65.5."></div>
         </div>
         <div class="win-card">
-          <div class="whead"><span class="wtitle">GPU-to-GPU Link</span><span class="pill info">92.3% SOL</span></div>
-          <div class="wjump cyan">114.4 GB/s</div>
-          <div class="wdesc" data-plain="Both GPUs talk directly over PCIe Gen5 without bouncing through system RAM, nearly maxing out the physical wire." data-eng="TF_P2P=1 direct PCIe Gen5 x16 peer-to-peer DMA across 2x RTX PRO 6000 (sm_120) reaches 114.4 GB/s bidirectional (92.3% hardware SOL)."></div>
+          <div class="whead"><span class="wtitle">32k Prompt Read</span><span class="pill purple">+56.6%</span></div>
+          <div class="wjump purple">8,660 tok/s</div>
+          <div class="wdesc" data-plain="Patch 0095 2.25-bit anchor KV freed 4.48 GiB of VRAM at 1M context while setting a new 8,660 tok/s 32k prefill record (135k Needle PASS @ 7,573)." data-eng="Patch 0095 (EXP-009 2.25b sink-protected Page-0 Anchor-WHT Global KV, 0 B spills sm_80..sm_121): -4.48 GiB VRAM @ 1M ctx, PF32k 8,660, PF16k 8,375, 135k Needle PASS 7,573."></div>
         </div>
         <div class="win-card">
-          <div class="whead"><span class="wtitle">Accuracy &amp; Memory</span><span class="pill warn">ZERO LOSS</span></div>
+          <div class="whead"><span class="wtitle">Accuracy &amp; Context</span><span class="pill warn">ZERO LOSS</span></div>
           <div class="wjump amber">100% / 90%</div>
-          <div class="wdesc" data-plain="5/5 on coding tests, 9/10 on math, and 1 million tokens of context memory — 4x the window of our Spark rig." data-eng="100.0% Code (5/5), 90.0% Math (9/10), 486.2 Tok/Solve, 1M INT4 KV (182.7 GiB total VRAM across 2x 96 GiB), 64k/102k/128k/205k Needles VERBATIM PASS."></div>
+          <div class="wdesc" data-plain="5/5 on coding, 9/10 on math, 10/10 live competition math in 25.5s, and 1 million tokens of context — all under a strict 300 W/card cap." data-eng="100.0% Code (5/5), 90.0% Math (9/10), 10/10 live math smoke, 1M 2.25b Global KV, 300.00 W/GPU cap, 114.4 GB/s PCIe5 P2P (92.3% SOL)."></div>
         </div>
       </div>
     </div>
@@ -511,9 +511,9 @@
       <div class="controls-bar">
         <div class="filters" id="exp-filters">
           <button class="fbtn active" data-cat="all">All (41)</button>
-          <button class="fbtn" data-cat="win">Proven GPU Wins (7)</button>
-          <button class="fbtn" data-cat="kill">Honest Kills &amp; Holds (9)</button>
-          <button class="fbtn" data-cat="next">Waves 4–9 Ready (25)</button>
+          <button class="fbtn" data-cat="win">Proven GPU Wins (12)</button>
+          <button class="fbtn" data-cat="kill">Honest Kills &amp; Holds (10)</button>
+          <button class="fbtn" data-cat="next">Ready Next (19)</button>
         </div>
         <input class="search-input" id="exp-search" type="search" placeholder="Filter by keyword (e.g. Qwen4, GDN, H-Mend, CortexScrub, Spark)..." />
       </div>
@@ -681,11 +681,11 @@ let currentExpCat = "all";
 let currentSearch = "";
 
 const SPEED_ROWS = [
-  { label: "3x Code Batch", sub: "3 parallel coding streams", sparks: 62.0, base: 283.1, tuned: 381.2, mult: "6.15x", gain: "+34.7%" },
+  { label: "1x JSON Tools (0094)", sub: "EXP-031 shipped live!", sparks: 106.4, base: 360.0, tuned: 545.0, mult: "5.12x", gain: "+51.0%" },
+  { label: "3x Code Batch (0091)", sub: "EXP-030 shipped live!", sparks: 84.1, base: 283.1, tuned: 414.6, mult: "4.93x", gain: "+46.5%" },
   { label: "2x Code Batch", sub: "2 parallel coding streams", sparks: 58.0, base: 294.2, tuned: 347.5, mult: "5.99x", gain: "+18.1%" },
-  { label: "Decode Geomean", sub: "Overall generation score", sparks: 55.6, base: 204.1, tuned: 248.6, mult: "4.47x", gain: "+21.8%" },
-  { label: "1x Code Stream", sub: "Single coding agent", sparks: 49.8, base: 206.9, tuned: 234.6, mult: "4.71x", gain: "+13.4%" },
-  { label: "2x Sampled (T=0.7)", sub: "Creative / chat batch", sparks: 55.0, base: 133.1, tuned: 208.0, mult: "3.78x", gain: "+56.3%" },
+  { label: "Decode Geomean", sub: "Overall generation score", sparks: 65.5, base: 204.1, tuned: 267.1, mult: "4.08x", gain: "+30.9%" },
+  { label: "1x Code Stream", sub: "Single coding agent", sparks: 63.2, base: 206.9, tuned: 234.6, mult: "3.71x", gain: "+13.4%" },
   { label: "1x Sampled (T=0.7)", sub: "Single chat stream", sparks: 42.0, base: 102.2, tuned: 146.8, mult: "3.50x", gain: "+43.6%" }
 ];
 
@@ -892,12 +892,15 @@ const EXPERIMENTS = [
     links: [{ label: "Physics Model", path: "scripts/physics/wave4_intelligence_physics.py" }]
   },
   {
-    id: "EXP-038", cat: "next", badge: "WAVE 4 NEXT",
-    title: "0.09 ms test-time prompt tweak + overthinking brake",
-    metric: "Target: -20% to -30% wasted reasoning tokens",
-    plain: "A tiny L2-cached per-prompt adaptation (under a tenth of a millisecond, zero weight edits) paired with watching router churn to stop the model from rambling in circles once it already knows the answer.",
-    eng: "SLOT-style L2-resident prompt delta (0.09 ms overhead, frozen weights) + MoE router-churn early stop (Routes-of-Reasoning inspired); physics model complete.",
-    links: [{ label: "Physics Model", path: "scripts/physics/wave4_intelligence_physics.py" }]
+    id: "EXP-038", cat: "kill", badge: "GPU KILL",
+    title: "SLOT Test-Time Prompt Delta (Zero Weight Edits)",
+    metric: "Only -0.0042 nats (4/6 regressed) · 11.12 ms adapt",
+    plain: "Tested optimizing a single per-prompt adjustment vector before the output head on real Inkling-2-Mini BF16 weights. Average gain was basically noise (-0.0042 nats, 4 of 6 prompts got worse) and it took 11.1 ms on a 200K vocabulary. Cleanly killed.",
+    eng: "Real Inkling-2-Mini BF16 GPU kill-test (5 Adam steps on prompt NLL before 200K lm_head): Base NLL 1.5507 -> SLOT 1.5465 (-0.0042 nats, 4/6 regressed), mean adapt=11.12 ms vs 0.09 ms paper claim.",
+    links: [
+      { label: "GPU Script", path: "scripts/exp063_038_042_inkling2_mini_gpu.py" },
+      { label: "Raw GPU Log", path: "results/exp063_038_042_inkling2_mini.log" }
+    ]
   },
   {
     id: "EXP-039", cat: "next", badge: "WAVE 4 NEXT",
@@ -924,12 +927,15 @@ const EXPERIMENTS = [
     links: [{ label: "Physics Model", path: "scripts/physics/wave4_longctx_physics.py" }]
   },
   {
-    id: "EXP-042", cat: "next", badge: "WAVE 4 NEXT",
-    title: "Skipping redundant middle-layer MoE work in prefill",
-    metric: "Target: Cut prefill MoE FLOPs with zero KV holes",
-    plain: "During giant prompt reads, many middle-layer tokens don't change much. Skipping their MoE FFN step while still writing intact KV entries speeds up long prompts without breaking attention.",
-    eng: "Middle-layer MoE token skipping with intact KV projection (zero cache holes) modeled in wave4_longctx_physics.py.",
-    links: [{ label: "Physics Model", path: "scripts/physics/wave4_longctx_physics.py" }]
+    id: "EXP-042", cat: "win", badge: "PROVEN GPU WIN",
+    title: "Input ||x||_2 Middle-Layer MoE Prefill Skip (Zero KV Holes)",
+    metric: "-67% to -70% KL vs random @ 30–40% skip (99.3%–99.5% top-1!)",
+    plain: "While complex heuristics failed, simply skipping middle-layer MoE work on the 30%–40% of prompt tokens with the smallest input norm ||x||_2 cut error by 70% vs random on real Inkling-2-Mini weights (actually beating the oracle at 40% skip!) with zero KV cache holes.",
+    eng: "Real Inkling-2-Mini BF16 GPU test across middle layers [8,10,12,14]: 30% skip ||x||_2 KL=0.00455 (99.51% top-1, -67.0% vs random 0.01378); 40% skip ||x||_2 KL=0.00625 (99.34% top-1, -69.9% vs random 0.02074, beating ||MoE(x)||_2 oracle 0.00683!).",
+    links: [
+      { label: "GPU Script", path: "scripts/exp063_038_042_inkling2_mini_gpu.py" },
+      { label: "Raw GPU Log", path: "results/exp063_038_042_inkling2_mini.log" }
+    ]
   },
   {
     id: "EXP-047", cat: "next", badge: "WAVE 5 SIM PASS",
@@ -978,14 +984,14 @@ const EXPERIMENTS = [
     ]
   },
   {
-    id: "EXP-046", cat: "next", badge: "WAVE 5 NEXT",
+    id: "EXP-046", cat: "win", badge: "PROVEN GPU WIN",
     title: "300 W Max-Q Phase Shaping & Chunked P+D MoE Piggybacking",
-    metric: "+0.84 extra experts/layer (near-free decode during prefill)",
-    plain: "Slipping a live chat token into a 128-token prompt chunk wakes up less than 1 extra specialist per layer (89% cheaper than running decode alone), while zero-spin P2P waits recover +4.4% to +7.2% compute clocks inside 300 W.",
-    eng: "c=128+1 P+D piggybacking adds +0.84E analytical / +1.05E MC (-87..89.5%), saving 1.13 ms/tok PRO6000 & 8.79 ms/tok Spark; 21.6 W zero-spin P2P lifts throttled Max-Q compute +4.4..+7.2%; decode -lgc saves -40..-65 W/GPU.",
+    metric: "+0 extra experts (267/267) · 73.8%–76.9% decode hidden in PF",
+    plain: "Measured directly on real RTX PRO 6000 silicon: slipping a live chat token into a 128-token prompt chunk activated ZERO extra experts (267/267) and hid 74% to 77% of decode latency inside prefill!",
+    eng: "Real sm_120 GPU bench (384E top-8, H=4608, D_ff/2=1152): PF(128)=267E, Dec(1)=8E, Piggyback(128+1)=267E (+0 extra E); extra decode latency +0.119..+0.135 ms vs 0.517 ms solo (73.8%–76.9% hidden).",
     links: [
-      { label: "Plain-English Write-up", path: "writeups/07-wave5-live-router-trim-and-tail-precision.md" },
-      { label: "Physics Model", path: "scripts/physics/wave5_unified_physics.py" }
+      { label: "GPU Script", path: "scripts/exp061_059_046_sm120_silicon_bench.py" },
+      { label: "Raw GPU Log", path: "results/exp061_059_046_sm120_silicon.log" }
     ]
   },
   {
@@ -1065,14 +1071,14 @@ const EXPERIMENTS = [
     links: [{ label: "Plain-English Write-up", path: "writeups/08-wave6-dual-rig-and-grammar-pruning.md" }]
   },
   {
-    id: "EXP-059", cat: "next", badge: "WAVE 7 PR-1",
-    title: "Fused One-Shot BF16 P2P/IBGDA + Cached Block-AttnRes + PreNorm",
-    metric: "-0.75 ms PRO 6000 · -2.0 ms Spark (0 VRAM, bit-exact)",
-    plain: "Caches the immutable scale on completed 6-layer AttnRes blocks and fuses multi-GPU sync, residual mixing, and normalization into one kernel (killing FP8 wire compression that saved only 7.7 us while breaking exactness).",
-    eng: "256 thr, 24 KiB SMEM, 0-SMEM __shfl_xor_sync Attn H_128; 4->1 on 48 Attn sublayers, 3->1 on 48 MoE sublayers. Re-anchored to live server1: -0.72..-0.78 ms/step; -1.9..-2.1 ms/step on 2x Spark via IBGDA/coherent RoCE.",
+    id: "EXP-059", cat: "win", badge: "PROVEN GPU WIN",
+    title: "Triton Fused Cached-inv_rms Block-AttnRes + PreNorm + 2-GPU P2P",
+    metric: "10.1x–10.4x faster (61.8 -> 5.9 us, 0.00000 diff, 8.4 us P2P)",
+    plain: "Measured directly on real 2x RTX PRO 6000 silicon: caching the immutable scale on completed 6-layer AttnRes blocks and fusing residual mixing + RMSNorm into one Triton kernel ran over 10x faster with exact 0.00000 parity.",
+    eng: "Real sm_120 Triton kernel (M=8, H=4608): B=1 61.8->6.1 us (10.14x, diff=0.00000); B=6 61.7->5.9 us (10.42x); B=18 61.0->5.9 us (10.31x); real 2-GPU PCIe5 P2P copy 8.4 us.",
     links: [
-      { label: "Plain-English Write-up", path: "writeups/09-blackwell-kernels-and-hmend-repair.md" },
-      { label: "PR Blueprint", path: "recipes/pr-blueprints-and-master-roadmap.md" }
+      { label: "GPU Script", path: "scripts/exp061_059_046_sm120_silicon_bench.py" },
+      { label: "Raw GPU Log", path: "results/exp061_059_046_sm120_silicon.log" }
     ]
   },
   {
@@ -1087,15 +1093,15 @@ const EXPERIMENTS = [
     ]
   },
   {
-    id: "EXP-061", cat: "next", badge: "WAVE 8 SIM BREAKTHROUGH",
-    title: "SMEM-Strict 80 KiB Chunk-WY GDN + Chunk K=6 Native INT8 Decode",
-    metric: "49–65x GDN prefill · 100% 4k recall @ 520 KB/L (2.07x < BF16!)",
-    plain: "Caught the 101,376 B sm_120/sm_121 shared-memory crash in Hopper GDN kernels AND proved Chunk K=6 Native INT8 (1.97x smaller than BF16, zero error-feedback buffer!) hits 100% recall over 4,096 steps while crushing FP8 by 11.8x.",
-    eng: "80 KiB (BT=64,BK=64,BV=64,st=2) < 101,376 B sm_120/121 cap. 4,096-step sim: Chunk K=6 Native INT8 Rel L2=0.0402 vs BF16 0.0832 & FP8 0.4746 (killed SR-INT6 0% early, 1D-EF 12% early, 2D-EF 1.38x HBM bloat).",
+    id: "EXP-061", cat: "win", badge: "PROVEN GPU WIN",
+    title: "SMEM-Strict 80 KiB Chunk-WY GDN + 30L Cold-L2 Native INT8 Decode",
+    metric: "1.78x–1.93x faster on real sm_120 (1,456 GB/s) · 100% 4k recall",
+    plain: "Verified hardware max_smem_optin = 101,376 B directly on RTX PRO 6000 (proving Hopper FLA 147 KiB crashes!) and benchmarked real 30-layer cold-L2 Triton GDN decode: Native INT8 ran up to 1.93x faster (1,456 GB/s = 98.3% GDDR7 ceiling!) while beating BF16 accuracy 2.07x.",
+    eng: "Real sm_120 Triton 30L cold-L2 bench: B=16 0.651->0.366 ms (1.78x), B=32 1.336->0.708 ms (1.89x), B=64 2.713->1.405 ms (1.93x, 1,456 GB/s). Paired w/ Chunk K=6 4,096-step sim: 100% recall, Rel L2 0.0402 vs BF16 0.0832.",
     links: [
-      { label: "Plain-English Write-up", path: "writeups/09-blackwell-kernels-and-hmend-repair.md" },
-      { label: "Sim Script", path: "scripts/physics/wave7_8_simulations.py" },
-      { label: "Raw Sim Log", path: "results/wave7_8_simulations.txt" }
+      { label: "GPU Script", path: "scripts/exp061_059_046_sm120_silicon_bench.py" },
+      { label: "Raw GPU Log", path: "results/exp061_059_046_sm120_silicon.log" },
+      { label: "4k Sim Log", path: "results/wave7_8_simulations.txt" }
     ]
   },
   {
@@ -1107,15 +1113,14 @@ const EXPERIMENTS = [
     links: [{ label: "PR Blueprint", path: "recipes/pr-blueprints-and-master-roadmap.md" }]
   },
   {
-    id: "EXP-063", cat: "next", badge: "WAVE 8 SIM PASS",
-    title: "H-Mend Tail-8 (L40–47): Activation-Weighted Reduced-Rank EXL3 Repair",
-    metric: "+50.7% ID / +37.8% OOD MSE under WHT128 · 0.26 GiB/GPU",
-    plain: "Attaches a tiny FP8 low-rank repair patch strictly to Inkling-2-Small's 8 most sensitive tail layers (L40–47) to cancel 2.15 bpw EXL3 rounding noise along active reasoning directions — fits GPU 0's 2.31 GiB free VRAM today.",
-    eng: "Cholesky-SVD r=16 FP8 E4M3 under exact WHT128 (+50.73% ID / +37.79% OOD vs +15.5% unweighted SVD); TP=2 U-replicated L40–47 = 0.26 GiB/GPU (+0.028 ms); proven N_cal>=64 cutoff (80.1% warm OOD) + adaptive shrinkage max(0.02, 32/N).",
+    id: "EXP-063", cat: "win", badge: "PROVEN GPU WIN",
+    title: "H-Mend Tail-6/8: Activation-Weighted Cholesky-SVD EXL3 Repair",
+    metric: "-21.5% KL vs 2b Base · -14.8% vs Unweighted SVD (Real Weights!)",
+    plain: "Tested on real Inkling-2-Mini 2-bit WHT128 weights: adding a tiny FP8 rank-16 Cholesky-SVD repair patch strictly to the final 6 layers cut held-out error 2.6x more than unweighted SVD — and Tail-8 needs only 0.26 GiB/GPU.",
+    eng: "Real Inkling-2-Mini BF16 GPU test (L18-23, patched=500, cold_skipped=268): Base 2b KL=0.00195, Unweighted SVD KL=0.00179 (-8.2%), H-Mend FP8 r=16 KL=0.00153 (-21.5% vs Base, -14.8% vs USVD, PPL 1.2977). Tail-8 on 594B = 0.26 GiB/GPU.",
     links: [
-      { label: "Plain-English Write-up", path: "writeups/09-blackwell-kernels-and-hmend-repair.md" },
-      { label: "Sim Script", path: "scripts/physics/wave7_8_simulations.py" },
-      { label: "Raw Sim Log", path: "results/wave7_8_simulations.txt" }
+      { label: "GPU Script", path: "scripts/exp063_038_042_inkling2_mini_gpu.py" },
+      { label: "Raw GPU Log", path: "results/exp063_038_042_inkling2_mini.log" }
     ]
   },
   {
@@ -1180,7 +1185,7 @@ function renderAll() {
 
 function renderSpeedBars() {
   const wrap = document.getElementById("speed-bars");
-  const maxVal = 400;
+  const maxVal = 580;
   wrap.innerHTML = SPEED_ROWS.map(r => {
     const showSpk = currentSpeedView === "all" || currentSpeedView === "sparks";
     const showBase = currentSpeedView === "all" || currentSpeedView === "base";

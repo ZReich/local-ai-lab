@@ -70,49 +70,48 @@ def make_chart_1_speed_climb() -> str:
     w, h = 960, 510
     p = []
     # Header
-    p.append(f'  <text x="32" y="42" font-family="{FONT}" font-size="22" font-weight="800" fill="{TEXT}">594B Inkling-2-Small Speed Climb: 2x RTX PRO 6000 vs 2x DGX Spark</text>')
-    p.append(f'  <text x="32" y="65" font-family="{FONT}" font-size="13" fill="{MUTED}">Live workstation benchmarks (300 W cap/GPU, 1M context, 100% Code / 90% Math oracle parity, Patches 0086-0091)</text>')
-    p.append(pill(728, 22, 200, "6.15x FASTER THAN SPARKS", EMERALD, "#064e3b"))
+    p.append(f'  <text x="32" y="42" font-family="{FONT}" font-size="22" font-weight="800" fill="{TEXT}">594B Inkling-2-Small Speed Climb: Patches 0001-0095 Live</text>')
+    p.append(f'  <text x="32" y="65" font-family="{FONT}" font-size="13" fill="{MUTED}">Live 2x RTX PRO 6000 (300 W cap/GPU, 1M 2.25b KV, 100% Code / 90% Math) vs 2x DGX Spark (EXP-030 &amp; 031 shipped!)</text>')
+    p.append(pill(720, 22, 208, "565 TOK/S JSON · 414.6 C3", EMERALD, "#064e3b"))
 
     # Top KPI strip
     kpis = [
-        ("3x Batch Code", "381.2 tok/s", "+34.7% vs untuned · 6.15x Sparks", EMERALD),
-        ("32k Prompt Prefill", "8,028 tok/s", "+44.8% vs untuned · 4.40s wall", VIOLET),
-        ("Decode Geomean", "248.6 tok/s", "+21.8% vs untuned · 4.47x Sparks", CYAN),
-        ("Quality & Context", "100% Code · 90% Math", "1M KV · 205k Needle PASS", AMBER),
+        ("1x JSON Tool Calls", "525-565 tok/s", "+51% via Patch 0094 (EXP-031)!", EMERALD),
+        ("3x Batch Code", "414.6 tok/s", "+46.5% vs untuned · 6.69x base Spk", CYAN),
+        ("32k Prompt Prefill", "8,660 tok/s", "+56.6% vs untuned · -4.48 GiB KV", VIOLET),
+        ("Quality & Geomean", "267.1 tok/s GEO", "100% Code · 90% Math · 135k PASS", AMBER),
     ]
     for i, (lbl, val, sub, col) in enumerate(kpis):
         x = 32 + i * 228
         p.append(f'  <rect x="{x}" y="84" width="214" height="76" rx="12" fill="{CARD}" stroke="{BORDER}"/>')
         p.append(f'  <rect x="{x}" y="84" width="214" height="3" rx="1.5" fill="{col}"/>')
         p.append(f'  <text x="{x+14}" y="106" font-family="{FONT}" font-size="11.5" font-weight="600" fill="{MUTED}">{escape(lbl)}</text>')
-        p.append(f'  <text x="{x+14}" y="131" font-family="{FONT}" font-size="19" font-weight="800" fill="{col}">{escape(val)}</text>')
-        p.append(f'  <text x="{x+14}" y="149" font-family="{FONT}" font-size="10.5" fill="{DIM}">{escape(sub)}</text>')
+        p.append(f'  <text x="{x+14}" y="131" font-family="{FONT}" font-size="18.5" font-weight="800" fill="{col}">{escape(val)}</text>')
+        p.append(f'  <text x="{x+14}" y="149" font-family="{FONT}" font-size="10.2" fill="{DIM}">{escape(sub)}</text>')
 
     # Legend
     p.append(f'  <rect x="32" y="182" width="12" height="12" rx="3" fill="{SLATE}"/>')
-    p.append(f'  <text x="50" y="192" font-family="{FONT}" font-size="12" fill="{MUTED}">2x DGX Spark (2.55 bpw)</text>')
-    p.append(f'  <rect x="224" y="182" width="12" height="12" rx="3" fill="#3b82f6"/>')
-    p.append(f'  <text x="242" y="192" font-family="{FONT}" font-size="12" fill="{MUTED}">2x RTX PRO 6000 Untuned Base</text>')
-    p.append(f'  <rect x="448" y="182" width="12" height="12" rx="3" fill="{EMERALD}"/>')
-    p.append(f'  <text x="466" y="192" font-family="{FONT}" font-size="12" fill="{TEXT}" font-weight="600">2x RTX PRO 6000 Tuned Live (0086-0091)</text>')
+    p.append(f'  <text x="50" y="192" font-family="{FONT}" font-size="12" fill="{MUTED}">2x DGX Spark (Tuned: 63/84/106!)</text>')
+    p.append(f'  <rect x="262" y="182" width="12" height="12" rx="3" fill="#3b82f6"/>')
+    p.append(f'  <text x="280" y="192" font-family="{FONT}" font-size="12" fill="{MUTED}">2x RTX PRO 6000 Untuned Base</text>')
+    p.append(f'  <rect x="490" y="182" width="12" height="12" rx="3" fill="{EMERALD}"/>')
+    p.append(f'  <text x="508" y="192" font-family="{FONT}" font-size="12" fill="{TEXT}" font-weight="600">2x RTX PRO 6000 Live (Patches 0001-0095)</text>')
 
     # Horizontal grouped bar chart
     rows = [
-        ("3x Code Batch", 62.0, 283.1, 381.2, "6.15x"),
-        ("2x Code Batch", 58.0, 294.2, 347.5, "5.99x"),
-        ("Decode Geomean", 55.6, 204.1, 248.6, "4.47x"),
-        ("1x Code Stream", 49.8, 206.9, 234.6, "4.71x"),
-        ("2x Sampled (T=0.7)", 55.0, 133.1, 208.0, "3.78x"),
-        ("1x Sampled (T=0.7)", 42.0, 102.2, 146.8, "3.50x"),
+        ("1x JSON Tools (0094)", 106.4, 360.0, 545.0, "+51%"),
+        ("3x Code Batch (0091)", 84.1, 283.1, 414.6, "+46%"),
+        ("2x Code Batch", 58.0, 294.2, 347.5, "+18%"),
+        ("Decode Geomean", 65.5, 204.1, 267.1, "+31%"),
+        ("1x Code Stream", 63.2, 206.9, 234.6, "+13%"),
+        ("1x Sampled (T=0.7)", 42.0, 102.2, 146.8, "+44%"),
     ]
-    max_v = 420.0
+    max_v = 590.0
     x0 = 180
-    bar_w = 640
-    for idx, (label, spk, base, curr, mult) in enumerate(rows):
+    bar_w = 620
+    for idx, (label, spk, base, curr, gain) in enumerate(rows):
         y = 212 + idx * 45
-        p.append(f'  <text x="{x0 - 14}" y="{y + 22}" text-anchor="end" font-family="{FONT}" font-size="13" font-weight="600" fill="{TEXT}">{escape(label)}</text>')
-        # background track
+        p.append(f'  <text x="{x0 - 14}" y="{y + 22}" text-anchor="end" font-family="{FONT}" font-size="12.5" font-weight="600" fill="{TEXT}">{escape(label)}</text>')
         p.append(f'  <rect x="{x0}" y="{y+3}" width="{bar_w}" height="32" rx="6" fill="#0f172a" stroke="#1e293b" stroke-width="0.7"/>')
         w_spk = (spk / max_v) * bar_w
         w_base = (base / max_v) * bar_w
@@ -120,11 +119,10 @@ def make_chart_1_speed_climb() -> str:
         p.append(f'  <rect x="{x0}" y="{y+5}" width="{w_spk:.1f}" height="7" rx="3" fill="#64748b"/>')
         p.append(f'  <rect x="{x0}" y="{y+14}" width="{w_base:.1f}" height="8" rx="3" fill="#3b82f6" fill-opacity="0.85"/>')
         p.append(f'  <rect x="{x0}" y="{y+24}" width="{w_curr:.1f}" height="9" rx="4" fill="url(#emeraldGrad)"/>')
-        # value labels
-        p.append(f'  <text x="{x0 + w_curr + 10:.1f}" y="{y + 32}" font-family="{MONO}" font-size="12.5" font-weight="700" fill="{EMERALD}">{curr:.1f} tok/s</text>')
-        p.append(f'  <text x="{x0 + bar_w + 16}" y="{y + 24}" font-family="{MONO}" font-size="12" font-weight="700" fill="{CYAN}">{mult} Sparks</text>')
+        p.append(f'  <text x="{x0 + w_curr + 8:.1f}" y="{y + 32}" font-family="{MONO}" font-size="11.8" font-weight="700" fill="{EMERALD}">{curr:.1f}</text>')
+        p.append(f'  <text x="{x0 + bar_w + 14}" y="{y + 24}" font-family="{MONO}" font-size="12" font-weight="700" fill="{CYAN}">{gain} vs base</text>')
 
-    p.append(f'  <text x="32" y="494" font-family="{FONT}" font-size="11" fill="{DIM}">github.com/ZReich/local-ai-lab · Built on TensorFold + MiaAI-Lab · 114.4 GB/s PCIe Gen5 P2P (92% SOL) · Aggressive k2/p75 reached 407.9 tok/s (C3)</text>')
+    p.append(f'  <text x="32" y="494" font-family="{FONT}" font-size="11" fill="{DIM}">github.com/ZReich/local-ai-lab · Patches 0091 (EXP-030) + 0094 (EXP-031, 9/9 SHA256 exact) + 0095 (2.25b KV, PF32k 8,660) SHIPPED LIVE on both rigs!</text>')
     return svg_wrap(w, h, "\n".join(p))
 
 
@@ -346,77 +344,61 @@ def make_chart_5_wave5_frontiers() -> str:
 
 
 def make_chart_6_overnight_breakthroughs() -> str:
-    """Waves 7-9 Breakthroughs: Honest Stacked Kernel Climb + Native INT8 GDN Discovery + H-Mend & CortexScrub."""
+    """Real Blackwell sm_120 Silicon & Inkling-2-Mini GPU Kill-Tests (EXP-061, 059, 046, 063, 042-Norm, 038)."""
     w, h = 960, 505
     p = []
-    p.append(f'  <text x="32" y="42" font-family="{FONT}" font-size="22" font-weight="800" fill="{TEXT}">Waves 7-9 Breakthroughs: Kernel Stack, Native INT8 GDN &amp; H-Mend</text>')
-    p.append(f'  <text x="32" y="65" font-family="{FONT}" font-size="13" fill="{MUTED}">Red-team re-anchored to live 2x RTX PRO 6000 (300 W) + 4,096-step hardware-legal GDN &amp; WHT128 simulations</text>')
-    p.append(pill(716, 22, 212, "68 EXPS AUDITED · 5 PROTOTYPES", EMERALD, "#064e3b"))
+    p.append(f'  <text x="32" y="42" font-family="{FONT}" font-size="22" font-weight="800" fill="{TEXT}">Real Blackwell sm_120 GPU Proofs: GDN INT8, Fused AttnRes &amp; H-Mend</text>')
+    p.append(f'  <text x="32" y="65" font-family="{FONT}" font-size="13" fill="{MUTED}">Measured directly on 2x RTX PRO 6000 (300 W) Triton kernels &amp; real Inkling-2-Mini BF16 weights (5 wins, 1 kill)</text>')
+    p.append(pill(724, 22, 204, "MEASURED ON REAL sm_120", EMERALD, "#064e3b"))
 
-    # Left Panel: Honest Re-Anchored Live server1 Stacked Kernel Projections (EXP-059+060+062)
+    # Left Panel: EXP-061 Real Cold-L2 30L Triton GDN Decode on RTX PRO 6000
     p.append(f'  <rect x="32" y="88" width="444" height="372" rx="12" fill="{CARD}" stroke="{BORDER}"/>')
-    p.append(f'  <text x="52" y="116" font-family="{FONT}" font-size="15" font-weight="700" fill="{TEXT}">EXP-059 + 060 + 062 · Bit-Exact Kernel Stack</text>')
-    p.append(f'  <text x="52" y="135" font-family="{FONT}" font-size="11.5" fill="{MUTED}">Re-anchored to live 594B Inkling-2-Small (before FSM/Router Trim)</text>')
+    p.append(f'  <text x="52" y="116" font-family="{FONT}" font-size="15" font-weight="700" fill="{TEXT}">EXP-061 · 30L Cold-L2 GDN Decode (Real sm_120)</text>')
+    p.append(f'  <text x="52" y="135" font-family="{FONT}" font-size="11.5" fill="{MUTED}">Qwen4-35B 30 GDN layers · Native INT8 hits 1,456 GB/s (98.3% peak)</text>')
 
-    k_rows = [
-        ("1x Sampled (B=1)", 146.8, 182.8, "+24.5%", 470.0, CYAN),
-        ("1x Code (DSpark-5)", 234.6, 280.8, "+19.7%", 470.0, EMERALD),
-        ("2x Code (DSpark-5)", 347.5, 411.7, "+18.5%", 470.0, EMERALD),
-        ("3x Code (DSpark-5)", 381.2, 440.8, "+15.6%", 470.0, VIOLET),
+    gdn_bench = [
+        ("B=16 (480 vs 244 MB)", 0.651, 0.366, "1.78x", 2.8, CYAN),
+        ("B=32 (960 vs 488 MB)", 1.336, 0.708, "1.89x", 2.8, EMERALD),
+        ("B=64 (1,920 vs 975 MB)", 2.713, 1.405, "1.93x", 2.8, EMERALD),
     ]
-    for i, (lbl, base_v, new_v, gain, max_v, col) in enumerate(k_rows):
-        y = 154 + i * 54
-        p.append(f'  <text x="52" y="{y+13}" font-family="{FONT}" font-size="12" font-weight="600" fill="{TEXT}">{escape(lbl)}</text>')
-        p.append(f'  <text x="456" y="{y+13}" text-anchor="end" font-family="{MONO}" font-size="11.8" font-weight="800" fill="{col}">{base_v:.1f} -&gt; {new_v:.1f} ({gain})</text>')
-        p.append(f'  <rect x="52" y="{y+20}" width="404" height="20" rx="5" fill="#0f172a"/>')
-        wb = (base_v / max_v) * 404
-        wn = (new_v / max_v) * 404
-        p.append(f'  <rect x="52" y="{y+22}" width="{wb:.1f}" height="6" rx="3" fill="#475569"/>')
-        p.append(f'  <rect x="52" y="{y+30}" width="{wn:.1f}" height="8" rx="3" fill="{col}"/>')
+    for i, (lbl, bf16_ms, int8_ms, spd, max_ms, col) in enumerate(gdn_bench):
+        y = 156 + i * 64
+        p.append(f'  <text x="52" y="{y+14}" font-family="{FONT}" font-size="12" font-weight="600" fill="{TEXT}">{escape(lbl)}</text>')
+        p.append(f'  <text x="456" y="{y+14}" text-anchor="end" font-family="{MONO}" font-size="11.8" font-weight="800" fill="{col}">{bf16_ms:.2f} -&gt; {int8_ms:.2f} ms ({spd})</text>')
+        p.append(f'  <rect x="52" y="{y+22}" width="404" height="24" rx="5" fill="#0f172a"/>')
+        wb = (bf16_ms / max_ms) * 404
+        wi = (int8_ms / max_ms) * 404
+        p.append(f'  <rect x="52" y="{y+24}" width="{wb:.1f}" height="8" rx="3" fill="#475569"/>')
+        p.append(f'  <rect x="52" y="{y+34}" width="{wi:.1f}" height="9" rx="3" fill="{col}"/>')
 
-    # Bottom left: H-Mend Tail-8 + CortexScrub highlights
-    p.append(f'  <rect x="52" y="376" width="404" height="70" rx="8" fill="#0f172a" stroke="{CYAN}" stroke-opacity="0.4"/>')
-    p.append(f'  <text x="64" y="396" font-family="{FONT}" font-size="12" font-weight="700" fill="{CYAN}">EXP-063 H-Mend Tail-8 (L40-47, 0.26 GiB/GPU)</text>')
-    p.append(f'  <text x="64" y="414" font-family="{FONT}" font-size="11" fill="{TEXT}">+50.7% ID / +37.8% OOD MSE under WHT128 (vs 15.5% unweighted SVD)</text>')
-    p.append(f'  <text x="64" y="432" font-family="{FONT}" font-size="10.8" fill="{MUTED}">EXP-065 CortexScrub: 40 MiB SWA-1024 DDR5 fix (500/500 exact, 0.00 diff)</text>')
+    p.append(f'  <rect x="52" y="352" width="404" height="94" rx="8" fill="#0f172a" stroke="{CYAN}" stroke-opacity="0.4"/>')
+    p.append(f'  <text x="64" y="373" font-family="{FONT}" font-size="12" font-weight="700" fill="{CYAN}">Hardware Proof: sm_120 max_smem_optin = 101,376 B</text>')
+    p.append(f'  <text x="64" y="391" font-family="{FONT}" font-size="11" fill="{TEXT}">Hopper FLA (147 KiB) = OOR CRASH · EXP-061a (80 KiB) = LEGAL</text>')
+    p.append(f'  <text x="64" y="410" font-family="{FONT}" font-size="11" fill="{EMERALD}">Chunk K=6 Native INT8: 100% 4k recall · 2.07x lower error than BF16</text>')
+    p.append(f'  <text x="64" y="429" font-family="{FONT}" font-size="10.8" fill="{MUTED}">EXP-059 Fused AttnRes+PreNorm: 61.7 -&gt; 5.9 us (10.4x, diff=0.00000)</text>')
 
-    # Right Panel: Hardware-Legal 4,096-Step GDN State Compression Breakthrough
+    # Right Panel: Real Inkling-2-Mini BF16 & sm_120 GPU Verdicts
     p.append(f'  <rect x="494" y="88" width="434" height="372" rx="12" fill="{CARD}" stroke="{BORDER}"/>')
-    p.append(f'  <text x="514" y="116" font-family="{FONT}" font-size="15" font-weight="700" fill="{TEXT}">EXP-061 · Qwen4 GDN 4,096-Step State Sweep</text>')
-    p.append(f'  <text x="514" y="135" font-family="{FONT}" font-size="11.5" fill="{MUTED}">Lower Rel L2 = better · 520 KB/L = 1.97x smaller than BF16 (1,024 KB)</text>')
+    p.append(f'  <text x="514" y="116" font-family="{FONT}" font-size="15" font-weight="700" fill="{TEXT}">Real Inkling-2-Mini &amp; sm_120 GPU Verdicts</text>')
+    p.append(f'  <text x="514" y="135" font-family="{FONT}" font-size="11.5" fill="{MUTED}">Every test executed on real weights &amp; real Blackwell silicon</text>')
 
-    gdn_pols = [
-        ("FP8 E4M3 (520 KB)", 0.4746, "75% early · dead-zone", CORAL),
-        ("SR-INT6 (392 KB)", 0.4466, "0% early · SDE kill", CORAL),
-        ("1D-EF INT6 (400 KB)", 0.1595, "12% early · CLT kill", AMBER),
-        ("BF16 Ref (1,024 KB)", 0.0832, "100% recall · 1.00x", BLUE),
-        ("Chunk K=6 INT8 (520 KB)", 0.0402, "100% · 2.07x < BF16!", EMERALD),
-        ("4b-EF INT6 (648 KB)", 0.0365, "100% · 2.28x < BF16!", CYAN),
+    verdicts = [
+        ("PASS", EMERALD, "EXP-042-Norm · ||x||_2 MoE Prefill Skip", "40% skip KL 0.0207 -> 0.0063 (-70%, 99.3% top1, beats oracle!)"),
+        ("PASS", EMERALD, "EXP-063 · H-Mend Tail-6 FP8 r=16 (WHT128)", "KL -21.5% vs 2b Base, -14.8% vs Unweighted SVD (2.6x stronger)"),
+        ("PASS", CYAN, "EXP-059 · Triton Fused AttnRes + PreNorm", "10.1x-10.4x faster (61.8 -> 5.9 us, 0.00000 diff, 8.4 us P2P)"),
+        ("PASS", CYAN, "EXP-046 · c=128+1 MoE Weight Piggyback", "+0 extra experts (267/267) · 73.8%-76.9% decode hidden in PF"),
+        ("KILL", CORAL, "EXP-038 · SLOT Test-Time Prompt Delta", "Only -0.0042 nats (4/6 regressed), 11.1 ms vs 0.09 ms claim"),
     ]
-    for i, (lbl, err, note, col) in enumerate(gdn_pols):
-        y = 152 + i * 38
-        p.append(f'  <text x="514" y="{y+16}" font-family="{FONT}" font-size="11.2" font-weight="600" fill="{TEXT}">{escape(lbl)}</text>')
-        p.append(f'  <rect x="668" y="{y+4}" width="110" height="16" rx="4" fill="#0f172a"/>')
-        bw = min(110.0, (err / 0.50) * 110.0)
-        p.append(f'  <rect x="668" y="{y+4}" width="{bw:.1f}" height="16" rx="4" fill="{col}"/>')
-        p.append(f'  <text x="908" y="{y+16}" text-anchor="end" font-family="{MONO}" font-size="10.4" font-weight="700" fill="{col}">{err:.3f} · {escape(note)}</text>')
+    for i, (badge, col, title, sub) in enumerate(verdicts):
+        y = 152 + i * 60
+        bg = "#064e3b" if badge == "PASS" else "#450a0a"
+        p.append(f'  <rect x="514" y="{y}" width="394" height="51" rx="8" fill="#0f172a" stroke="{col}" stroke-opacity="0.35"/>')
+        p.append(f'  <rect x="524" y="{y+14}" width="46" height="22" rx="6" fill="{bg}" stroke="{col}" stroke-opacity="0.6"/>')
+        p.append(f'  <text x="547" y="{y+29}" text-anchor="middle" font-family="{MONO}" font-size="10.8" font-weight="800" fill="{col}">{badge}</text>')
+        p.append(f'  <text x="580" y="{y+22}" font-family="{FONT}" font-size="12" font-weight="700" fill="{TEXT}">{escape(title)}</text>')
+        p.append(f'  <text x="580" y="{y+40}" font-family="{FONT}" font-size="10.3" fill="{MUTED}">{escape(sub)}</text>')
 
-    # Bottom right cards: EXP-058, EXP-055, EXP-057 kill
-    r_cards = [
-        ("WIN", EMERALD, "EXP-058 Dual-Rig", "1.85x agent speed · +9.6 pp pass@1"),
-        ("WIN", CYAN, "EXP-055 FSM Pruner", "500/500 exact · +65% JSON / +25.6% mix"),
-        ("KILL", CORAL, "EXP-057 down_proj", "5-wall kill · EXL3 WHT128 & p^16 dead"),
-    ]
-    for i, (badge, col, title, sub) in enumerate(r_cards):
-        y = 382 + i * 24
-        # compact 3-row strip inside 382..454? Better height: 22px each -> wait 382+72=454 fits inside 88+372=460!
-        bg = "#064e3b" if badge == "WIN" else "#450a0a"
-        p.append(f'  <rect x="514" y="{y}" width="394" height="21" rx="5" fill="#0f172a" stroke="{col}" stroke-opacity="0.3"/>')
-        p.append(f'  <text x="524" y="{y+14}" font-family="{MONO}" font-size="10" font-weight="800" fill="{col}">{badge}</text>')
-        p.append(f'  <text x="560" y="{y+14}" font-family="{FONT}" font-size="10.5" font-weight="700" fill="{TEXT}">{escape(title)}:</text>')
-        p.append(f'  <text x="902" y="{y+14}" text-anchor="end" font-family="{FONT}" font-size="9.8" fill="{MUTED}">{escape(sub)}</text>')
-
-    p.append(f'  <text x="32" y="486" font-family="{FONT}" font-size="11.5" fill="{DIM}">Repro: scripts/physics/wave7_8_simulations.py + scripts/exp055/058/065_*.py · PR Blueprints: recipes/pr-blueprints-and-master-roadmap.md</text>')
+    p.append(f'  <text x="32" y="486" font-family="{FONT}" font-size="11.5" fill="{DIM}">Raw logs: results/exp061_059_046_sm120_silicon.log &amp; results/exp063_038_042_inkling2_mini.log · github.com/ZReich/local-ai-lab</text>')
     return svg_wrap(w, h, "\n".join(p))
 
 

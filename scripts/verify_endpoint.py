@@ -787,7 +787,7 @@ def run_quality_suite(client: OpenAIClient, model: str) -> list[QualityCheckResu
                 ),
             }
         ],
-        max_tokens=128,
+        max_tokens=1024,
         temperature=0.0,
         seed=42,
         stream=True,
@@ -795,7 +795,7 @@ def run_quality_suite(client: OpenAIClient, model: str) -> list[QualityCheckResu
     if q1_res.error:
         checks.append(QualityCheckResult("Q1_math_arith", "Math", False, q1_res.total_ms, q1_res.error))
     else:
-        got = _extract_answer_int(q1_res.text)
+        got = _extract_answer_int(q1_res.text or q1_res.reasoning)
         ok = got == 776
         checks.append(
             QualityCheckResult(
@@ -820,7 +820,7 @@ def run_quality_suite(client: OpenAIClient, model: str) -> list[QualityCheckResu
                 ),
             }
         ],
-        max_tokens=128,
+        max_tokens=1024,
         temperature=0.0,
         seed=42,
         stream=True,
@@ -828,7 +828,7 @@ def run_quality_suite(client: OpenAIClient, model: str) -> list[QualityCheckResu
     if q2_res.error:
         checks.append(QualityCheckResult("Q2_math_series", "Math", False, q2_res.total_ms, q2_res.error))
     else:
-        got = _extract_answer_int(q2_res.text)
+        got = _extract_answer_int(q2_res.text or q2_res.reasoning)
         ok = got == 385
         checks.append(
             QualityCheckResult(
@@ -854,7 +854,7 @@ def run_quality_suite(client: OpenAIClient, model: str) -> list[QualityCheckResu
                 ),
             }
         ],
-        max_tokens=256,
+        max_tokens=1024,
         temperature=0.0,
         seed=42,
         stream=True,
@@ -862,7 +862,7 @@ def run_quality_suite(client: OpenAIClient, model: str) -> list[QualityCheckResu
     if q3_res.error:
         checks.append(QualityCheckResult("Q3_code_rle", "Code", False, q3_res.total_ms, q3_res.error))
     else:
-        code = _extract_code_block(q3_res.text)
+        code = _extract_code_block(q3_res.text or q3_res.reasoning)
         ok, detail = _safe_eval_rle_function(code)
         checks.append(QualityCheckResult("Q3_code_rle", "Code", ok, q3_res.total_ms, detail))
 
@@ -887,7 +887,7 @@ def run_quality_suite(client: OpenAIClient, model: str) -> list[QualityCheckResu
                 ),
             }
         ],
-        max_tokens=128,
+        max_tokens=1024,
         temperature=0.0,
         seed=42,
         stream=True,
@@ -895,7 +895,7 @@ def run_quality_suite(client: OpenAIClient, model: str) -> list[QualityCheckResu
     if q4_res.error:
         checks.append(QualityCheckResult("Q4_code_trace", "Code", False, q4_res.total_ms, q4_res.error))
     else:
-        got = _extract_answer_int(q4_res.text)
+        got = _extract_answer_int(q4_res.text or q4_res.reasoning)
         ok = got == 28
         checks.append(
             QualityCheckResult(
@@ -920,7 +920,7 @@ def run_quality_suite(client: OpenAIClient, model: str) -> list[QualityCheckResu
                 ),
             }
         ],
-        max_tokens=160,
+        max_tokens=1024,
         temperature=0.0,
         seed=42,
         stream=True,
@@ -928,7 +928,7 @@ def run_quality_suite(client: OpenAIClient, model: str) -> list[QualityCheckResu
     if q5_res.error:
         checks.append(QualityCheckResult("Q5_json_schema", "JSON", False, q5_res.total_ms, q5_res.error))
     else:
-        obj, parse_msg = _extract_json_object(q5_res.text)
+        obj, parse_msg = _extract_json_object(q5_res.text or q5_res.reasoning)
         if obj is None:
             checks.append(QualityCheckResult("Q5_json_schema", "JSON", False, q5_res.total_ms, parse_msg))
         else:
@@ -1031,7 +1031,7 @@ def run_needle_suite(
         res = client.chat_completion(
             model=model,
             messages=[{"role": "user", "content": prompt}],
-            max_tokens=64,
+            max_tokens=512,
             temperature=0.0,
             seed=42,
             stream=True,

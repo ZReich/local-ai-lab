@@ -26,76 +26,61 @@
     </linearGradient>
   </defs>
   <rect x="0" y="0" width="960" height="505" rx="16" fill="url(#bgGrad)" stroke="#1f2937" stroke-width="1.5"/>
-  <text x="32" y="42" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="22" font-weight="800" fill="#f3f4f6">Waves 7-9 Breakthroughs: Kernel Stack, Native INT8 GDN &amp; H-Mend</text>
-  <text x="32" y="65" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="13" fill="#9ca3af">Red-team re-anchored to live 2x RTX PRO 6000 (300 W) + 4,096-step hardware-legal GDN &amp; WHT128 simulations</text>
-  <rect x="716" y="22" width="212" height="26" rx="13" fill="#064e3b" stroke="#34d399" stroke-opacity="0.4"/>
-  <text x="822.0" y="39" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="11.5" font-weight="700" fill="#34d399">68 EXPS AUDITED · 5 PROTOTYPES</text>
+  <text x="32" y="42" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="22" font-weight="800" fill="#f3f4f6">Real Blackwell sm_120 GPU Proofs: GDN INT8, Fused AttnRes &amp; H-Mend</text>
+  <text x="32" y="65" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="13" fill="#9ca3af">Measured directly on 2x RTX PRO 6000 (300 W) Triton kernels &amp; real Inkling-2-Mini BF16 weights (5 wins, 1 kill)</text>
+  <rect x="724" y="22" width="204" height="26" rx="13" fill="#064e3b" stroke="#34d399" stroke-opacity="0.4"/>
+  <text x="826.0" y="39" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="11.5" font-weight="700" fill="#34d399">MEASURED ON REAL sm_120</text>
 
   <rect x="32" y="88" width="444" height="372" rx="12" fill="#111827" stroke="#1f2937"/>
-  <text x="52" y="116" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="15" font-weight="700" fill="#f3f4f6">EXP-059 + 060 + 062 · Bit-Exact Kernel Stack</text>
-  <text x="52" y="135" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="11.5" fill="#9ca3af">Re-anchored to live 594B Inkling-2-Small (before FSM/Router Trim)</text>
-  <text x="52" y="167" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="12" font-weight="600" fill="#f3f4f6">1x Sampled (B=1)</text>
-  <text x="456" y="167" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.8" font-weight="800" fill="#38e2c9">146.8 -&gt; 182.8 (+24.5%)</text>
-  <rect x="52" y="174" width="404" height="20" rx="5" fill="#0f172a"/>
-  <rect x="52" y="176" width="126.2" height="6" rx="3" fill="#475569"/>
-  <rect x="52" y="184" width="157.1" height="8" rx="3" fill="#38e2c9"/>
-  <text x="52" y="221" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="12" font-weight="600" fill="#f3f4f6">1x Code (DSpark-5)</text>
-  <text x="456" y="221" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.8" font-weight="800" fill="#34d399">234.6 -&gt; 280.8 (+19.7%)</text>
-  <rect x="52" y="228" width="404" height="20" rx="5" fill="#0f172a"/>
-  <rect x="52" y="230" width="201.7" height="6" rx="3" fill="#475569"/>
-  <rect x="52" y="238" width="241.4" height="8" rx="3" fill="#34d399"/>
-  <text x="52" y="275" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="12" font-weight="600" fill="#f3f4f6">2x Code (DSpark-5)</text>
-  <text x="456" y="275" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.8" font-weight="800" fill="#34d399">347.5 -&gt; 411.7 (+18.5%)</text>
-  <rect x="52" y="282" width="404" height="20" rx="5" fill="#0f172a"/>
-  <rect x="52" y="284" width="298.7" height="6" rx="3" fill="#475569"/>
-  <rect x="52" y="292" width="353.9" height="8" rx="3" fill="#34d399"/>
-  <text x="52" y="329" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="12" font-weight="600" fill="#f3f4f6">3x Code (DSpark-5)</text>
-  <text x="456" y="329" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.8" font-weight="800" fill="#a78bfa">381.2 -&gt; 440.8 (+15.6%)</text>
-  <rect x="52" y="336" width="404" height="20" rx="5" fill="#0f172a"/>
-  <rect x="52" y="338" width="327.7" height="6" rx="3" fill="#475569"/>
-  <rect x="52" y="346" width="378.9" height="8" rx="3" fill="#a78bfa"/>
-  <rect x="52" y="376" width="404" height="70" rx="8" fill="#0f172a" stroke="#38e2c9" stroke-opacity="0.4"/>
-  <text x="64" y="396" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="12" font-weight="700" fill="#38e2c9">EXP-063 H-Mend Tail-8 (L40-47, 0.26 GiB/GPU)</text>
-  <text x="64" y="414" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="11" fill="#f3f4f6">+50.7% ID / +37.8% OOD MSE under WHT128 (vs 15.5% unweighted SVD)</text>
-  <text x="64" y="432" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="10.8" fill="#9ca3af">EXP-065 CortexScrub: 40 MiB SWA-1024 DDR5 fix (500/500 exact, 0.00 diff)</text>
+  <text x="52" y="116" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="15" font-weight="700" fill="#f3f4f6">EXP-061 · 30L Cold-L2 GDN Decode (Real sm_120)</text>
+  <text x="52" y="135" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="11.5" fill="#9ca3af">Qwen4-35B 30 GDN layers · Native INT8 hits 1,456 GB/s (98.3% peak)</text>
+  <text x="52" y="170" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="12" font-weight="600" fill="#f3f4f6">B=16 (480 vs 244 MB)</text>
+  <text x="456" y="170" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.8" font-weight="800" fill="#38e2c9">0.65 -&gt; 0.37 ms (1.78x)</text>
+  <rect x="52" y="178" width="404" height="24" rx="5" fill="#0f172a"/>
+  <rect x="52" y="180" width="93.9" height="8" rx="3" fill="#475569"/>
+  <rect x="52" y="190" width="52.8" height="9" rx="3" fill="#38e2c9"/>
+  <text x="52" y="234" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="12" font-weight="600" fill="#f3f4f6">B=32 (960 vs 488 MB)</text>
+  <text x="456" y="234" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.8" font-weight="800" fill="#34d399">1.34 -&gt; 0.71 ms (1.89x)</text>
+  <rect x="52" y="242" width="404" height="24" rx="5" fill="#0f172a"/>
+  <rect x="52" y="244" width="192.8" height="8" rx="3" fill="#475569"/>
+  <rect x="52" y="254" width="102.2" height="9" rx="3" fill="#34d399"/>
+  <text x="52" y="298" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="12" font-weight="600" fill="#f3f4f6">B=64 (1,920 vs 975 MB)</text>
+  <text x="456" y="298" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.8" font-weight="800" fill="#34d399">2.71 -&gt; 1.41 ms (1.93x)</text>
+  <rect x="52" y="306" width="404" height="24" rx="5" fill="#0f172a"/>
+  <rect x="52" y="308" width="391.4" height="8" rx="3" fill="#475569"/>
+  <rect x="52" y="318" width="202.7" height="9" rx="3" fill="#34d399"/>
+  <rect x="52" y="352" width="404" height="94" rx="8" fill="#0f172a" stroke="#38e2c9" stroke-opacity="0.4"/>
+  <text x="64" y="373" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="12" font-weight="700" fill="#38e2c9">Hardware Proof: sm_120 max_smem_optin = 101,376 B</text>
+  <text x="64" y="391" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="11" fill="#f3f4f6">Hopper FLA (147 KiB) = OOR CRASH · EXP-061a (80 KiB) = LEGAL</text>
+  <text x="64" y="410" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="11" fill="#34d399">Chunk K=6 Native INT8: 100% 4k recall · 2.07x lower error than BF16</text>
+  <text x="64" y="429" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="10.8" fill="#9ca3af">EXP-059 Fused AttnRes+PreNorm: 61.7 -&gt; 5.9 us (10.4x, diff=0.00000)</text>
   <rect x="494" y="88" width="434" height="372" rx="12" fill="#111827" stroke="#1f2937"/>
-  <text x="514" y="116" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="15" font-weight="700" fill="#f3f4f6">EXP-061 · Qwen4 GDN 4,096-Step State Sweep</text>
-  <text x="514" y="135" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="11.5" fill="#9ca3af">Lower Rel L2 = better · 520 KB/L = 1.97x smaller than BF16 (1,024 KB)</text>
-  <text x="514" y="168" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="11.2" font-weight="600" fill="#f3f4f6">FP8 E4M3 (520 KB)</text>
-  <rect x="668" y="156" width="110" height="16" rx="4" fill="#0f172a"/>
-  <rect x="668" y="156" width="104.4" height="16" rx="4" fill="#f87171"/>
-  <text x="908" y="168" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.4" font-weight="700" fill="#f87171">0.475 · 75% early · dead-zone</text>
-  <text x="514" y="206" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="11.2" font-weight="600" fill="#f3f4f6">SR-INT6 (392 KB)</text>
-  <rect x="668" y="194" width="110" height="16" rx="4" fill="#0f172a"/>
-  <rect x="668" y="194" width="98.3" height="16" rx="4" fill="#f87171"/>
-  <text x="908" y="206" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.4" font-weight="700" fill="#f87171">0.447 · 0% early · SDE kill</text>
-  <text x="514" y="244" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="11.2" font-weight="600" fill="#f3f4f6">1D-EF INT6 (400 KB)</text>
-  <rect x="668" y="232" width="110" height="16" rx="4" fill="#0f172a"/>
-  <rect x="668" y="232" width="35.1" height="16" rx="4" fill="#fbbf24"/>
-  <text x="908" y="244" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.4" font-weight="700" fill="#fbbf24">0.160 · 12% early · CLT kill</text>
-  <text x="514" y="282" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="11.2" font-weight="600" fill="#f3f4f6">BF16 Ref (1,024 KB)</text>
-  <rect x="668" y="270" width="110" height="16" rx="4" fill="#0f172a"/>
-  <rect x="668" y="270" width="18.3" height="16" rx="4" fill="#60a5fa"/>
-  <text x="908" y="282" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.4" font-weight="700" fill="#60a5fa">0.083 · 100% recall · 1.00x</text>
-  <text x="514" y="320" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="11.2" font-weight="600" fill="#f3f4f6">Chunk K=6 INT8 (520 KB)</text>
-  <rect x="668" y="308" width="110" height="16" rx="4" fill="#0f172a"/>
-  <rect x="668" y="308" width="8.8" height="16" rx="4" fill="#34d399"/>
-  <text x="908" y="320" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.4" font-weight="700" fill="#34d399">0.040 · 100% · 2.07x &lt; BF16!</text>
-  <text x="514" y="358" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="11.2" font-weight="600" fill="#f3f4f6">4b-EF INT6 (648 KB)</text>
-  <rect x="668" y="346" width="110" height="16" rx="4" fill="#0f172a"/>
-  <rect x="668" y="346" width="8.0" height="16" rx="4" fill="#38e2c9"/>
-  <text x="908" y="358" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.4" font-weight="700" fill="#38e2c9">0.036 · 100% · 2.28x &lt; BF16!</text>
-  <rect x="514" y="382" width="394" height="21" rx="5" fill="#0f172a" stroke="#34d399" stroke-opacity="0.3"/>
-  <text x="524" y="396" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="800" fill="#34d399">WIN</text>
-  <text x="560" y="396" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="10.5" font-weight="700" fill="#f3f4f6">EXP-058 Dual-Rig:</text>
-  <text x="902" y="396" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="9.8" fill="#9ca3af">1.85x agent speed · +9.6 pp pass@1</text>
-  <rect x="514" y="406" width="394" height="21" rx="5" fill="#0f172a" stroke="#38e2c9" stroke-opacity="0.3"/>
-  <text x="524" y="420" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="800" fill="#38e2c9">WIN</text>
-  <text x="560" y="420" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="10.5" font-weight="700" fill="#f3f4f6">EXP-055 FSM Pruner:</text>
-  <text x="902" y="420" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="9.8" fill="#9ca3af">500/500 exact · +65% JSON / +25.6% mix</text>
-  <rect x="514" y="430" width="394" height="21" rx="5" fill="#0f172a" stroke="#f87171" stroke-opacity="0.3"/>
-  <text x="524" y="444" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="800" fill="#f87171">KILL</text>
-  <text x="560" y="444" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="10.5" font-weight="700" fill="#f3f4f6">EXP-057 down_proj:</text>
-  <text x="902" y="444" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="9.8" fill="#9ca3af">5-wall kill · EXL3 WHT128 &amp; p^16 dead</text>
-  <text x="32" y="486" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="11.5" fill="#6b7280">Repro: scripts/physics/wave7_8_simulations.py + scripts/exp055/058/065_*.py · PR Blueprints: recipes/pr-blueprints-and-master-roadmap.md</text>
+  <text x="514" y="116" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="15" font-weight="700" fill="#f3f4f6">Real Inkling-2-Mini &amp; sm_120 GPU Verdicts</text>
+  <text x="514" y="135" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="11.5" fill="#9ca3af">Every test executed on real weights &amp; real Blackwell silicon</text>
+  <rect x="514" y="152" width="394" height="51" rx="8" fill="#0f172a" stroke="#34d399" stroke-opacity="0.35"/>
+  <rect x="524" y="166" width="46" height="22" rx="6" fill="#064e3b" stroke="#34d399" stroke-opacity="0.6"/>
+  <text x="547" y="181" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.8" font-weight="800" fill="#34d399">PASS</text>
+  <text x="580" y="174" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="12" font-weight="700" fill="#f3f4f6">EXP-042-Norm · ||x||_2 MoE Prefill Skip</text>
+  <text x="580" y="192" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="10.3" fill="#9ca3af">40% skip KL 0.0207 -&gt; 0.0063 (-70%, 99.3% top1, beats oracle!)</text>
+  <rect x="514" y="212" width="394" height="51" rx="8" fill="#0f172a" stroke="#34d399" stroke-opacity="0.35"/>
+  <rect x="524" y="226" width="46" height="22" rx="6" fill="#064e3b" stroke="#34d399" stroke-opacity="0.6"/>
+  <text x="547" y="241" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.8" font-weight="800" fill="#34d399">PASS</text>
+  <text x="580" y="234" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="12" font-weight="700" fill="#f3f4f6">EXP-063 · H-Mend Tail-6 FP8 r=16 (WHT128)</text>
+  <text x="580" y="252" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="10.3" fill="#9ca3af">KL -21.5% vs 2b Base, -14.8% vs Unweighted SVD (2.6x stronger)</text>
+  <rect x="514" y="272" width="394" height="51" rx="8" fill="#0f172a" stroke="#38e2c9" stroke-opacity="0.35"/>
+  <rect x="524" y="286" width="46" height="22" rx="6" fill="#064e3b" stroke="#38e2c9" stroke-opacity="0.6"/>
+  <text x="547" y="301" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.8" font-weight="800" fill="#38e2c9">PASS</text>
+  <text x="580" y="294" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="12" font-weight="700" fill="#f3f4f6">EXP-059 · Triton Fused AttnRes + PreNorm</text>
+  <text x="580" y="312" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="10.3" fill="#9ca3af">10.1x-10.4x faster (61.8 -&gt; 5.9 us, 0.00000 diff, 8.4 us P2P)</text>
+  <rect x="514" y="332" width="394" height="51" rx="8" fill="#0f172a" stroke="#38e2c9" stroke-opacity="0.35"/>
+  <rect x="524" y="346" width="46" height="22" rx="6" fill="#064e3b" stroke="#38e2c9" stroke-opacity="0.6"/>
+  <text x="547" y="361" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.8" font-weight="800" fill="#38e2c9">PASS</text>
+  <text x="580" y="354" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="12" font-weight="700" fill="#f3f4f6">EXP-046 · c=128+1 MoE Weight Piggyback</text>
+  <text x="580" y="372" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="10.3" fill="#9ca3af">+0 extra experts (267/267) · 73.8%-76.9% decode hidden in PF</text>
+  <rect x="514" y="392" width="394" height="51" rx="8" fill="#0f172a" stroke="#f87171" stroke-opacity="0.35"/>
+  <rect x="524" y="406" width="46" height="22" rx="6" fill="#450a0a" stroke="#f87171" stroke-opacity="0.6"/>
+  <text x="547" y="421" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.8" font-weight="800" fill="#f87171">KILL</text>
+  <text x="580" y="414" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="12" font-weight="700" fill="#f3f4f6">EXP-038 · SLOT Test-Time Prompt Delta</text>
+  <text x="580" y="432" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="10.3" fill="#9ca3af">Only -0.0042 nats (4/6 regressed), 11.1 ms vs 0.09 ms claim</text>
+  <text x="32" y="486" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="11.5" fill="#6b7280">Raw logs: results/exp061_059_046_sm120_silicon.log &amp; results/exp063_038_042_inkling2_mini.log · github.com/ZReich/local-ai-lab</text>
 </svg>

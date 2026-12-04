@@ -1,6 +1,6 @@
 # Recipe: 594B Inkling-2-Small on 2x RTX PRO 6000 Blackwell (300 W Cap)
 
-This recipe documents how we run the 594-billion-parameter `Inkling-2-Small` (2.15 bpw EXL3) locally across two 96 GiB NVIDIA RTX PRO 6000 Blackwell Max-Q cards with a **1,048,576-token context window**, **100% Code / 90% Math oracle parity**, and **up to 381.2 tok/s** on parallel coding streams.
+This recipe documents how we run the 594-billion-parameter `Inkling-2-Small` (2.15 bpw EXL3, Patches `0001-0095`) locally across two 96 GiB NVIDIA RTX PRO 6000 Blackwell Max-Q cards with a **1,048,576-token 2.25-bit anchor KV window** (`-4.48 GiB` VRAM freed!), **100% Code / 90% Math oracle parity**, **`414.6 tok/s`** on 3x coding batch, **`525–565 tok/s`** on 1x JSON tool calls (`+51%`, 9/9 SHA256 bit-exact!), and **`8,660 tok/s`** on 32k prompt prefill.
 
 Built on `ashhart/TensorFold` and `MiaAI-Lab/Inkling-2-Small-DGX-Sparks`, with our patches submitted upstream:
 - **Upstream PR #11 (Free-Ride MoE Pruning):** [MiaAI-Lab/Inkling-2-Small-DGX-Sparks#11](https://github.com/MiaAI-Lab/Inkling-2-Small-DGX-Sparks/pull/11)
