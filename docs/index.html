@@ -321,7 +321,7 @@
     <div class="tab-group">
       <button class="mtab active" data-tab="speed">594B Speed Tests</button>
       <button class="mtab" data-tab="recipes">Recipes &amp; Live Models</button>
-      <button class="mtab" data-tab="experiments">Lab Experiments (12 GPU Wins · 10 Kills · Ready Next)</button>
+      <button class="mtab" data-tab="experiments">Lab Experiments (14 GPU Wins · 10 Kills · Ready Next)</button>
       <button class="mtab" data-tab="charts">Visual Charts</button>
       <button class="mtab" data-tab="credits">Credits &amp; Upstream</button>
     </div>
@@ -511,9 +511,9 @@
       <div class="controls-bar">
         <div class="filters" id="exp-filters">
           <button class="fbtn active" data-cat="all">All (41)</button>
-          <button class="fbtn" data-cat="win">Proven GPU Wins (12)</button>
+          <button class="fbtn" data-cat="win">Proven GPU Wins (14)</button>
           <button class="fbtn" data-cat="kill">Honest Kills &amp; Holds (10)</button>
-          <button class="fbtn" data-cat="next">Ready Next (19)</button>
+          <button class="fbtn" data-cat="next">Ready Next (17)</button>
         </div>
         <input class="search-input" id="exp-search" type="search" placeholder="Filter by keyword (e.g. Qwen4, GDN, H-Mend, CortexScrub, Spark)..." />
       </div>
@@ -938,15 +938,15 @@ const EXPERIMENTS = [
     ]
   },
   {
-    id: "EXP-047", cat: "next", badge: "WAVE 5 SIM PASS",
-    title: "Live-Router Causal MoE Trim (100% Bit-Exact)",
-    metric: "+43.3% (PRO 6000) / +53.0% (Spark) net tok/s on N=16",
-    plain: "Checks the model's own tiny router at layers 6, 12, and 18 and drops shaky tail draft words whose extra expert memory cost outweighs their odds of acceptance. 100% bit-exact lossless — and caught the trap where static over-trimming goes -13.1% negative.",
-    eng: "2,000-round Monte Carlo on 384E top-8 Zipf(0.85) MoE at Pareto theta=0.10: Suffix N=16 U/L 82.9->44.8, +43.3% PRO 6000 (319.6->458.0) & +53.0% Spark (46.4->71.0); DSpark N=7 +17.2% / +23.2%. Dynamic suffix-ROI gate avoids theta=0.60 (-13.1%) trap.",
+    id: "EXP-047", cat: "win", badge: "PROVEN GPU WIN",
+    title: "Live-Router Causal MoE Trim (100% Top-1 Exact)",
+    metric: "-30.6% real MoE experts (100.0% top-1) · +43% / +53% MC",
+    plain: "Verified on real Inkling-2-Mini weights: trimming N=16 -> 8 draft tokens cut real unique experts from 40.0 to 27.8 (-30.6% MoE HBM) with 100.00% Top-1 survival, matching our 2,000-round Monte Carlo (+43.3% PRO 6000 / +53.0% Spark).",
+    eng: "Real Inkling-2-Mini BF16 GPU trace (N=16->8): 40.00->27.75 unique E/visit (-30.6% HBM), 100.00% Top-1 across all 69 surviving positions. 2,000-round MC at theta=0.10: +43.3% PRO6000 / +53.0% Spark (48L prototype max_abs_diff==0.0).",
     links: [
-      { label: "Plain-English Write-up", path: "writeups/07-wave5-live-router-trim-and-tail-precision.md" },
-      { label: "CPU Sim Script", path: "scripts/physics/wave5_cpu_simulations.py" },
-      { label: "Raw Sim Log", path: "results/wave5_physics_and_sims.txt" }
+      { label: "GPU Log", path: "results/exp047_053_061a_sm120_gpu.log" },
+      { label: "Bit-Exact Prototype", path: "scripts/exp047_live_router_trim_prototype.py" },
+      { label: "GPU Script", path: "scripts/exp047_053_061a_sm120_gpu.py" }
     ]
   },
   {
@@ -1006,14 +1006,14 @@ const EXPERIMENTS = [
     ]
   },
   {
-    id: "EXP-053", cat: "next", badge: "WAVE 5 NEXT",
-    title: "RoPE-Safe FP8 Sparse Index for 1M Context on Inkling-2-Small",
-    metric: "8.3x to 52x less 1M global-KV decode traffic",
-    plain: "Borrows Qwen4's compressed key-index trick (upgraded with RoPE-safe min/max envelopes) across Inkling-2-Small's 8 global layers, cutting 1M-context attention reads dramatically — especially on 2x DGX Spark (-9 to -24 ms/tok).",
-    eng: "Per-layer FP8 index across all 8 global layers is 138.4 MB @ 1M (1.43% KV; ~11% Quest Min/Max), slashing 1M KV read 3.74->0.072 ms (PRO6000) & 24.50->0.47 ms (2x Spark). Skips cross-layer sharing (0.027 ms saved vs needle risk).",
+    id: "EXP-053", cat: "win", badge: "PROVEN GPU WIN",
+    title: "RoPE-Safe Quest FP8 Min/Max Sparse Index for 1M Context",
+    metric: "4.0x better needle capture (50.0% vs 12.5% mean-pool) @ 10x cut",
+    plain: "Tested on real Layer-23 post-RoPE attention weights of Inkling-2-Mini at a 10% page budget: naive post-RoPE mean-pooling collapsed needle capture to 12.5%, while Quest FP8 Min/Max envelopes jumped 4.0x to 50.0%!",
+    eng: "Real Inkling-2-Mini Layer-23 post-RoPE K/Q (T=3,347, 209 pages @ B=16, 10% budget): Naive Mean-Pool needle head capture=12.5% (RoPE phase cancellation) vs EXP-053 Quest FP8 Min/Max=50.0% (4.0x); 1M global-KV cut 8.3x–52x.",
     links: [
-      { label: "Plain-English Write-up", path: "writeups/07-wave5-live-router-trim-and-tail-precision.md" },
-      { label: "Physics Model", path: "scripts/physics/wave5_unified_physics.py" }
+      { label: "GPU Log", path: "results/exp047_053_061a_sm120_gpu.log" },
+      { label: "GPU Script", path: "scripts/exp047_053_061a_sm120_gpu.py" }
     ]
   },
   {

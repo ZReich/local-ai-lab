@@ -1,0 +1,19 @@
+
+================ BENCH 1: EXP-061a (sm_120 CHUNK-WY GDN PREFILL) ================
+  L= 4096 | Chunk-WY (BT=64) 30L=  34.46 ms (118,855 tok/s GDN) | Seq Recurrent 30L=  6163.0 ms | Speedup=178.8x
+  L=16384 | Chunk-WY (BT=64) 30L= 133.80 ms (122,453 tok/s GDN) | Seq Recurrent 30L= 24182.3 ms | Speedup=180.7x
+  L=32768 | Chunk-WY (BT=64) 30L= 268.75 ms (121,929 tok/s GDN) | Seq Recurrent 30L= 47577.1 ms | Speedup=177.0x
+[transformers] Unknown quantization type, got modelopt - supported types are: ['awq', 'bitsandbytes_4bit', 'bitsandbytes_8bit', 'gptq', 'aqlm', 'quanto', 'quark', 'fouroversix', 'fp_quant', 'eetq', 'higgs', 'hqq', 'compressed-tensors', 'fbgemm_fp8', 'torchao', 'bitnet', 'vptq', 'spqr', 'fp8', 'gguf', 'nvfp4', 'mxfp8', 'auto-round', 'mxfp4', 'metal', 'sinq', 'gemma']. Hence, we will skip the quantization. To remove the warning, you can delete the quantization_config attribute in config.json
+Loading weights:   0%|          | 0/1115 [00:00<?, ?it/s]Loading weights:   6%|▌         | 65/1115 [00:00<00:04, 234.72it/s]Loading weights:   8%|▊         | 89/1115 [00:00<00:04, 223.95it/s]Loading weights:  11%|█▏        | 126/1115 [00:00<00:04, 208.14it/s]Loading weights:  13%|█▎        | 147/1115 [00:00<00:04, 202.64it/s]Loading weights:  15%|█▌        | 168/1115 [00:00<00:04, 200.97it/s]Loading weights:  18%|█▊        | 202/1115 [00:00<00:03, 237.86it/s]Loading weights:  21%|██        | 234/1115 [00:01<00:03, 255.50it/s]Loading weights:  24%|██▍       | 266/1115 [00:01<00:03, 270.49it/s]Loading weights:  27%|██▋       | 298/1115 [00:01<00:02, 280.11it/s]Loading weights:  30%|██▉       | 330/1115 [00:01<00:02, 288.73it/s]Loading weights:  33%|███▎      | 364/1115 [00:01<00:02, 295.08it/s]Loading weights:  36%|███▌      | 398/1115 [00:01<00:02, 301.94it/s]Loading weights:  41%|████      | 457/1115 [00:01<00:01, 384.18it/s]Loading weights:  45%|████▍     | 497/1115 [00:01<00:01, 372.07it/s]Loading weights:  48%|████▊     | 535/1115 [00:01<00:01, 304.11it/s]Loading weights:  52%|█████▏    | 581/1115 [00:02<00:01, 336.41it/s]Loading weights:  55%|█████▌    | 617/1115 [00:02<00:01, 323.18it/s]Loading weights:  58%|█████▊    | 651/1115 [00:02<00:03, 148.75it/s]Loading weights:  61%|██████    | 677/1115 [00:02<00:03, 136.96it/s]Loading weights: 100%|██████████| 1115/1115 [00:03<00:00, 366.12it/s]
+
+================ BENCH 2: EXP-047 (REAL INKLING-2-MINI ROUTER TRIM) ================
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+  Real Inkling-2-Mini MoE Draft (N=16 -> K_kept=8): Mean Unique Experts/Visit 40.00 -> 27.75 (-30.6% MoE HBM!)
+  Causal Survival Check (all 69 prefix+kept positions): max_abs_diff=7.661622 | Top-1 agreement=100.00%
+
+================ BENCH 3: EXP-053 (REAL ROPE QUEST MIN/MAX VS MEAN) ================
+  T=3347 (209 pages @ B=16, 10% budget=20 pages) on real Layer 23 K/Q (RoPE):
+    Naive Post-RoPE Mean-Pool : Top-10% Page Recall =  50.6% | Needle Head Capture =  12.5%
+    EXP-053 Quest FP8 Min/Max : Top-10% Page Recall =  40.0% | Needle Head Capture =  50.0%
+
+[DONE] Saved JSON to /tmp/phase3_results.json

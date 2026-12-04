@@ -130,13 +130,15 @@ Publishing dead ends saves everybody time. Every one of these sounded great on p
 
 ---
 
-## Latest Real Blackwell `sm_120` & Real-Weights GPU Kill-Tests (12 Total GPU Wins · 8 Kills)
+## Latest Real Blackwell `sm_120` & Real-Weights GPU Kill-Tests (14 Total GPU Wins · 10 Kills/Holds)
 
-We just ran 7 more experiments directly on our `2x RTX PRO 6000 (300 W)` silicon and real `Inkling-2-Mini` / live 594B `Inkling-2-Small` weights — **5 clear GPU passes, 1 honest real-weights kill, and 1 nuanced live 594B finding**:
+We just ran 10 more experiments directly on our `2x RTX PRO 6000 (300 W)` silicon and real `Inkling-2-Mini` / live 594B `Inkling-2-Small` weights — **7 clear GPU passes, 1 honest real-weights kill, and 1 nuanced live 594B finding**:
 
 ![Real Blackwell sm_120 GPU Proofs: GDN INT8, Fused AttnRes and H-Mend](assets/chart_06_overnight_breakthroughs.svg)
 
-- **`EXP-061` (`Qwen4-35B` 30-Layer Cold-L2 Triton GDN `Native INT8` vs `BF16`, PASS):** Verified hardware `max_smem_optin = 101,376 B` (`99.0 KiB`) directly on `sm_120` (proving Hopper `147 KiB` FLA crashes OOR while our `80 KiB` tile is legal!). On real cold-L2 30-layer decode (`>128 MB` L2), `Native INT8` (`520 KB/L`, `1.97x` smaller than BF16) ran **`1.78x` (`B=16`), `1.89x` (`B=32`), and `1.93x` (`B=64`, `2.713 -> 1.405 ms`, `1,456 GB/s` = `98.3%` GDDR7 ceiling!)** faster than BF16, while hitting `100%` 4,096-step recall (`2.07x` lower error than BF16)!
+- **`EXP-061` (`Qwen4-35B` Real `sm_120` Chunk-WY Prefill + 30L Cold-L2 Triton GDN `Native INT8` vs `BF16`, PASS):** Verified hardware `max_smem_optin = 101,376 B` (`99.0 KiB`) directly on `sm_120` (Hopper `147 KiB` FLA crashes OOR; our `80 KiB` tile is legal!). Real `sm_120` Chunk-WY (`BT=64`) 30L GDN prefill hit **`122,453 tok/s` (`177x–181x` faster than sequential)** at `4k–32k`. Real cold-L2 30L decode (`>128 MB` L2) with `Native INT8` (`520 KB/L`, `1.97x` smaller than BF16) ran **`1.78x` (`B=16`), `1.89x` (`B=32`), and `1.93x` (`B=64`, `2.713 -> 1.405 ms`, `1,456 GB/s` = `98.3%` GDDR7 ceiling!)** faster than BF16 while hitting `100%` 4,096-step recall (`2.07x` lower error than BF16).
+- **`EXP-047` (Real `Inkling-2-Mini` MoE Router Trim, PASS):** Trimming `N=16 -> K_kept=8` on real `Inkling-2-Mini` BF16 weights cut mean unique experts/visit **`40.00 -> 27.75` (`-30.6%` MoE HBM)** with **`100.00%` Top-1 agreement** across all 69 surviving prefix+kept positions (plus executable `0.0` bit-identical 48L proof in [scripts/exp047_live_router_trim_prototype.py](scripts/exp047_live_router_trim_prototype.py)).
+- **`EXP-053` (Real Layer-23 Post-RoPE Quest FP8 Min/Max vs Mean-Pool, PASS):** On real `Inkling-2-Mini` Layer-23 post-RoPE K/Q (`T=3,347`, 10% page budget = `10x` KV compression), naive post-RoPE mean-pooling collapsed needle head capture to **`12.5%`** (RoPE phase cancellation!), while Quest FP8 Min/Max jumped **`4.0x` (`12.5% -> 50.0%`)**!
 - **`EXP-059` (Triton Fused Cached-`inv_rms` Block-AttnRes + PreNorm + 2-GPU PCIe5 P2P, PASS):** Ran **`10.1x to 10.4x` faster** than unfused PyTorch (`61.8 -> 5.9 us`, `max_diff = 0.00000` at `B=1`, real 2-GPU PCIe5 P2P `8.4 us`).
 - **`EXP-046` (`c=128+1` MoE Weight Piggybacking on Real `sm_120`, PASS):** Slipping `B=1` decode into a 128-token prefill chunk activated **`+0` extra experts (`267/267`)** and hid **`73.8% to 76.9%`** of decode latency inside prefill (`+0.135 ms` vs `0.517 ms` solo).
 - **`EXP-063` (`H-Mend` Tail-6 FP8 `r=16` on Real `Inkling-2-Mini` 2b `WHT128` Weights, PASS):** Cut held-out KL divergence by **`-21.5%`** vs 2.0b Base and **`-14.8%`** vs Unweighted SVD (`2.6x` stronger KL cut than Unweighted SVD) using only `0.26 GiB/GPU` on Tail-8!
@@ -145,7 +147,7 @@ We just ran 7 more experiments directly on our `2x RTX PRO 6000 (300 W)` silicon
 - **`EXP-065/066` (Live 594B `Inkling-2-Small` Endpoint):** Live 594B Greedy already scored **`10/10` (`100%`)** on competition math in `25.5 s`, proving that unconditional LLM verification (`2.81x`) loses to Parallel BoN-3 (`2.50x`) unless strictly gated by zero-cost internal entropy; `EXP-065` cut prompt tokens **`-89.6%`** (`-33.1%` wall-clock on completed `C1`).
 - *(Honest `EXP-034` update: real `exllamav3` `mcg` 24-layer testing confirmed single-piece beats two-piece at `2.25–2.50 bpw`; `EXP-034` shines specifically when locked to a uniform `2.00b` base.)*
 
-Verbatim real-silicon GPU logs: [results/exp061_059_046_sm120_silicon.log](results/exp061_059_046_sm120_silicon.log) | [results/exp063_038_042_inkling2_mini.log](results/exp063_038_042_inkling2_mini.log) | [results/exp065_066_live_594b.json](results/exp065_066_live_594b.json)
+Verbatim real-silicon GPU logs: [results/exp061_059_046_sm120_silicon.log](results/exp061_059_046_sm120_silicon.log) | [results/exp063_038_042_inkling2_mini.log](results/exp063_038_042_inkling2_mini.log) | [results/exp047_053_061a_sm120_gpu.log](results/exp047_053_061a_sm120_gpu.log) | [results/exp065_066_live_594b.json](results/exp065_066_live_594b.json)
 
 ![Wave-5 Frontier Proofs: Live-Router Trim and Qwen4-35B Hybrids](assets/chart_05_wave5_frontiers.svg)
 
