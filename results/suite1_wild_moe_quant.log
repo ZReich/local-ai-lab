@@ -1,0 +1,64 @@
+[transformers] Unknown quantization type, got modelopt - supported types are: ['awq', 'bitsandbytes_4bit', 'bitsandbytes_8bit', 'gptq', 'aqlm', 'quanto', 'quark', 'fouroversix', 'fp_quant', 'eetq', 'higgs', 'hqq', 'compressed-tensors', 'fbgemm_fp8', 'torchao', 'bitnet', 'vptq', 'spqr', 'fp8', 'gguf', 'nvfp4', 'mxfp8', 'auto-round', 'mxfp4', 'metal', 'sinq', 'gemma']. Hence, we will skip the quantization. To remove the warning, you can delete the quantization_config attribute in config.json
+Loading weights:   0%|          | 0/1115 [00:00<?, ?it/s]Loading weights:   6%|▌         | 65/1115 [00:00<00:07, 143.21it/s]Loading weights:   7%|▋         | 80/1115 [00:00<00:07, 143.43it/s]Loading weights:   9%|▊         | 95/1115 [00:00<00:07, 142.05it/s]Loading weights:  10%|▉         | 110/1115 [00:00<00:07, 139.06it/s]Loading weights:  11%|█▏        | 126/1115 [00:00<00:07, 139.04it/s]Loading weights:  15%|█▌        | 168/1115 [00:01<00:04, 206.61it/s]Loading weights:  18%|█▊        | 202/1115 [00:01<00:03, 236.65it/s]Loading weights:  24%|██▍       | 265/1115 [00:01<00:02, 337.17it/s]Loading weights:  30%|██▉       | 329/1115 [00:01<00:01, 400.70it/s]Loading weights:  33%|███▎      | 371/1115 [00:01<00:01, 373.75it/s]Loading weights:  37%|███▋      | 410/1115 [00:01<00:02, 328.91it/s]Loading weights:  41%|████▏     | 461/1115 [00:01<00:01, 331.78it/s]Loading weights:  44%|████▍     | 496/1115 [00:01<00:01, 312.13it/s]Loading weights:  47%|████▋     | 528/1115 [00:02<00:01, 302.12it/s]Loading weights:  50%|█████     | 560/1115 [00:02<00:01, 299.58it/s]Loading weights:  53%|█████▎    | 591/1115 [00:02<00:01, 294.88it/s]Loading weights:  56%|█████▌    | 621/1115 [00:02<00:04, 120.90it/s]Loading weights:  59%|█████▉    | 661/1115 [00:03<00:03, 127.39it/s]Loading weights: 100%|██████████| 1115/1115 [00:03<00:00, 344.19it/s]
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+[Suite 1 Oracle BF16] PPL=2.05229
+
+================ EXP-077: CAUSAL EXPERT-GRAVITY (REAL ROUTER HYSTERESIS) ================
+  gamma=0.00 | U(4)=20.00 U(8)=29.63 | PPL=2.0523 | KL=0.00000 | Top1=100.00%
+  gamma=0.05 | U(4)=18.50 U(8)=27.14 | PPL=2.0523 | KL=0.00348 | Top1= 98.21%
+  gamma=0.10 | U(4)=16.82 U(8)=24.27 | PPL=2.0508 | KL=0.00565 | Top1= 97.44%
+  gamma=0.15 | U(4)=15.36 U(8)=21.72 | PPL=2.0506 | KL=0.00899 | Top1= 97.69%
+  gamma=0.25 | U(4)=12.81 U(8)=17.12 | PPL=2.0962 | KL=0.02086 | Top1= 96.67%
+  gamma=0.40 | U(4)=10.52 U(8)=12.85 | PPL=2.1486 | KL=0.06531 | Top1= 94.87%
+
+================ EXP-078: WHT-SIMHASH TAIL-EXPERT MEMOIZER ================
+  hit_d4          | TailHit= 0.00% | HitL2Err=0.000 | PPL=2.0656 | KL=0.00780 | Top1= 97.69%
+  hit_d8          | TailHit= 0.00% | HitL2Err=0.000 | PPL=2.0656 | KL=0.00780 | Top1= 97.69%
+  hit_d12         | TailHit= 0.64% | HitL2Err=1.101 | PPL=2.0656 | KL=0.00780 | Top1= 97.69%
+  drop_same_d12   | TailHit= 0.64% | HitL2Err=0.000 | PPL=2.0656 | KL=0.00779 | Top1= 97.69%
+
+================ EXP-095: CURVETQ vs WHT128 vs 3-STAGE GIVENS-BUTTERFLY (2b MSE) ================
+  L11_global_q_proj  | WHT128=0.12638 | CurveTQ=0.29359 (+132.3%) | Butterfly3=0.18003 (+42.5%)
+  L17_global_q_proj  | WHT128=0.12193 | CurveTQ=0.29245 (+139.9%) | Butterfly3=0.17742 (+45.5%)
+  L11_global_o_proj  | WHT128=0.11650 | CurveTQ=0.21867 (+87.7%) | Butterfly3=0.14034 (+20.5%)
+  L14_swa_q_proj     | WHT128=0.11628 | CurveTQ=0.22761 (+95.8%) | Butterfly3=0.14537 (+25.0%)
+
+================ 2b WHT128 SUITE: EXP-073, 074, 075, 076, 093, 094 ================
+[2b Base] Quantized L16..L23 (experts + o_proj) to 2b WHT128 in 5.3s
+  [2b Base] PPL=2.08827 | KL=0.045633 | Top1=96.92% | NeedleKL=0.021578
+
+--- EXP-073: WHT-Suture (Zero-Retrellis svh Scale + Router Drift Surgery) ---
+  svh-only      : KL=0.044906 ( +1.6% KL recovery) | PPL=2.08942 | Top1=96.92%
+  svh+router    : KL=0.044777 ( +1.9% KL recovery) | PPL=2.09560 | Top1=97.18% | RouterJaccard 80.0%->80.7%
+
+--- EXP-076: SwiGLU-SURE Rational Wiener Shrinkage on 2b ---
+  c=0.05 | KL=0.038365 (+15.9%) | PPL=2.10845 | Top1=96.92%
+  c=0.10 | KL=0.039110 (+14.3%) | PPL=2.11041 | Top1=97.18%
+  c=0.15 | KL=0.038670 (+15.3%) | PPL=2.12159 | Top1=96.92%
+  c=0.25 | KL=0.040842 (+10.5%) | PPL=2.11468 | Top1=97.18%
+  c=0.40 | KL=0.045952 ( -0.7%) | PPL=2.11277 | Top1=96.41%
+
+--- EXP-074: Spill-Budgeted Super-K (k in {4, 8, 12}, Norm-Preserving Taper) ---
+  superK12_a0.25     (k_avg=8.80) | KL=0.038591 (+15.4%) | PPL=2.10963 | Top1=96.92%
+  superK12_a0.50     (k_avg=8.80) | KL=0.038067 (+16.6%) | PPL=2.10368 | Top1=96.92%
+  modeA_iso8_a0.50   (k_avg=8.27) | KL=0.039168 (+14.2%) | PPL=2.10386 | Top1=97.18%
+  modeB_k6.8_a0.50   (k_avg=7.42) | KL=0.043075 ( +5.6%) | PPL=2.10328 | Top1=97.44%
+
+--- EXP-075: AttnRes Depth-Wiener (Tiny Per-Layer Residual Gain Calibration) ---
+  16-scalar Depth-Wiener | KL=0.044144 ( +3.3%) | PPL=2.09253 | Top1=96.15% | mlp_gains=[1.195, 1.113, 1.25, 1.25, 1.25, 1.148, 1.13, 1.25]
+
+--- EXP-093: Align-Then-Correct Asymmetric o_proj Sidecar (r=32) vs Sym SVD ---
+  Sym SVD o_proj r=32  : KL=0.046949 ( -2.9%) | PPL=2.09168 | Top1=97.44%
+  Asym ATC o_proj r=32 : KL=0.051206 (-12.2%) | PPL=2.07251 | Top1=96.15%
+
+--- EXP-094: TriLens Global-vs-SWA Surgical Contrast (Top-32 Vocab Rows) ---
+Traceback (most recent call last):
+  File "/tmp/exp073_078_093_095_wild_moe_quant_gpu.py", line 1101, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "/tmp/exp073_078_093_095_wild_moe_quant_gpu.py", line 1085, in main
+    r2b = run_2b_repair_suite(model, llm, tok, ora_logits)
+  File "/tmp/exp073_078_093_095_wild_moe_quant_gpu.py", line 1017, in run_2b_repair_suite
+    l_fin = base_logits[name].to(dev)  # (T, V)
+            ~~~~~~~~~~~^^^^^^
+KeyError: 'math_mod'

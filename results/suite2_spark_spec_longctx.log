@@ -1,0 +1,48 @@
+
+================ EXP-089: WATT-SHAPER (REAL sm_120 300W POWER & CLOCK PHYSICS) ================
+  BF16 Dense 4096x6144     |  227.8 TFLOPS | 241.6 W |  1636 MHz | 0.943 TF/W
+  BF16 Sawtooth Valley     |  126.6 TFLOPS | 266.0 W |  2002 MHz | 0.476 TF/W
+  FP8 E4M3 _scaled_mm      |  428.0 TFLOPS | 278.1 W |  1694 MHz | 1.539 TF/W
+[transformers] Unknown quantization type, got modelopt - supported types are: ['awq', 'bitsandbytes_4bit', 'bitsandbytes_8bit', 'gptq', 'aqlm', 'quanto', 'quark', 'fouroversix', 'fp_quant', 'eetq', 'higgs', 'hqq', 'compressed-tensors', 'fbgemm_fp8', 'torchao', 'bitnet', 'vptq', 'spqr', 'fp8', 'gguf', 'nvfp4', 'mxfp8', 'auto-round', 'mxfp4', 'metal', 'sinq', 'gemma']. Hence, we will skip the quantization. To remove the warning, you can delete the quantization_config attribute in config.json
+Loading weights:   0%|          | 0/1115 [00:00<?, ?it/s]Loading weights:   6%|▌         | 65/1115 [00:00<00:05, 206.12it/s]Loading weights:   8%|▊         | 86/1115 [00:00<00:06, 156.56it/s]Loading weights:  10%|▉         | 106/1115 [00:00<00:06, 162.24it/s]Loading weights:  11%|█▏        | 126/1115 [00:00<00:06, 164.73it/s]Loading weights:  13%|█▎        | 146/1115 [00:00<00:05, 170.75it/s]Loading weights:  15%|█▌        | 168/1115 [00:00<00:05, 176.79it/s]Loading weights:  18%|█▊        | 202/1115 [00:01<00:04, 220.01it/s]Loading weights:  21%|██        | 234/1115 [00:01<00:03, 242.06it/s]Loading weights:  24%|██▍       | 266/1115 [00:01<00:03, 259.32it/s]Loading weights:  30%|██▉       | 329/1115 [00:01<00:02, 356.86it/s]Loading weights:  33%|███▎      | 366/1115 [00:01<00:02, 354.25it/s]Loading weights:  36%|███▌      | 403/1115 [00:01<00:02, 355.64it/s]Loading weights:  41%|████▏     | 461/1115 [00:01<00:01, 411.92it/s]Loading weights:  45%|████▌     | 503/1115 [00:01<00:01, 312.70it/s]Loading weights:  48%|████▊     | 538/1115 [00:02<00:01, 317.93it/s]Loading weights:  52%|█████▏    | 581/1115 [00:02<00:01, 338.09it/s]Loading weights:  55%|█████▌    | 617/1115 [00:02<00:01, 321.46it/s]Loading weights:  58%|█████▊    | 651/1115 [00:02<00:02, 161.37it/s]Loading weights:  61%|██████    | 677/1115 [00:03<00:03, 125.87it/s]Loading weights: 100%|██████████| 1115/1115 [00:03<00:00, 352.31it/s]
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+[Suite 2 Oracle BF16] PPL=1.24478
+
+================ EXP-085: EF-RoCE (2-STEP RS+AG WHT32+FP8 / HYBRID INT4 +/- EF) ================
+  fp8_no_ef              | PPL=1.24861 | KL=0.000633 | Top1=100.00% | NeedleKL=0.003701 (100.0%)
+  fp8_ef_b0.9            | PPL=1.24757 | KL=0.002774 | Top1=100.00% | NeedleKL=0.008605 (100.0%)
+  hybrid_int4_no_ef      | PPL=1.24264 | KL=0.001225 | Top1=100.00% | NeedleKL=0.006287 (100.0%)
+  hybrid_int4_ef_b0.9    | PPL=1.30403 | KL=0.056521 | Top1= 97.36% | NeedleKL=0.059802 (100.0%)
+
+================ EXP-086: K-HEAVY HEAD-ADAPTIVE GLOBAL KV (LOHQ SWEEP) ================
+[EXP-086] Global layers=[5, 11, 17, 23] | n_kv_heads=8, head_dim=128 (32 global KV heads)
+  LOHQ Mean K_KL=0.000393 vs V_KL=0.000405 (K/V ratio=0.97x | Top-K / Bot-V spread=111.1x!)
+  uniform_2.0b             (avg=2.000b) | PPL=1.25452 | KL=0.002409 | Top1=100.00% | NeedleKL=0.019463 (100.0%)
+  uniform_1.5b             (avg=1.500b) | PPL=1.24223 | KL=0.004560 | Top1= 98.68% | NeedleKL=0.023667 ( 93.8%)
+  profileA_spark_1.625b    (avg=1.688b) | PPL=1.25215 | KL=0.003795 | Top1=100.00% | NeedleKL=0.013996 (100.0%)
+  profileB_iso2.0b_kheavy  (avg=1.875b) | PPL=1.24691 | KL=0.006275 | Top1= 99.56% | NeedleKL=0.059562 ( 93.8%)
+
+================ EXP-087 (ECHO-PAGES) & EXP-090 (SWA-WORMHOLES) ================
+  [EXP-087] L05->L11 | Pure Inherit Recall= 66.7% | +4x-Scout Recall= 81.0%
+  [EXP-087] L11->L17 | Pure Inherit Recall= 71.4% | +4x-Scout Recall= 90.5%
+  [EXP-087] L17->L23 | Pure Inherit Recall= 81.0% | +4x-Scout Recall= 85.7%
+  [EXP-090] 2-Hop Needle NLL: Vanilla=0.32735 -> SWA-Wormhole(+64 toks)=0.35915 (gain=-0.03181 nats!)
+
+================ EXP-092: COALITION-BUDGETED SELF-SPECULATION (K=6 CHUNK) ================
+  exact_unbounded  | Uniq(K=6)=24.85 | PPL=1.24478 | KL=0.000000 | Top1=100.00% | Needle=100.0%
+  B_swa=12         | Uniq(K=6)=13.00 | PPL=1.39452 | KL=0.124750 | Top1= 96.04% | Needle=100.0%
+  B_swa=16         | Uniq(K=6)=17.00 | PPL=1.28338 | KL=0.038690 | Top1= 98.24% | Needle=100.0%
+  B_swa=20         | Uniq(K=6)=21.00 | PPL=1.24978 | KL=0.015020 | Top1= 98.68% | Needle=100.0%
+  B_swa=24         | Uniq(K=6)=25.00 | PPL=1.24728 | KL=0.007709 | Top1= 99.56% | Needle=100.0%
+
+================ SPEC-DECODE SUITE: EXP-079, 080, 081, 083, 084, 088 ================
+[SpecSuite] Loaded 5 REAL live 594B target traces from /tmp/live_594b_traces.json
+[SpecSuite] Evaluated 2114 REAL 594B tokens under Inkling-2-Mini drafter: step-1 greedy match=90.02%
+  [EXP-079 BUCKSTOP] Fixed K=7 acc=5.31 -> BUCKSTOP acc=5.29 | sm120=+26.2% | sm121=+26.4%
+  [EXP-080 RESIDUAL-DELTA] Rejections 211->222 (-5.2% cut) | Regression=0.61%
+  [EXP-081 SPLICE-GATE] Events=819 | Early-Reject Caught=88.8% | False-Veto=1.4%
+  [EXP-083 PHOENIX-CACHE] Rejections=211 | Shift-Salvage (>=2 valid future toks)=86.3%
+  [EXP-084 TRUST-SPRINT] SprintShare=37.1% | MeanLen=14.5 | Rollback@16+=0.0% | SoftAccept=0.00%
+  [EXP-088 GRACE-SHADOW] Real MoE U(1)=8.0 -> U(4)=20.29 (ratio=2.54x) -> Spark Net Speedup=1.42x!
+
+[SUITE 2 DONE] Saved /tmp/suite2_spark_spec_longctx.json

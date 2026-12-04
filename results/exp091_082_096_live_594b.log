@@ -1,0 +1,21 @@
+
+================ EXP-091: LIVE 594B </think> EAT ESCAPE VALVE ================
+  m1: full_ok=True think_toks= 354 paras= 2 | EAT_cut= 205 (-42.1%) eat_ok=True (1.4s)
+  m2: full_ok=True think_toks= 252 paras= 1 | EAT_cut= 252 (- 0.0%) eat_ok=True (0.8s)
+  m3: full_ok=True think_toks= 290 paras= 2 | EAT_cut=  51 (-82.4%) eat_ok=False (1.1s)
+  m4: full_ok=True think_toks= 107 paras= 4 | EAT_cut=  92 (-14.0%) eat_ok=True (1.2s)
+  m5: full_ok=True think_toks= 171 paras= 3 | EAT_cut= 163 (- 4.7%) eat_ok=True (0.9s)
+  m6: full_ok=True think_toks= 206 paras= 5 | EAT_cut= 101 (-51.0%) eat_ok=False (0.9s)
+[EXP-091 SUMMARY] Full=6/6 (1380 think toks) | EAT Escape Valve=4/6 (saved 37.4% <think> tokens!) | frac_acc={'35%': '2/6', '50%': '4/6', '65%': '5/6'}
+
+================ EXP-082 (REPO-SAM) & EXP-096 (REJECTION-RECYCLING JACOBI) ================
+[EXP-082] Indexed 40 repo files (180201 toks, ~2.63 MB Tier-1 RAM)
+  code_verify   : out_toks= 482
+  json_tool_1   : out_toks= 146
+  code_refactor : out_toks= 535
+  zig_env_patch : out_toks= 613
+  json_schema_2 : out_toks= 415
+[EXP-082 SUMMARY] Prompt SAM=20.45% | +Repo-SAM Extra=+1.19% (precision=3.01%, RAM=2.63 MB)
+[EXP-096 SUMMARY] Plain N-gram=1.505 tok/step | Rejection-Recycling Jacobi=1.416 tok/step (-5.9%)
+
+[DONE] Saved /tmp/exp091_082_096_live_594b.json and /tmp/live_594b_traces.json

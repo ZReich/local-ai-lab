@@ -1,0 +1,179 @@
+{
+  "exp091_eat": {
+    "n_prompts": 6,
+    "full_acc": "6/6",
+    "eat_acc": "4/6",
+    "full_think_toks": 1380,
+    "eat_saved_toks": 516,
+    "eat_saved_pct": 37.4,
+    "frac_acc": {
+      "35%": "2/6",
+      "50%": "4/6",
+      "65%": "5/6"
+    },
+    "items": [
+      {
+        "id": "m1",
+        "gold": "49",
+        "full_ok": true,
+        "full_think_toks": 354,
+        "eat_cut_toks": 205,
+        "eat_ok": true,
+        "probes": [
+          {
+            "frac": "35%",
+            "cut_toks": 205,
+            "ans": "49",
+            "ok": true
+          },
+          {
+            "frac": "50%",
+            "cut_toks": 205,
+            "ans": "49",
+            "ok": true
+          },
+          {
+            "frac": "65%",
+            "cut_toks": 205,
+            "ans": "49",
+            "ok": true
+          }
+        ]
+      },
+      {
+        "id": "m2",
+        "gold": "370",
+        "full_ok": true,
+        "full_think_toks": 252,
+        "eat_cut_toks": 252,
+        "eat_ok": true,
+        "probes": []
+      },
+      {
+        "id": "m3",
+        "gold": "41",
+        "full_ok": true,
+        "full_think_toks": 290,
+        "eat_cut_toks": 51,
+        "eat_ok": false,
+        "probes": [
+          {
+            "frac": "35%",
+            "cut_toks": 51,
+            "ans": "45",
+            "ok": false
+          },
+          {
+            "frac": "50%",
+            "cut_toks": 51,
+            "ans": "45",
+            "ok": false
+          },
+          {
+            "frac": "65%",
+            "cut_toks": 51,
+            "ans": "45",
+            "ok": false
+          }
+        ]
+      },
+      {
+        "id": "m4",
+        "gold": "1/9",
+        "full_ok": true,
+        "full_think_toks": 107,
+        "eat_cut_toks": 92,
+        "eat_ok": true,
+        "probes": [
+          {
+            "frac": "35%",
+            "cut_toks": 31,
+            "ans": "2/9",
+            "ok": false
+          },
+          {
+            "frac": "50%",
+            "cut_toks": 47,
+            "ans": "1/9",
+            "ok": true
+          },
+          {
+            "frac": "65%",
+            "cut_toks": 92,
+            "ans": "1/9",
+            "ok": true
+          }
+        ]
+      },
+      {
+        "id": "m5",
+        "gold": "20",
+        "full_ok": true,
+        "full_think_toks": 171,
+        "eat_cut_toks": 163,
+        "eat_ok": true,
+        "probes": [
+          {
+            "frac": "35%",
+            "cut_toks": 39,
+            "ans": "",
+            "ok": false
+          },
+          {
+            "frac": "50%",
+            "cut_toks": 163,
+            "ans": "20",
+            "ok": true
+          },
+          {
+            "frac": "65%",
+            "cut_toks": 163,
+            "ans": "20",
+            "ok": true
+          }
+        ]
+      },
+      {
+        "id": "m6",
+        "gold": "0",
+        "full_ok": true,
+        "full_think_toks": 206,
+        "eat_cut_toks": 101,
+        "eat_ok": false,
+        "probes": [
+          {
+            "frac": "35%",
+            "cut_toks": 101,
+            "ans": "4",
+            "ok": false
+          },
+          {
+            "frac": "50%",
+            "cut_toks": 101,
+            "ans": "4",
+            "ok": false
+          },
+          {
+            "frac": "65%",
+            "cut_toks": 170,
+            "ans": "0",
+            "ok": true
+          }
+        ]
+      }
+    ]
+  },
+  "exp082_repo_sam": {
+    "repo_files": 40,
+    "index_mb": 2.63,
+    "tot_out_toks": 2191,
+    "prompt_sam_pct": 20.45,
+    "repo_sam_extra_pct": 1.19,
+    "repo_sam_precision_pct": 3.01
+  },
+  "exp096_jacobi_recycle": {
+    "plain_toks_per_step": 1.505,
+    "recycle_toks_per_step": 1.416,
+    "recycle_lift_pct": -5.88
+  }
+}

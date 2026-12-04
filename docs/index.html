@@ -618,6 +618,19 @@
         <img src="assets/chart_07_qwen4_and_anchor_prefill.svg" alt="Day-0 Qwen4 and Anchor-Protected Prefill chart" loading="lazy" />
       </div>
     </div>
+
+    <div class="chart-card">
+      <div class="card-head">
+        <div>
+          <h2>8. 23-Idea Wild Inkling-2-Small Blitz: 13 Proven Real-GPU Wins &amp; 10 Honest Kills</h2>
+          <div class="meta">Bit-exact BUCKSTOP (+26.4%), SPLICE-GATE (88.8% SAM16 reject catch), PHOENIX (86.3% shift-salvage), TRUST-SPRINT (0% rollback), WHT32 RoCE 2.51x wire cut (100% Top-1), 1.688b 1M Spark KV, SwiGLU-SURE (-15.9% KL), Super-K, and Causal Expert-Gravity (-26.7% U8).</div>
+        </div>
+        <a class="btn" href="assets/chart_08_wild24_inkling2_blitz.svg" target="_blank" rel="noopener">Open Full SVG ↗</a>
+      </div>
+      <div class="chart-img-wrap">
+        <img src="assets/chart_08_wild24_inkling2_blitz.svg" alt="23-Idea Wild Inkling-2-Small Blitz chart" loading="lazy" />
+      </div>
+    </div>
   </section>
 
   <!-- ==================== TAB 4: CREDITS & UPSTREAM ==================== -->
@@ -1137,6 +1150,41 @@ const EXPERIMENTS = [
     plain: "Uses a fixed-grid GPU work queue so EXP-047 Live-Router Trim and EXP-055 FSM Pruning can dynamically skip 20–40% of experts inside ONE captured CUDA graph with zero CPU-GPU sync stalls.",
     eng: "6 static buckets {1,2,4,6,12,18} + fixed-grid 188/48-CTA atomicAdd tile cursor; zero padded expert reads; TP=2 lockstep BAR1 / IBGDA graph capture.",
     links: [{ label: "PR Blueprint", path: "recipes/pr-blueprints-and-master-roadmap.md" }]
+  },
+  {
+    id: "EXP-079..088", cat: "win", badge: "100% BIT-EXACT WIN",
+    title: "Wild Spec-Decode Stack: BUCKSTOP, SPLICE-GATE, PHOENIX-CACHE & TRUST-SPRINT",
+    metric: "+26.4% Spark / +26.2% PRO 6000 · 88.8% SAM16 catch · 0.0% rollback",
+    plain: "Tested on 2,114 live 594B code & JSON tokens: smart bucket stopping (+26.4%), 1-pass drafter audit over SAM16 spans (88.8% early rejects caught, 1.4% false veto), 86.3% rejection shift-salvage, and N=32 high-confidence sprints with 0% rollbacks — all 100% bit-exact!",
+    eng: "Real 594B traces + Inkling-2-Mini drafter (90.0% step-1): BUCKSTOP +26.2% sm_120 / +26.4% sm_121; SPLICE-GATE 88.8% catch / 1.4% false veto (819 events); PHOENIX 86.3% >=2-tok shift-salvage; TRUST-SPRINT 37.1% share, 14.5 len, 0.0% rollback @16+; GRACE-SHADOW 1.42x Spark ARM SAM16.",
+    links: [
+      { label: "Write-up 12", path: "writeups/12-23-wild-ideas-inkling2-blitz.md" },
+      { label: "Suite 2 Script", path: "scripts/exp079_092_spark_spec_longctx_gpu.py" },
+      { label: "Raw GPU Log", path: "results/suite2_spark_spec_longctx.log" }
+    ]
+  },
+  {
+    id: "EXP-085/086", cat: "win", badge: "PROVEN SPARK WIN",
+    title: "WHT32 No-EF 2.51x RoCE All-Reduce & 1.688b Head-Adaptive 1M Spark KV",
+    metric: "-132 ms/4k Spark chunk (100% Top-1) · 1.688b KV beats 2.0b 1.39x on Needle",
+    plain: "WHT32 2-step FP8/INT4 All-Reduce cuts 2x DGX Spark RoCE wire 2.51x with 100% Top-1 and 100% 2-hop Needle (while cross-layer Error-Feedback hurt 46x and was killed!). And because Global KV heads vary 111x in sensitivity, a 1.688b adaptive profile unlocks 1M context on Sparks while beating uniform 2.0b on 2-hop Needle!",
+    eng: "Exact 2-step RS+AG on Inkling-2-Mini: WHT32 FP8 KL=0.00063, Hybrid FP8/INT4 KL=0.00123 (100% Top-1 & 2-hop Needle; EF killed at 4.4x-46x worse). LOHQ 32 Global heads: 111.1x spread; 1.688b Profile A KL=0.00380, Top1=100%, 2-hop NeedleKL=0.01400 vs 0.01946 uniform 2.0b.",
+    links: [
+      { label: "Write-up 12", path: "writeups/12-23-wild-ideas-inkling2-blitz.md" },
+      { label: "Raw GPU Log", path: "results/suite2_spark_spec_longctx.log" }
+    ]
+  },
+  {
+    id: "EXP-074/076/077", cat: "win", badge: "PROVEN GPU WIN",
+    title: "SwiGLU-SURE (-15.9% KL), Spill-Budgeted Super-K & Causal Expert-Gravity",
+    metric: "0% BW 2b repair (-15.9% KL) · Faster Super-K · U(8) -26.7% w/ better PPL",
+    plain: "4 fused SwiGLU instructions kill dead-neuron 2-bit noise (-15.9% KL, 0% extra bytes); elastic k in {4,8,12} beats flat k=8 even when running faster (k=7.42, 97.44% Top-1); and causal router gravity cuts unique experts -26.7% while improving PPL!",
+    eng: "Real 2b WHT128 Inkling-2-Mini: SwiGLU-SURE c=0.05 KL 0.0456->0.0384 (-15.9%); Super-K iso-8.27 -14.2% KL, fast k=7.42 -5.6% KL & 97.44% Top-1; Causal Gravity gamma=0.15 U(4) 20.0->15.36 (-23.2%), U(8) 29.6->21.7 (-26.7%), PPL 2.0523->2.0506.",
+    links: [
+      { label: "Write-up 12", path: "writeups/12-23-wild-ideas-inkling2-blitz.md" },
+      { label: "Suite 1 Script", path: "scripts/exp073_078_093_095_wild_moe_quant_gpu.py" },
+      { label: "Raw GPU Log", path: "results/suite1_wild_moe_quant.log" }
+    ]
   },
   {
     id: "EXP-069", cat: "win", badge: "PROVEN GPU WIN",
