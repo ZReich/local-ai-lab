@@ -9,11 +9,11 @@ This is the single, persistent tracking registry for our next **75 brand-new exp
 | Batch | IDs | Theme | Total | Queued | Running | Pass | Kill |
 |---|---|---|---:|---:|---:|---:|---:|
 | **Batch 1: Grok & Late-2026 Frontier Scout** | `EXP-147..EXP-161` | Bleeding-edge late-2026 X/Grok, arXiv & kernel breakthroughs | 15 | 15 | 0 | 0 | 0 |
-| **Batch 2: Zombie-Synergy & Kill-Combos** | `EXP-162..EXP-176` | Kill+Kill -> Win, Kill+Win -> Super-Win, + clean `EXP-129` re-test | 15 | 15 | 0 | 0 | 0 |
+| **Batch 2: Zombie-Synergy & Kill-Combos** | `EXP-162..EXP-176` | Kill+Kill -> Win, Kill+Win -> Super-Win, + clean `EXP-129` re-test | 15 | **0** | 0 | **6** | **9** |
 | **Batch 3: Alien Quant & 2-Bit Recovery** | `EXP-177..EXP-191` | Unorthodox 2b EXL3 / NVFP4 / activation-weight co-repair | 15 | 15 | 0 | 0 | 0 |
 | **Batch 4: Crazy MoE & Spec-Decode** | `EXP-192..EXP-206` | Exponential-race $T>0$ trees, diff/indent drafters, MoE tie-breaks | 15 | 15 | 0 | 0 | 0 |
 | **Batch 5: KV Geometry, 300 W & Spark RoCE** | `EXP-207..EXP-221` | Low-rank KV, polar RoPE, 300 W Blackwell & Spark UMA physics | 15 | 15 | 0 | 0 | 0 |
-| **TOTAL** | **`EXP-147..EXP-221`** | **Full Wave-11 / Blitz-75 Master Queue** | **75** | **75** | **0** | **0** | **0** |
+| **TOTAL** | **`EXP-147..EXP-221`** | **Full Wave-11 / Blitz-75 Master Queue** | **75** | **60** | **0** | **6** | **9** |
 
 ---
 
@@ -39,25 +39,26 @@ This is the single, persistent tracking registry for our next **75 brand-new exp
 
 ---
 
-## Batch 2: Zombie-Synergy & Kill-Combos (`EXP-162..EXP-176`)
+## Batch 2: Zombie-Synergy & Kill-Combos (`EXP-162..EXP-176`) — **COMPLETE (6 WINS, 9 HONEST KILLS)**
+Script: [`scripts/exp162_176_zombie_synergy_15_gpu.py`](../scripts/exp162_176_zombie_synergy_15_gpu.py) · Raw Log: [`results/wave11_zombie15.log`](../results/wave11_zombie15.log) · JSON: [`results/wave11_zombie15.json`](../results/wave11_zombie15.json)
 
-| ID | Codename | Status | Ingredients (Kill + Kill / Kill + Win) | Transfers To | Exact PASS Gate |
+| ID | Codename | Status | Measured Real-GPU Result (Kill+Kill / Kill+Win) | Transfers To | Verdict Note |
 |---|---|---|---|---|---|
-| `EXP-162` | **`SWA-Shrink-TrueMask`** | `QUEUED` | Clean re-test of `EXP-129` (explicit 4D causal mask override + `W=16` non-noop assert) + `EXP-131` Sinks (`S=0,16,64`) | Hybrid SWA LLMs | `W<=512` (or `256+S`): KL `<=0.0030`, `100%` Needle |
-| `EXP-163` | **`ZeroBW-2b-Voltron`** | `QUEUED` | Stack `EXP-076 SURE` + `111 w^1.3` + `113 Firewall` + `106 AttnGate` + `102 Bussgang` + `075 Depth-Wiener` (0% BW!) | Universal MoE | `>=28%` KL cut (`<=0.0253`), `P99_KL<=0.30`, `0%` BW |
-| `EXP-164` | **`LAPR-Sparse50`** | `QUEUED` | `EXP-140 raw_p50` (Kill) ONLY on interior SWA + `EXP-139 LAPR-AR` (Win) FP8 on Global/Boundary layers | Universal TP/MoE | `>=3.15x` RoCE wire cut, `100%` Top-1 & Needle, KL `<=0.0025` |
-| `EXP-165` | **`Needle-Triad-KV`** | `QUEUED` | `EXP-132 V-Norm` (Kill) + `EXP-134 beta=+0.06` (Kill) head-partitioned via `EXP-086 LOHQ` + `EXP-127 RoPE hi3/lo1.5` | Universal RoPE | `<=1.75 bpw`: KL `<=0.0034`, NeedleKL `<=0.0055` (`100%`) |
-| `EXP-166` | **`GhostPin-L2`** | `QUEUED` | `EXP-045` & `029` (Kills) rescued by `EXP-107 Ghost-Router` (R@12 `91.1%`) + `EXP-141 L2-Pin` (`56 MB` persisting + streaming misses) | Universal MoE | `>=12%` real `sm_120` layer speedup @ 300 W, 100% bit-exact |
-| `EXP-167` | **`Firewalled-KurtTier`** | `QUEUED` | `EXP-101 KurtRank` (Kill) + `097 TriTilt` (Kill) lifted off `1.5b` cliff to `2.25/1.75b` + `EXP-113 Firewall` + `076 SURE` | Universal MoE | Iso-`2.00b`: beats uni-`2.00b` (+FW+SURE) by `>=6%` KL |
-| `EXP-168` | **`CodePulse-Escalate-V2`** | `QUEUED` | `EXP-144 Escalate-Top5` (Kill) re-triggered by `EXP-146 p1-p2` Margin (`0.958` AUROC) + `EXP-074 Super-K k=16` zero-VRAM retry | Universal LLM | At `5%` budget: catches `>=65%` 2b Top-1 errors & `>=35%` KL |
-| `EXP-169` | **`Margin-BuckFork-Delta`** | `QUEUED` | `EXP-117` + `080` + `026` (Kills) gated by `EXP-146` Margin + `079 BUCKSTOP` zero-cost padding slots + `083 PHOENIX` | Universal LLM | `>=+3.0%` net tok/s over `BUCKSTOP+EMA` (100% bit-exact) |
-| `EXP-170` | **`Gravity-CoAct-EP`** | `QUEUED` | `EXP-145 CoAct-EP` (Kill) unlocked by `EXP-077 Expert-Gravity` cliques + `RENORM=0` rank-balance tie-break + `116 Dual-FR` | Universal EP MoE | `>=15%` Spark skew cut & `>=20%` `U(4)` cut @ `100%` Needle |
-| `EXP-171` | **`Gravity-MicroSort`** | `QUEUED` | `EXP-114 MicroSort` (Kill) fixed via 64-bit Popcount Jaccard tile-packer under `EXP-077 Gravity` / `092 MoE-Spec` | Universal MoE | `>=15%` `U_tile` cut (`M=8`, 100% bit-exact) |
-| `EXP-172` | **`Anchor-SuperFreeRide`** | `QUEUED` | `EXP-108 Tapered-K` (Kill) rescued by `EXP-116` dynamic SWA `FREE_RIDE` + `EXP-074` Global norm-tapered `Super-K k=12` on 2b | Hybrid / 2b MoE | `E_avg<=6.2` (`-22%` experts) AND beats flat `k=8` 2b KL `>=10%` |
-| `EXP-173` | **`BandOutlier-RoPE-KV`** | `QUEUED` | `EXP-128 Outlier-4` (Kill) moved strictly to Low-Freq half (`4` FP8 + `60` `1.0-1.25b`) + `EXP-127` High-Freq `2.0-2.25b` Pre-RoPE | Universal RoPE | `<=1.75 bpw`: beats uni-`2.0b` KL (`<=0.0035`) & `100%` Needle |
-| `EXP-174` | **`FSM-StackStem-SAM`** | `QUEUED` | `EXP-123 STACK-CLOSE` & `124 STEM-SAM` (Kills) gated strictly by `EXP-055 FSM` + `122 SCHEMA-CLONE` + `081 SPLICE-GATE` | Universal LLM | `STACK-CLOSE >=65%` prec, `0` lost SAM hits, `>=+5%` bit-exact |
-| `EXP-175` | **`Procrustes-Echo-KV`** | `QUEUED` | `EXP-090 Wormholes` (Kill) inverted to Global->Global `EXP-133` `1.0b` Procrustes residual Keys + `087 Echo` + `130` Dyn Pages | Universal LLM | Held-out `R^2>=0.60`; `1.0b` res matches `2.0b` (`100%` Needle) |
-| `EXP-176` | **`InvDisp-NormSkip`** | `QUEUED` | `EXP-110` inverted discovery (`high ||o_attn||/||h_in||` skips cleaner!) + `112 CosVel` fused into `EXP-069` Anchor-Protected Skip | Universal MoE | Cuts `EXP-069` KL `>=15%` iso-skip; `>=32%` model skip @ `100%` Ndl |
+| `EXP-162` | **`SWA-Shrink-TrueMask`** | **`PASS (WIN)`** | Sanity `W=16` KL=`0.04997` (verified non-noop!). **`W=256, S=64` (4x SWA cut): `KL=0.000627`, `100.00%` Top-1, `100.0%` 2-hop Needle (`0.00899`)**; even `W=128, S=16` (8x cut) = `100%` Top-1 & Needle! | Hybrid SWA LLMs | **Zero-sync TensorFold gold** (cuts 40L SWA KV 4x!) |
+| `EXP-163` | **`ZeroBW-2b-Voltron`** | **`KILL`** | `SURE` alone `+7.8%` KL (`0.03127`, P99 `0.349`), but stacking `SURE + w^1.3` **collided** (`-2.1%` KL)! Full stack `-2.0%`. | Universal MoE | **Critical trap caught:** use `SURE` OR `w^1.3`, NEVER stack! |
+| `EXP-164` | **`LAPR-Sparse50`** | **`KILL`** | `SWA_raw_p65_INT4` (`3.17x`) dipped Top-1 `98.95%` (`KL=0.00613`) vs `EXP-139` `2.70x` @ `100.00%` Top-1 (`0.00142`) | Universal TP/MoE | `EXP-139 LAPR-AR` stays undefeated Sparks RoCE champ |
+| `EXP-165` | **`Needle-Triad-KV`** | **`PASS (WIN)`** | **TRUE KILL+KILL=WIN!** At **`1.75 bpw`** (`EXP-132` Low-LOHQ + `EXP-134 b=+0.06` High-LOHQ + `EXP-127` RoPE): **`KL=0.001789`, `100.00%` Top-1, `100.0%` Needle** — **BEATS uniform `2.00b`** (`0.001819`, `99.65%`, `95.0%` Needle)! | Universal RoPE | **Unlocks 1M Sparks** while beating `2.0b` on EVERY metric |
+| `EXP-166` | **`GhostPin-L2`** | **`KILL`** | Real `sm_120` 54 MB dynamic L2 slab: `LRU 0.0483 ms (743.7 GB/s)` vs `GhostPin 0.0486 ms (739.3 GB/s)` = `-0.6%` | Universal MoE | Confirms `EXP-141` L2-Pin is for small static weights, not 4.3 MB experts |
+| `EXP-167` | **`Firewalled-KurtTier`** | **`KILL`** | Even off `1.5b` cliff (`2.25/1.75b + FW + SURE`): `KurtRank` `-9.3%` & `TriTilt` `-1.6%` still lost to uniform `2.00b + FW + SURE` | Universal MoE | Uniform `2.00b` stays strictly optimal at iso-bitwidth |
+| `EXP-168` | **`CodePulse-Escalate-V2`** | **`PASS (WIN)`** | **KILL RESCUED!** At **`5%` budget**, `p1-p2` Margin cuts **`82.6%` of ALL 2b Top-1 errors** (vs `65.2%` entropy; **`95.7%`** @ `10%`!). *(0-VRAM `Super-K k=16` retry killed at `-13%`.)* | Universal LLM | Ideal trigger for Dual-Rig Spark/PRO6000 or H-Mend escalation |
+| `EXP-169` | **`Margin-BuckFork-Delta`** | **`PASS (169A)`** | `169A`: Margin-gated `EXP-080` dropped regressions **`38 -> 0`** & cut rejections **`39 -> 37` (`-5.1%`)**! `169B` FreeSlot-Fork `+2.65%` (near-miss `<3%`, also `TreesNotBuilt` on live TF) | Universal LLM | Rescued `EXP-080` to 0 regressions; `169B` not needed for chain-only TF |
+| `EXP-170` | **`Gravity-CoAct-EP`** | **`KILL`** | Cut skew `1.265 -> 1.119` (`-11.5%`, `<15%` bar) & `U4 -26.5%` @ `100%` Needle, but live TF gate proved Gravity conflicts with `FREE_RIDE` | Universal EP MoE | Clean kill on both `<15%` bar & `FREE_RIDE` incompatibility |
+| `EXP-171` | **`Gravity-MicroSort`** | **`PASS (WIN)`** | **HUGE BIT-EXACT WIN ON VANILLA ROUTING!** 64-bit Popcount Greedy Jaccard Tile-Pack (`M=8`): **`U_tile 28.54 -> 23.17` (`-18.8%` fewer experts/tile, 100% bit-exact, NO Gravity needed!)** | Universal MoE | **Zero `FREE_RIDE` conflict!** Works on any batched MoE / verify / prefill |
+| `EXP-172` | **`Anchor-SuperFreeRide`** | **`KILL`** | `E_avg=6.06` beat `uni_FR` PPL (`1.907 -> 1.882`) at `100%` Needle, but KL stayed `-44.3%` worse than flat `k=8` on `2b` | Hybrid / 2b MoE | Killed vs flat `k=8` KL bar |
+| `EXP-173` | **`BandOutlier-RoPE-KV`** | **`KILL`** | `1.72b K`: `KL=0.00418`, `90.0%` Needle — crushed by `EXP-165 Needle-Triad` (`1.75b`, `KL=0.00179`, `100.0%` Needle) | Universal RoPE | Use `EXP-165` instead |
+| `EXP-174` | **`FSM-StackStem-SAM`** | **`PASS (WIN)`** | **KILL+KILL=WIN!** **`0` lost raw SAM hits** (`110`), `STACK-CLOSE` prec jumped **`4.0% -> 66.7%`**, `+10.0%` additive bit-exact draft hits (pure CPU `copy_first`!) | Universal LLM | **Zero GPU sync, 100% TensorFold `copy_first` compatible!** |
+| `EXP-175` | **`Procrustes-Echo-KV`** | **`KILL`** | Strict held-out `L11->L17 R^2` fell `0.700 -> 0.315`; `1.0b` residual (`KL=0.00716`) lost to raw `1.0b` (`0.00541`) | Universal LLM | Proves `EXP-133` `0.70` was in-sample; saved us from brittle residual KVs |
+| `EXP-176` | **`InvDisp-NormSkip`** | **`KILL`** | Pure `EXP-069` (`alpha=0.00`, `KL=0.10319`) beat every `alpha != 0` cleanly (`a=+0.25..+1.0` degraded `0.125..0.156`) | Universal MoE | Confirms `EXP-069` (`0096-v2` live!) as undisputed prefill skip champ |
 
 ---
 

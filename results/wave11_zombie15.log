@@ -1,0 +1,96 @@
+==========================================
+[ZOMBIE-15] Running EXP-162..176 (15 Kill-Combo Real-GPU Experiments)
+
+================ EXP-166: GhostPin-L2 (Real sm_120 128 MB L2 Silicon) ================
+  [EXP-166 GhostPin-L2 (7/8 hits, 54MB pin)] LRU=0.0483ms (743.7 GB/s) -> GhostPin=0.0486ms (739.3 GB/s) = -0.6% (100% bit-exact!)
+[transformers] Unknown quantization type, got modelopt - supported types are: ['awq', 'bitsandbytes_4bit', 'bitsandbytes_8bit', 'gptq', 'aqlm', 'quanto', 'quark', 'fouroversix', 'fp_quant', 'eetq', 'higgs', 'hqq', 'compressed-tensors', 'fbgemm_fp8', 'torchao', 'bitnet', 'vptq', 'spqr', 'fp8', 'gguf', 'nvfp4', 'mxfp8', 'auto-round', 'mxfp4', 'metal', 'sinq', 'gemma']. Hence, we will skip the quantization. To remove the warning, you can delete the quantization_config attribute in config.json
+
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+
+[Zombie-Synergy Oracle BF16] PPL=1.86224
+
+--- EXP-162: SWA-Shrink-TrueMask (Explicit 4D Mask + Sinks S=0/16/64) ---
+  W=16_S=0     | KL=0.049966 | PPL=1.91133 | Top1= 96.86% | NeedleKL=0.03233 (100.0%)
+  W=512_S=0    | KL=0.000681 | PPL=1.86434 | Top1=100.00% | NeedleKL=0.00977 (100.0%)
+  W=512_S=16   | KL=0.000525 | PPL=1.86522 | Top1=100.00% | NeedleKL=0.00753 (100.0%)
+  W=256_S=0    | KL=0.000835 | PPL=1.86376 | Top1=100.00% | NeedleKL=0.01198 (100.0%)
+  W=256_S=16   | KL=0.000666 | PPL=1.86541 | Top1=100.00% | NeedleKL=0.00956 (100.0%)
+  W=256_S=64   | KL=0.000627 | PPL=1.86431 | Top1=100.00% | NeedleKL=0.00899 (100.0%)
+  W=128_S=16   | KL=0.002110 | PPL=1.86431 | Top1=100.00% | NeedleKL=0.02735 (100.0%)
+
+--- EXP-164: LAPR-Sparse50 (Interior SWA Sparse50 + Boundary LAPR FP8) ---
+  SWA_raw_p50_FP8    (6.07 bpe = 2.63x cut) | KL=0.012522 | Top1= 99.30% | Needle=100.0% (0.01201)
+  SWA_raw_p65_INT4   (5.04 bpe = 3.17x cut) | KL=0.006125 | Top1= 98.95% | Needle=100.0% (0.00668)
+  SWA_raw_p50_INT4   (4.49 bpe = 3.56x cut) | KL=0.014191 | Top1= 98.26% | Needle=100.0% (0.00950)
+
+--- EXP-165 (Needle-Triad), EXP-173 (BandOutlier-RoPE) & EXP-175 (Procrustes-Echo) ---
+  [KV Base Uni 2.0b S=64] KL=0.001819 | Top1= 99.65% | NeedleKL=0.01640 ( 95.0%)
+  [EXP-165 Needle-Triad 1.75b b=0.00] KL=0.002603 | Top1= 99.65% | NeedleKL=0.02984 (100.0%)
+  [EXP-165 Needle-Triad 1.75b b=+0.06] KL=0.001789 | Top1=100.00% | NeedleKL=0.01622 (100.0%)
+  [EXP-173 BandOutlier-RoPE 1.72b K] KL=0.004176 | Top1= 98.95% | NeedleKL=0.05083 ( 90.0%)
+  [EXP-175 raw_L17_23_1.0b ] KL=0.005405 | Top1= 99.30% | NeedleKL=0.06614 ( 90.0%) | HO_R2=0.0
+  [EXP-175 proc_res_1.0b   ] KL=0.007158 | Top1= 99.30% | NeedleKL=0.09279 ( 90.0%) | HO_R2=0.315
+  [EXP-175 proc_res_1.5b   ] KL=0.003529 | Top1= 99.65% | NeedleKL=0.04156 ( 95.0%) | HO_R2=0.3149
+
+--- EXP-170 (Gravity-CoAct-EP) & EXP-171 (Gravity-MicroSort Popcount Jaccard) ---
+  [EXP-170 Contiguous Base ] skew=1.265 | U4=19.23 | KL=0.00087 | Needle=100.0%
+  [EXP-170 Grav+MaxCut     ] skew=1.277 | U4=14.15 | KL=0.00887 | Needle=100.0%
+  [EXP-170 Grav+MC+Bal0.05 ] skew=1.119 | U4=14.14 | KL=0.00876 | Needle=100.0%
+  [EXP-171 Popcount Jaccard Vanilla] U_tile: 28.54 -> 23.17 (-18.8%, 100% bit-exact!)
+  [EXP-171 Popcount Jaccard Gravity] U_tile: 20.07 -> 18.46 (-8.0%, 100% bit-exact!)
+
+--- EXP-176: InvDisp-NormSkip (z(||x||) - alpha*z(||o_attn||/||h||) on EXP-069 Schedule) ---
+  iso24.8_SWA37_a-0.50   | KL=0.11361 | Top1= 94.77% | NeedleKL=0.01524 (100.0%)
+  iso24.8_SWA37_a+0.00   | KL=0.10319 | Top1= 94.43% | NeedleKL=0.01224 (100.0%)
+  iso24.8_SWA37_a+0.25   | KL=0.12516 | Top1= 93.38% | NeedleKL=0.01355 (100.0%)
+  iso24.8_SWA37_a+0.50   | KL=0.14351 | Top1= 92.68% | NeedleKL=0.01960 (100.0%)
+  iso24.8_SWA37_a+0.75   | KL=0.15057 | Top1= 91.64% | NeedleKL=0.02212 (100.0%)
+  iso24.8_SWA37_a+1.00   | KL=0.15643 | Top1= 91.99% | NeedleKL=0.03411 (100.0%)
+  aggr33_SWA50_a-0.50    | KL=0.25517 | Top1= 91.29% | NeedleKL=0.04133 (100.0%)
+  aggr33_SWA50_a+0.00    | KL=0.24523 | Top1= 91.64% | NeedleKL=0.04164 (100.0%)
+  aggr33_SWA50_a+0.25    | KL=0.24382 | Top1= 91.29% | NeedleKL=0.03248 (100.0%)
+  aggr33_SWA50_a+0.50    | KL=0.26778 | Top1= 89.55% | NeedleKL=0.02210 (100.0%)
+  aggr33_SWA50_a+0.75    | KL=0.31441 | Top1= 88.15% | NeedleKL=0.03372 (100.0%)
+  aggr33_SWA50_a+1.00    | KL=0.32793 | Top1= 87.11% | NeedleKL=0.02997 (100.0%)
+
+================ 2b SYNERGIES: EXP-163, 167, 168, 172 ================
+  [Base 2.0b] KL=0.033899 | PPL=1.89400 | Top1=97.21% | P99=0.4032
+
+--- EXP-163: ZeroBW-2b-Voltron Cumulative Stack (0% Extra BW!) ---
+  +SURE                        | KL=0.031269 ( +7.8%) | PPL=1.89539 | Top1=97.21% | P99=0.3491
+  +SURE+Pow1.3                 | KL=0.034619 ( -2.1%) | PPL=1.90208 | Top1=96.52% | P99=0.3864
+  +SURE+Pow1.3+FW3             | KL=0.034219 ( -0.9%) | PPL=1.89434 | Top1=96.86% | P99=0.3679
+  +SURE+Pow1.3+FW3+AttnGate    | KL=0.033991 ( -0.3%) | PPL=1.89579 | Top1=96.86% | P99=0.3736
+  +Voltron+Bussgang            | KL=0.033858 ( +0.1%) | PPL=1.89873 | Top1=96.86% | P99=0.3810
+  +Voltron+Buss+DepthWiener    | KL=0.034574 ( -2.0%) | PPL=1.90083 | Top1=96.86% | P99=0.3346
+
+--- EXP-168: CodePulse-Escalate-V2 (p1-p2 Margin vs Entropy + Zero-VRAM Super-K Retry) ---
+  entropy_144_top2pct    | BF16 retry: KL -16.3%, Top1-Err -39.1% | 0-VRAM SuperK16 fix: -8.7%
+  entropy_144_top5pct    | BF16 retry: KL -36.5%, Top1-Err -65.2% | 0-VRAM SuperK16 fix: -8.7%
+  entropy_144_top10pct   | BF16 retry: KL -65.2%, Top1-Err -87.0% | 0-VRAM SuperK16 fix: -13.0%
+  margin_146_top2pct     | BF16 retry: KL -15.3%, Top1-Err -47.8% | 0-VRAM SuperK16 fix: +0.0%
+  margin_146_top5pct     | BF16 retry: KL -32.1%, Top1-Err -82.6% | 0-VRAM SuperK16 fix: -13.0%
+  margin_146_top10pct    | BF16 retry: KL -56.9%, Top1-Err -95.7% | 0-VRAM SuperK16 fix: -13.0%
+
+--- EXP-172: Anchor-SuperFreeRide on 2b WHT128 ---
+  flat_k8_2b               (E_avg=8.00) | KL=0.033899 ( +0.0%) | PPL=1.89400 | Needle=100.0%
+  uni_FR_k2p75_2b          (E_avg=5.35) | KL=0.050453 (-48.8%) | PPL=1.90705 | Needle=100.0%
+  anchor_SFR_swa1p68_g12   (E_avg=6.06) | KL=0.048930 (-44.3%) | PPL=1.88155 | Needle=100.0%
+
+--- EXP-167: Firewalled-KurtTier (Iso-2.00b 2.25/1.75b + SURE + Firewall) ---
+  uni_2.00b_fw_sure          | KL=0.032865 | P99=0.3697 | Top1=97.21%
+  KurtRank_2.25_1.75_FW      | KL=0.035926 ( -9.3% vs uni+FW) | P99=0.3755 | Top1=96.52%
+  TriTilt_g1.75_u2_d2.25_FW  | KL=0.033378 ( -1.6% vs uni+FW) | P99=0.3736 | Top1=96.86%
+
+================ SPEC SYNERGIES: EXP-169 & EXP-174 (100% Bit-Exact) ================
+  [EXP-169A Delta] Base rej=39 | Uncond=75 (reg=38) | Margin-Gated=37 (reg=0)
+  [EXP-169B BuckFork] BUCKSTOP+EMA=2.699 -> +FreeSlot-Fork=2.771 (+2.65%, 100% bit-exact!)
+  [EXP-174 FSM-StackStem-SAM] Raw SAM=110 (0 lost!) + StemFallback=9 + FSM-Close=2/3 (66.7% prec) = +10.0% additive (100% bit-exact!)
+
+[ZOMBIE-15 DONE] Elapsed 254.5s -> /tmp/wave11_zombie15.json
+[ZOMBIE-15] Exit code: 0
+[ZOMBIE-15] Done! Triggering EXIT auto-restore...
+==========================================
+f00cc1d429ce6fe2c8f77b21c2c7efd60e71421c3769fec2dd3630d19585a6aa
+0, NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition, 300.00 W, 93994 MiB
+1, NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition, 300.00 W, 92642 MiB
