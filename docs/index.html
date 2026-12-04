@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Zach's Local AI Lab — 594B Speed Tests &amp; Open Experiments</title>
+<meta name="description" content="Open local AI lab benchmarks on 2x NVIDIA RTX PRO 6000 Blackwell (300 W) and 2x DGX Spark GB10. 381.2 tok/s on a 594B model, plus 13 real-hardware experiments (7 wins, 6 honest kills)." />
+<style>
+  :root {
+    --bg: #070a11;
+    --bg-elev: #0f1522;
+    --bg-card: #131b2b;
+    --bg-subtle: #1b253a;
+    --border: #24324c;
+    --border-hi: #34496e;
+    --text: #eaf0fa;
+    --text-dim: #9aa9c4;
+    --text-muted: #6c7d9b;
+    --accent: #38e2c9;
+    --blue: #60a5fa;
+    --purple: #a78bfa;
+    --good: #34d399;
+    --warn: #fbbf24;
+    --bad: #f87171;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: var(--sans); line-height: 1.55; -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font-family: var(--mono); font-size: 0.9em; background: rgba(255,255,255,0.06); padding: 1px 5px; border-radius: 4px; }
+
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 24px 22px 72px; }
+
+  /* Header */
+  header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
+    gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--border); margin-bottom: 18px;
+  }
+  .title-block h1 {
+    margin: 0 0 6px; font-size: 27px; font-weight: 800; letter-spacing: -0.025em;
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .title-block .sub {
+    color: var(--text-dim); font-size: 13.5px; display: flex; flex-wrap: wrap;
+    gap: 8px; align-items: center;
+  }
+  .header-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px;
+    border-radius: 999px; font-size: 11.5px; font-weight: 700;
+    border: 1px solid var(--border); background: var(--bg-elev); color: var(--text-dim);
+    letter-spacing: 0.02em; white-space: nowrap;
+  }
+  .pill.win {
+    border-color: rgba(52,211,153,.65);
+    background: linear-gradient(90deg, rgba(52,211,153,.20), rgba(56,226,201,.14));
+    color: #6ee7b7; box-shadow: 0 0 12px rgba(52,211,153,.14);
+  }
+  .pill.good { border-color: rgba(52,211,153,.5); background: rgba(52,211,153,.14); color: var(--good); }
+  .pill.bad { border-color: rgba(248,113,113,.5); background: rgba(248,113,113,.13); color: var(--bad); }
+  .pill.warn { border-color: rgba(251,191,36,.5); background: rgba(251,191,36,.13); color: var(--warn); }
+  .pill.info { border-color: rgba(96,165,250,.5); background: rgba(96,165,250,.13); color: var(--blue); }
+  .pill.purple { border-color: rgba(167,139,250,.5); background: rgba(167,139,250,.13); color: var(--purple); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px;
+    border-radius: 8px; font-size: 12.5px; font-weight: 600;
+    border: 1px solid var(--border-hi); background: var(--bg-card); color: var(--text);
+    cursor: pointer; transition: all .15s;
+  }
+  .btn:hover { background: var(--bg-subtle); border-color: var(--accent); text-decoration: none; }
+  .btn.primary { background: rgba(56,226,201,.14); border-color: rgba(56,226,201,.55); color: var(--accent); }
+
+  /* Reading mode switch */
+  .mode-switch {
+    display: inline-flex; align-items: center; gap: 4px; padding: 3px;
+    border-radius: 9px; border: 1px solid var(--border-hi); background: var(--bg-elev);
+  }
+  .mode-btn {
+    padding: 5px 11px; border-radius: 6px; border: none; background: transparent;
+    color: var(--text-dim); font-size: 12px; font-weight: 700; cursor: pointer; transition: all .15s;
+  }
+  .mode-btn.active { background: var(--accent); color: var(--bg); }
+
+  /* Sticky main tabs */
+  .main-tabs {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+    margin-bottom: 20px; border-bottom: 1px solid var(--border); padding: 8px 0 12px;
+    position: sticky; top: 0; z-index: 20; background: rgba(7,10,17,.94); backdrop-filter: blur(8px);
+  }
+  .tab-group { display: flex; gap: 8px; flex-wrap: wrap; }
+  .mtab {
+    padding: 9px 15px; border-radius: 9px; font-size: 13.2px; font-weight: 700; cursor: pointer;
+    border: 1px solid var(--border); background: var(--bg-elev); color: var(--text-dim);
+    transition: all .15s; display: inline-flex; align-items: center; gap: 7px;
+  }
+  .mtab:hover { color: var(--text); border-color: var(--border-hi); }
+  .mtab.active {
+    color: var(--bg); background: var(--accent); border-color: var(--accent);
+    box-shadow: 0 0 18px rgba(56,226,201,.24);
+  }
+  .mpanel { display: none; }
+  .mpanel.active { display: block; }
+
+  /* Dopamine Win Banner */
+  .dopamine-banner {
+    background: linear-gradient(135deg, rgba(16,48,42,.75), rgba(19,27,43,.96) 55%, rgba(28,22,54,.78));
+    border: 1px solid rgba(52,211,153,.45); border-radius: 14px; padding: 20px 22px;
+    margin-bottom: 20px; box-shadow: 0 8px 28px rgba(0,0,0,.35);
+  }
+  .dopamine-top {
+    display: flex; justify-content: space-between; align-items: center;
+    flex-wrap: wrap; gap: 10px; margin-bottom: 14px;
+  }
+  .dopamine-top h2 { margin: 0; font-size: 17px; font-weight: 800; color: #a7f3d0; }
+  .dopamine-lead { margin: 0 0 16px; color: var(--text-dim); font-size: 14px; max-width: 960px; }
+
+  .win-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(245px, 1fr)); gap: 12px; }
+  .win-card {
+    background: rgba(10,14,23,.82); border: 1px solid rgba(52,211,153,.28);
+    border-radius: 11px; padding: 14px 16px; display: flex; flex-direction: column; gap: 5px;
+  }
+  .win-card .whead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .win-card .wtitle { font-weight: 700; font-size: 12.8px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em; }
+  .win-card .wjump { font-family: var(--mono); font-size: 22px; font-weight: 800; color: var(--good); letter-spacing: -0.02em; }
+  .win-card .wjump.cyan { color: var(--accent); }
+  .win-card .wjump.purple { color: var(--purple); }
+  .win-card .wjump.amber { color: var(--warn); }
+  .win-card .wdesc { font-size: 12.5px; color: var(--text-dim); line-height: 1.45; }
+
+  /* Cards & Grids */
+  .card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 13px; padding: 18px 20px; margin-bottom: 18px;
+  }
+  .card-head {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 10px; margin-bottom: 14px; flex-wrap: wrap;
+  }
+  .card h2 { margin: 0; font-size: 16.5px; font-weight: 800; }
+  .card .meta { font-size: 12.5px; color: var(--text-muted); }
+
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 16px; margin-bottom: 18px; }
+
+  .sub-tabs {
+    display: inline-flex; gap: 4px; background: var(--bg-elev);
+    padding: 3px; border-radius: 8px; border: 1px solid var(--border); flex-wrap: wrap;
+  }
+  .sub-tab {
+    padding: 5px 11px; border-radius: 6px; font-size: 12px; font-weight: 600;
+    cursor: pointer; border: none; background: transparent; color: var(--text-dim);
+  }
+  .sub-tab.active { background: var(--bg-subtle); color: var(--accent); }
+
+  /* Interactive Speed Bars */
+  .speed-row {
+    display: grid; grid-template-columns: 165px 1fr 120px; gap: 14px;
+    align-items: center; padding: 10px 0; border-bottom: 1px solid rgba(36,50,76,.6);
+  }
+  .speed-row:last-child { border-bottom: none; }
+  .speed-label { font-size: 13.5px; font-weight: 700; color: var(--text); }
+  .speed-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
+  .bar-stack { display: flex; flex-direction: column; gap: 5px; }
+  .bar-line { display: flex; align-items: center; gap: 8px; }
+  .bar-track {
+    flex: 1; height: 11px; background: var(--bg-elev); border-radius: 99px;
+    overflow: hidden; border: 1px solid rgba(52,73,110,.45);
+  }
+  .bar-fill {
+    height: 100%; border-radius: 99px; transition: width .35s cubic-bezier(.2,.8,.2,1);
+  }
+  .bar-val { font-family: var(--mono); font-size: 11.5px; width: 68px; text-align: right; color: var(--text-dim); }
+  .bar-val.tuned { color: var(--good); font-weight: 700; }
+  .speed-badge { text-align: right; }
+
+  /* Prefill Curve Boxes */
+  .pf-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; }
+  .pf-box {
+    background: var(--bg-elev); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 14px; display: flex; flex-direction: column; gap: 4px;
+  }
+  .pf-ctx { font-size: 11.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; }
+  .pf-spd { font-family: var(--mono); font-size: 20px; font-weight: 800; color: var(--purple); }
+  .pf-note { font-size: 12px; color: var(--text-dim); }
+
+  /* Patch Grid */
+  .patch-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+  .patch-card {
+    background: var(--bg-elev); border: 1px solid var(--border); border-radius: 11px;
+    padding: 14px 16px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .patch-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .patch-id { font-family: var(--mono); font-size: 12px; font-weight: 800; color: var(--accent); }
+  .patch-title { font-size: 14px; font-weight: 700; color: var(--text); }
+  .patch-body { font-size: 13px; color: var(--text-dim); line-height: 1.5; }
+
+  /* Experiment Explorer */
+  .controls-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 12px; flex-wrap: wrap; margin-bottom: 16px;
+  }
+  .filters { display: flex; gap: 7px; flex-wrap: wrap; }
+  .fbtn {
+    padding: 7px 13px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--bg-elev); color: var(--text-dim); font-size: 12.5px; font-weight: 700; cursor: pointer;
+  }
+  .fbtn:hover { border-color: var(--border-hi); color: var(--text); }
+  .fbtn.active { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+
+  .search-input {
+    background: var(--bg-elev); border: 1px solid var(--border-hi); color: var(--text);
+    border-radius: 8px; padding: 7px 12px; font-size: 13px; min-width: 240px; outline: none;
+  }
+  .search-input:focus { border-color: var(--accent); }
+
+  .exp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(365px, 1fr)); gap: 14px; }
+  .exp-card {
+    background: var(--bg-elev); border: 1px solid var(--border); border-radius: 12px;
+    padding: 16px 18px; display: flex; flex-direction: column; gap: 9px;
+    transition: border-color .15s, transform .15s;
+  }
+  .exp-card:hover { border-color: var(--border-hi); transform: translateY(-1px); }
+  .exp-card.win-border { border-top: 3px solid var(--good); }
+  .exp-card.kill-border { border-top: 3px solid var(--bad); }
+  .exp-card.hold-border { border-top: 3px solid var(--warn); }
+  .exp-card.next-border { border-top: 3px solid var(--purple); }
+
+  .exp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .exp-id { font-family: var(--mono); font-weight: 800; color: var(--accent); font-size: 12.5px; }
+  .exp-title { font-weight: 800; font-size: 15px; color: var(--text); line-height: 1.35; }
+  .exp-metric {
+    font-family: var(--mono); font-size: 13.5px; font-weight: 700; color: var(--good);
+    background: rgba(52,211,153,.09); border: 1px solid rgba(52,211,153,.22);
+    padding: 6px 10px; border-radius: 7px;
+  }
+  .exp-metric.kill { color: var(--bad); background: rgba(248,113,113,.09); border-color: rgba(248,113,113,.24); }
+  .exp-metric.hold { color: var(--warn); background: rgba(251,191,36,.09); border-color: rgba(251,191,36,.24); }
+  .exp-metric.next { color: var(--purple); background: rgba(167,139,250,.10); border-color: rgba(167,139,250,.26); }
+
+  .exp-copy { font-size: 13.2px; color: var(--text-dim); line-height: 1.52; }
+  .exp-tech {
+    font-family: var(--mono); font-size: 11.8px; color: #cbd5e1;
+    background: rgba(7,10,17,.65); border: 1px solid var(--border);
+    border-radius: 8px; padding: 9px 11px; line-height: 1.5;
+  }
+  .exp-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 4px; }
+  .link-chip {
+    font-size: 11.8px; font-weight: 600; padding: 4px 9px; border-radius: 6px;
+    border: 1px solid var(--border-hi); background: var(--bg-card); color: var(--blue);
+  }
+  .link-chip:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
+
+  /* Charts Gallery */
+  .chart-card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 13px;
+    padding: 18px 20px; margin-bottom: 18px;
+  }
+  .chart-img-wrap {
+    margin-top: 12px; border-radius: 12px; overflow: hidden;
+    border: 1px solid var(--border); background: #0b101b;
+  }
+  .chart-img-wrap img { width: 100%; height: auto; display: block; }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 10px 11px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+  th { color: var(--text-dim); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; background: var(--bg-elev); }
+  tr:hover td { background: rgba(255,255,255,.02); }
+
+  .callout {
+    border-left: 3px solid var(--accent); background: rgba(56,226,201,.07);
+    border-radius: 0 9px 9px 0; padding: 12px 16px; margin-top: 14px;
+    font-size: 13.5px; color: var(--text-dim);
+  }
+
+  footer {
+    margin-top: 42px; padding-top: 18px; border-top: 1px solid var(--border);
+    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+    font-size: 12.5px; color: var(--text-muted);
+  }
+
+  @media (max-width: 760px) {
+    .speed-row { grid-template-columns: 1fr; gap: 6px; }
+    .speed-badge { text-align: left; }
+    .grid-2, .exp-grid { grid-template-columns: 1fr; }
+    .search-input { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="title-block">
+      <h1>
+        Zach's Local AI Lab
+        <span class="pill win"><span class="dot"></span>594B Live · 381.2 tok/s</span>
+      </h1>
+      <div class="sub">
+        <span>2x NVIDIA RTX PRO 6000 Blackwell Max-Q (192 GiB, 300 W cap)</span>
+        <span>·</span>
+        <span>2x NVIDIA DGX Spark GB10 (256 GB unified)</span>
+        <span>·</span>
+        <span>All scripts &amp; raw silicon logs open (Apache-2.0)</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <a class="btn primary" href="https://github.com/ZReich/local-ai-lab" target="_blank" rel="noopener">GitHub Repo ↗</a>
+      <a class="btn" href="https://github.com/ZReich/local-ai-lab/blob/main/CREDITS.md" target="_blank" rel="noopener">Credits ↗</a>
+    </div>
+  </header>
+
+  <nav class="main-tabs" role="tablist">
+    <div class="tab-group">
+      <button class="mtab active" data-tab="speed">594B Speed Tests</button>
+      <button class="mtab" data-tab="recipes">Recipes &amp; Live Models</button>
+      <button class="mtab" data-tab="experiments">Lab Experiments (7 Wins · 6 Kills)</button>
+      <button class="mtab" data-tab="charts">Visual Charts</button>
+      <button class="mtab" data-tab="credits">Credits &amp; Upstream</button>
+    </div>
+    <div class="mode-switch" title="Switch between plain-English summaries and full engineering metrics">
+      <button class="mode-btn active" data-mode="plain">Plain English</button>
+      <button class="mode-btn" data-mode="eng">Engineer Mode</button>
+    </div>
+  </nav>
+
+  <!-- ==================== TAB 1: 594B SPEED TESTS ==================== -->
+  <section class="mpanel active" id="tab-speed">
+    <div class="dopamine-banner">
+      <div class="dopamine-top">
+        <h2>594B Inkling-2-Small Speed Climb — Real Local Silicon</h2>
+        <div style="display:flex; gap:7px; flex-wrap:wrap;">
+          <span class="pill win">6.15x faster than 2x DGX Spark</span>
+          <span class="pill good">100% Code · 90% Math</span>
+          <span class="pill purple">1M Context · 205k Needle PASS</span>
+        </div>
+      </div>
+      <p class="dopamine-lead" id="speed-lead"></p>
+      <div class="win-grid">
+        <div class="win-card">
+          <div class="whead"><span class="wtitle">3x Batch Coding</span><span class="pill good">+34.7%</span></div>
+          <div class="wjump">381.2 tok/s</div>
+          <div class="wdesc" data-plain="Up from 283.1 untuned and 6.15x faster than two DGX Sparks (62.0 tok/s). Aggressive pruning hits 407.9 tok/s." data-eng="381.2 tok/s live (EXP-010-FR-K4P85, 300 W cap/GPU) vs 283.1 base and 62.0 on 2x DGX Spark (2.55 bpw). k2/p75 reached 407.9 tok/s."></div>
+        </div>
+        <div class="win-card">
+          <div class="whead"><span class="wtitle">32k Prompt Read</span><span class="pill purple">+44.8%</span></div>
+          <div class="wjump purple">8,028 tok/s</div>
+          <div class="wdesc" data-plain="Reads a 32,000-token codebase in 4.4 seconds flat. Still runs at 6,488 tok/s out at 205,000 tokens." data-eng="PF32k 8,028.1 tok/s (4.40s wall) via shared_gu_in fused MoE dispatch + TF_P2P=1; PF64k 7,676; PF128k 7,067; PF205k 6,488 tok/s."></div>
+        </div>
+        <div class="win-card">
+          <div class="whead"><span class="wtitle">GPU-to-GPU Link</span><span class="pill info">92.3% SOL</span></div>
+          <div class="wjump cyan">114.4 GB/s</div>
+          <div class="wdesc" data-plain="Both GPUs talk directly over PCIe Gen5 without bouncing through system RAM, nearly maxing out the physical wire." data-eng="TF_P2P=1 direct PCIe Gen5 x16 peer-to-peer DMA across 2x RTX PRO 6000 (sm_120) reaches 114.4 GB/s bidirectional (92.3% hardware SOL)."></div>
+        </div>
+        <div class="win-card">
+          <div class="whead"><span class="wtitle">Accuracy &amp; Memory</span><span class="pill warn">ZERO LOSS</span></div>
+          <div class="wjump amber">100% / 90%</div>
+          <div class="wdesc" data-plain="5/5 on coding tests, 9/10 on math, and 1 million tokens of context memory — 4x the window of our Spark rig." data-eng="100.0% Code (5/5), 90.0% Math (9/10), 486.2 Tok/Solve, 1M INT4 KV (182.7 GiB total VRAM across 2x 96 GiB), 64k/102k/128k/205k Needles VERBATIM PASS."></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2>Head-to-Head Throughput (Tokens per Second)</h2>
+          <div class="meta">594B Inkling-2-Small running locally on 2x RTX PRO 6000 (300 W/card) vs 2x DGX Spark</div>
+        </div>
+        <div class="sub-tabs" id="compare-filter">
+          <button class="sub-tab active" data-view="all">Show All 3</button>
+          <button class="sub-tab" data-view="sparks">vs 2x DGX Spark</button>
+          <button class="sub-tab" data-view="base">vs Untuned Base</button>
+        </div>
+      </div>
+      <div id="speed-bars"></div>
+      <div style="display:flex; gap:18px; flex-wrap:wrap; margin-top:14px; font-size:12px; color:var(--text-dim);">
+        <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#64748b;margin-right:6px;"></span>2x DGX Spark (2.55 bpw)</span>
+        <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#3b82f6;margin-right:6px;"></span>2x RTX PRO 6000 Untuned</span>
+        <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#34d399;margin-right:6px;"></span>2x RTX PRO 6000 Live Tuned (Patches 0086–0091)</span>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <h2>Long-Context Prompt Reading Speed</h2>
+          <span class="pill purple">1M INT4 KV Cache</span>
+        </div>
+        <div class="pf-grid" id="pf-grid"></div>
+        <div class="callout" id="pf-callout"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>What Drove the Speedup (Patches 0086–0091)</h2>
+          <span class="pill good">All Verified Live</span>
+        </div>
+        <div class="patch-grid" id="patch-grid"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 2: RECIPES & LIVE MODELS ==================== -->
+  <section class="mpanel" id="tab-recipes">
+    <div class="dopamine-banner">
+      <div class="dopamine-top">
+        <h2>Live Models We Run Every Day — Verified Recipes &amp; Quality Gates</h2>
+        <div style="display:flex; gap:7px; flex-wrap:wrap;">
+          <span class="pill win">594B Small: 381.2 tok/s</span>
+          <span class="pill good">Mini: 768.8 (1-GPU) / 1,028+ (2-GPU)</span>
+          <span class="pill info">4 Open Upstream PRs</span>
+        </div>
+      </div>
+      <p class="dopamine-lead">
+        Benchmarks only count if people can run the exact setup on real models and check that output quality stayed intact. Both recipes below include pinned-seed A-B-B-A speed proofs, exactness/math/code gates, needle-in-a-haystack tests, and links to our open upstream PRs.
+      </p>
+      <div class="win-grid">
+        <div class="win-card">
+          <div class="whead"><span class="wtitle">594B Inkling-2-Small (2x RTX PRO 6000)</span><span class="pill win">6.15x SPARKS</span></div>
+          <div class="wjump">381.2 tok/s</div>
+          <div class="wdesc">2.15 bpw EXL3 + 1M INT4 KV (182.7 GiB total, 300 W/card). 8,028 tok/s PF32k, 114.4 GB/s P2P, 100% Code (5/5), 90% Math (9/10), 64k–205k Needles PASS.</div>
+          <div class="exp-links" style="margin-top:8px;">
+            <a class="link-chip" href="https://github.com/ZReich/local-ai-lab/blob/main/recipes/inkling-2-small-2x-rtx-pro-6000.md" target="_blank" rel="noopener">Full Recipe ↗</a>
+            <a class="link-chip" href="https://github.com/MiaAI-Lab/Inkling-2-Small-DGX-Sparks/pull/11" target="_blank" rel="noopener">Mia PR #11 ↗</a>
+            <a class="link-chip" href="https://github.com/MiaAI-Lab/Inkling-2-Small-DGX-Sparks/pull/12" target="_blank" rel="noopener">Mia PR #12 ↗</a>
+          </div>
+        </div>
+        <div class="win-card">
+          <div class="whead"><span class="wtitle">Inkling-2-Mini (C4 NVFP4 · 1x &amp; 2x RTX PRO 6000)</span><span class="pill good">100% BIT-EXACT</span></div>
+          <div class="wjump cyan">768.8 / 1,028+ tok/s</div>
+          <div class="wdesc">1-GPU C1 332.2 · C2 616.7 · C3 768.8 · PF16k 20,940 tok/s (2-GPU aggregate 1,028.6+ tok/s). Beat default on 18/18 workloads, 6/6 + 1k-pad exact.py PASS, 200k Needle PASS.</div>
+          <div class="exp-links" style="margin-top:8px;">
+            <a class="link-chip" href="https://github.com/ZReich/local-ai-lab/blob/main/recipes/inkling-2-mini-rtx-pro-6000.md" target="_blank" rel="noopener">Full Recipe ↗</a>
+            <a class="link-chip" href="https://github.com/MiaAI-Lab/Inkling-2-Mini-RTX-PRO-6000-TensorFold/pull/1" target="_blank" rel="noopener">Mia PR #1 ↗</a>
+            <a class="link-chip" href="https://github.com/MiaAI-Lab/Inkling-2-Mini-RTX-PRO-6000-TensorFold/pull/2" target="_blank" rel="noopener">Mia PR #2 ↗</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2>Inkling-2-Mini Kept Wins Ledger (All 5 Verified 100% Bit-Exact)</h2>
+          <div class="meta">1M FP8 KV · PARALLEL=3 · 300 W cap · 4 other candidates tested &amp; honestly reverted</div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Optimization</th>
+              <th>Measured Gain</th>
+              <th>Verification Gate</th>
+              <th>Why It Worked</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Patch 0051 (<code>sm_120</code> Cost Tables)</strong></td>
+              <td><span class="pill win">+2.6% to +26.4%</span></td>
+              <td>18/18 workloads won · Mia PR #1</td>
+              <td>Replaced GB10-tuned EMA schedule that collapsed on Blackwell <code>sm_120</code>.</td>
+            </tr>
+            <tr>
+              <td><strong><code>GLOBAL_ZCAP=128</code> (1M Context)</strong></td>
+              <td><span class="pill good">+1.2% to +1.6%</span></td>
+              <td>200k Needle @ 60% PASS</td>
+              <td>Cut 896 empty global-attention z-blocks at 1M ctx (C3 730 -&gt; 739, 64k decode 154.5 -&gt; 155.6).</td>
+            </tr>
+            <tr>
+              <td><strong><code>DFLASH2_CHANCES_SHARED=1</code></strong></td>
+              <td><span class="pill good">+0.9% to +3.7%</span></td>
+              <td>6/6 + 1k-pad <code>exact.py</code> PASS</td>
+              <td>Calibrated per-draft probabilities pay off cleanly once paired with <code>sm_120</code> cost tables.</td>
+            </tr>
+            <tr>
+              <td><strong>Patch 0052 (<code>cp.async D=2 + wg=256</code>)</strong></td>
+              <td><span class="pill good">+1.1% GEO · -7.3% MoE</span></td>
+              <td>Bit-exact · Mia PR #2</td>
+              <td>Halved NVFP4 static shared memory (34 -&gt; 17 KiB, 5 CTAs/SM); cut <code>softcap</code> -7.3% &amp; <code>down</code> -5.8%.</td>
+            </tr>
+            <tr>
+              <td><strong>Patch 0053 (Templated Loop/Mix Fusion)</strong></td>
+              <td><span class="pill win">+2.1% GEO · +5.3% C2</span></td>
+              <td>0 B spills · Mia PR #2</td>
+              <td>Templated <code>loopMixRowImpl&lt;NQ&gt;</code> (9 -&gt; 2 passes) + register-cached <code>mixRowsImpl&lt;NQ&gt;</code>: C3 768.8, PF16k 20,940.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 3: EXPERIMENTS ==================== -->
+  <section class="mpanel" id="tab-experiments">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2>Every Experiment: 7 Real-Hardware Wins, 6 Honest Kills, 6 Up Next</h2>
+          <div class="meta">Tested on real weights and real GPUs before writing production C++ or CUDA. Flip Plain English / Engineer Mode up top anytime.</div>
+        </div>
+      </div>
+      <div class="controls-bar">
+        <div class="filters" id="exp-filters">
+          <button class="fbtn active" data-cat="all">All (19)</button>
+          <button class="fbtn" data-cat="win">Proven Wins (7)</button>
+          <button class="fbtn" data-cat="kill">Honest Kills &amp; Holds (6)</button>
+          <button class="fbtn" data-cat="next">Wave 4 Next Up (6)</button>
+        </div>
+        <input class="search-input" id="exp-search" type="search" placeholder="Filter by keyword (e.g. JSON, MoE, Qwen, DDR5)..." />
+      </div>
+      <div class="exp-grid" id="exp-grid"></div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 3: VISUAL CHARTS ==================== -->
+  <section class="mpanel" id="tab-charts">
+    <div class="chart-card">
+      <div class="card-head">
+        <div>
+          <h2>1. 594B Speed Climb — 2x RTX PRO 6000 vs 2x DGX Spark</h2>
+          <div class="meta">Up to 381.2 tok/s on 3x code batch (6.15x Sparks) and 8,028 tok/s 32k prefill at the 300 W power cap.</div>
+        </div>
+        <a class="btn" href="assets/chart_01_speed_climb.svg" target="_blank" rel="noopener">Open Full SVG ↗</a>
+      </div>
+      <div class="chart-img-wrap">
+        <img src="assets/chart_01_speed_climb.svg" alt="594B Inkling-2-Small Speed Climb chart" loading="lazy" />
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="card-head">
+        <div>
+          <h2>2. Spending Extra Precision Only on the Top 2 Experts (EXP-034)</h2>
+          <div class="meta">36% to 43% lower error at the exact same memory speed, with zero new custom CUDA kernels.</div>
+        </div>
+        <a class="btn" href="assets/chart_02_residual_exl3_topk.svg" target="_blank" rel="noopener">Open Full SVG ↗</a>
+      </div>
+      <div class="chart-img-wrap">
+        <img src="assets/chart_02_residual_exl3_topk.svg" alt="EXP-034 Residual-EXL3 Top-2 Gate-Mass chart" loading="lazy" />
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="card-head">
+        <div>
+          <h2>3. Coding-Agent JSON Speedups &amp; Blackwell Silicon Wins (EXP-031, 032, 023, 030, 027)</h2>
+          <div class="meta">Fixing JSON escape splits for coding agents + hiding multi-GPU wait time and DDR5 offload stalls.</div>
+        </div>
+        <a class="btn" href="assets/chart_03_coding_and_silicon.svg" target="_blank" rel="noopener">Open Full SVG ↗</a>
+      </div>
+      <div class="chart-img-wrap">
+        <img src="assets/chart_03_coding_and_silicon.svg" alt="Coding agent JSON and Blackwell silicon wins chart" loading="lazy" />
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="card-head">
+        <div>
+          <h2>4. Honest Kill-Tests &amp; The 58-Second 4th Loop Fix (EXP-014, 022, 025, 026)</h2>
+          <div class="meta">Why 90.1% of looped Qwen3.8-27B's gain was plain LoRA, why FITQ/UBTree failed on real hardware, and the 1 MB patch that actually worked.</div>
+        </div>
+        <a class="btn" href="assets/chart_04_honest_kills.svg" target="_blank" rel="noopener">Open Full SVG ↗</a>
+      </div>
+      <div class="chart-img-wrap">
+        <img src="assets/chart_04_honest_kills.svg" alt="Honest kill-tests and 58-second K=4 fix chart" loading="lazy" />
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 4: CREDITS & UPSTREAM ==================== -->
+  <section class="mpanel" id="tab-credits">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2>Standing on Good Shoulders</h2>
+          <div class="meta">Local AI moves fast because builders share weights, kernels, bug reports, and honest numbers out in the open.</div>
+        </div>
+        <a class="btn primary" href="https://github.com/ZReich/local-ai-lab/blob/main/CREDITS.md" target="_blank" rel="noopener">Full CREDITS.md ↗</a>
+      </div>
+      <p style="color:var(--text-dim); font-size:14px; margin-top:0;">
+        Everything original in this lab is Apache-2.0. Whenever a finding fits cleanly into an upstream engine like <strong>TensorFold</strong> or <strong>MiaAI-Lab</strong>, we also submit narrow upstream PRs there. This lab page is where we publish the full plain-English stories, raw silicon logs, and honest dead ends so the whole community can skip the traps we already hit.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Project / Builder</th>
+              <th>What They Built</th>
+              <th>How We Built On or Tested It</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><a href="https://github.com/ashhart/TensorFold" target="_blank" rel="noopener"><strong>TensorFold</strong></a> (<code>@ashxhart</code>)</td>
+              <td>Native Zig + CUDA inference engine</td>
+              <td>Base engine for our 594B Speed Climb patches (0086–0091) and Blackwell P2P wins.</td>
+            </tr>
+            <tr>
+              <td><a href="https://github.com/MiaAI-Lab" target="_blank" rel="noopener"><strong>MiaAI-Lab</strong></a></td>
+              <td>Open Blackwell &amp; DGX Spark serving recipes and quant tooling</td>
+              <td>Our 2x DGX Spark oracle baselines and upstream PR target for Small &amp; Mini climbs.</td>
+            </tr>
+            <tr>
+              <td><strong>Thinking Machines Lab</strong></td>
+              <td><code>Inkling-2-Mini</code> &amp; <code>Inkling-2-Small</code> (Apache-2.0)</td>
+              <td>Open looped MoE architectures used across our speed climbs and GPU kill-tests.</td>
+            </tr>
+            <tr>
+              <td><strong>Jason Titus</strong> &amp; <strong>GaelicThunder</strong></td>
+              <td>Looped DeepSeek-V4.1 adapter &amp; Kalibrated-Loop for 2x Spark</td>
+              <td>Inspired our frozen-base loop experiments and dual-hardware comparisons.</td>
+            </tr>
+            <tr>
+              <td><code>sliderforthewin</code> &amp; <code>@Daniel00Higgins</code></td>
+              <td>Looped Qwen3.8-27B weights &amp; 4-arm control hypothesis</td>
+              <td>Directly tested in our 4-arm Colab L4 control (<code>EXP-014</code>).</td>
+            </tr>
+            <tr>
+              <td><strong>Hoonki Lee et al.</strong> (<code>Any-Rate</code>) &amp; <code>RTAQ</code></td>
+              <td>Nested bit-plane quantization &amp; <code>&lt;/think&gt;</code> expert sensitivity</td>
+              <td>Prior-art baseline we benchmarked against and beat by 43.3% KL in <code>EXP-034</code>.</td>
+            </tr>
+            <tr>
+              <td><code>@bebuu_ai</code>, <code>@Memoirs</code>, <code>@Morrowmake</code>, <code>@Bizuayeu</code></td>
+              <td>JSON suffix bug report, decoupled MoE pruning, FITQ, NVFP4 packs</td>
+              <td>Directly inspired and benchmarked in <code>EXP-031</code>, <code>EXP-030</code>, <code>EXP-025</code>, and <code>EXP-024</code>.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div>Built by Zach Reichert (<a href="https://github.com/ZReich/local-ai-lab" target="_blank" rel="noopener">github.com/ZReich/local-ai-lab</a>) · Apache-2.0 License</div>
+    <div>Measured on real local hardware · No synthetic hype, dead ends published in full</div>
+  </footer>
+</div>
+
+<script>
+const REPO = "https://github.com/ZReich/local-ai-lab/blob/main/";
+
+let currentMode = "plain";
+let currentSpeedView = "all";
+let currentExpCat = "all";
+let currentSearch = "";
+
+const SPEED_ROWS = [
+  { label: "3x Code Batch", sub: "3 parallel coding streams", sparks: 62.0, base: 283.1, tuned: 381.2, mult: "6.15x", gain: "+34.7%" },
+  { label: "2x Code Batch", sub: "2 parallel coding streams", sparks: 58.0, base: 294.2, tuned: 347.5, mult: "5.99x", gain: "+18.1%" },
+  { label: "Decode Geomean", sub: "Overall generation score", sparks: 55.6, base: 204.1, tuned: 248.6, mult: "4.47x", gain: "+21.8%" },
+  { label: "1x Code Stream", sub: "Single coding agent", sparks: 49.8, base: 206.9, tuned: 234.6, mult: "4.71x", gain: "+13.4%" },
+  { label: "2x Sampled (T=0.7)", sub: "Creative / chat batch", sparks: 55.0, base: 133.1, tuned: 208.0, mult: "3.78x", gain: "+56.3%" },
+  { label: "1x Sampled (T=0.7)", sub: "Single chat stream", sparks: 42.0, base: 102.2, tuned: 146.8, mult: "3.50x", gain: "+43.6%" }
+];
+
+const PF_CURVE = [
+  { ctx: "16k Prompt", spd: "7,962 tok/s", notePlain: "Reads in ~2.0 sec", noteEng: "7,962 peak / 7,752 eval gate" },
+  { ctx: "32k Prompt", spd: "8,028 tok/s", notePlain: "+44.8% vs untuned (4.4s)", noteEng: "8,028.1 tok/s vs 5,530 base (4.40s)" },
+  { ctx: "64k Prompt", spd: "7,676 tok/s", notePlain: "Needle PASS @ 137.9 tok/s", noteEng: "64k verbatim needle PASS (137.9 decode)" },
+  { ctx: "128k Prompt", spd: "7,067 tok/s", notePlain: "Needle PASS @ 128.8 tok/s", noteEng: "128k verbatim needle PASS (128.8 decode)" },
+  { ctx: "205k Prompt", spd: "6,488 tok/s", notePlain: "Verbatim Needle PASS", noteEng: "205k verbatim needle PASS inside 1M INT4 KV" }
+];
+
+const PATCHES = [
+  {
+    id: "Patches 0086–0089",
+    badge: "+43.6% Sampled",
+    titlePlain: "Smarter Draft Speculation & Cleanup",
+    bodyPlain: "Cleaned up the draft-and-verify loop so single-stream chat jumped from 102 to 147 tok/s without changing output quality.",
+    titleEng: "MTP / Speculative Dispatch + Kernel Cleanup",
+    bodyEng: "Eliminated launch bubbles in decode verification and tightened host-sync path; lifted 1x Sampled 102.2 -> 146.8 tok/s (+43.6%)."
+  },
+  {
+    id: "Patch 0090",
+    badge: "114.4 GB/s P2P",
+    titlePlain: "Direct GPU-to-GPU Highway",
+    bodyPlain: "Turned on direct PCIe Gen5 peer-to-peer transfers so the two RTX PRO 6000s talk straight to each other instead of detouring through CPU RAM.",
+    titleEng: "TF_P2P=1 Direct PCIe Gen5 x16 DMA",
+    bodyEng: "Unlocked 114.4 GB/s bidirectional GPU-to-GPU bandwidth (92.3% hardware speed-of-light) across TP=2 all-reduce."
+  },
+  {
+    id: "shared_gu_in",
+    badge: "8,028 tok/s PF32k",
+    titlePlain: "Reading Shared Input Once Instead of Twice",
+    bodyPlain: "During prompt reading, fused the MoE gate and up projections so the GPU stops reloading the same activation rows twice.",
+    titleEng: "Fused MoE shared_gu_in Prefill Kernel",
+    bodyEng: "Lifted 32k prefill +44.8% (5,530 -> 8,028.1 tok/s, 4.40s wall) while holding both cards strictly under the 300.00 W cap."
+  },
+  {
+    id: "Patch 0091",
+    badge: "381.2 tok/s C3",
+    titlePlain: "Dropping Weak Experts During Batch Checks",
+    bodyPlain: "Kept only the experts carrying 85% of the vote during multi-stream verification. Zero accuracy drop (100% Code, 90% Math) and huge batch speed.",
+    titleEng: "EXP-010-FR-K4P85 Free-Ride-MoE Pruning",
+    bodyEng: "Prunes low-mass routed experts inside batch verification (K=4, p=0.85) with decoupled scaling: C3 283.1 -> 381.2 tok/s, zero oracle regression."
+  }
+];
+
+const EXPERIMENTS = [
+  {
+    id: "EXP-034", cat: "win", badge: "MAJOR WIN",
+    title: "Spending extra precision only on the top 2 experts",
+    metric: "-36% to -43% error · 0 new CUDA kernels",
+    plain: "Big Mixture-of-Experts models wake up 8 mini-networks per word, but the top 2 do most of the real work. Storing a fast 2-bit base plus a tiny residual layer that only turns on for the top 2 experts beat both static quantization and nested bit-planes by 36% to 43% at the exact same memory speed.",
+    eng: "Residual-EXL3 Top-2 Gate-Mass on Inkling-2-Mini BF16 (iso-active 2.50 bpw): -43.3% KL vs Any-Rate, -35.6% (Arm C0) to -39.5% (Arm C) KL & -41.7% MSE vs static 2.50b RHT, -54.6% Code KL, PPL 1.450 vs 1.453 BF16 oracle. Reuses existing EXL3 2bpw GEMV twice.",
+    links: [
+      { label: "Plain-English Write-up", path: "writeups/01-residual-exl3-topk.md" },
+      { label: "Python Script", path: "scripts/exp034_residual_exl3_topk.py" },
+      { label: "Raw Log", path: "results/exp034_inkling2_mini.log" }
+    ]
+  },
+  {
+    id: "EXP-023", cat: "win", badge: "PROVEN WIN",
+    title: "Hiding multi-GPU wait time at the 300 W cap",
+    metric: "78% to 91% P2P hidden · +33% to +50% net speedup",
+    plain: "On a 2-GPU rig, both cards usually sit idle waiting for each other to sync over PCIe during long prompts. Splitting chunks in half so one half computes while the other half talks hid up to 91% of that wait time on real Blackwell silicon — with 100% bit-exact results.",
+    eng: "2-Stream Ping-Pong P2P on 2x RTX PRO 6000 (sm_120, 300.00 W cap): 90.8% serial P2P hidden (+32.6% BF16), 77.5% serial / 95.5% iso hidden (+50.2% FP8). Bit-exact BF16 Ping-Pong (28.6 ms) actually beat MXFP8 Ping-Pong (30.1 ms).",
+    links: [
+      { label: "Plain-English Write-up", path: "writeups/05-sm120-pingpong-and-ddr5-engram.md" },
+      { label: "Raw Silicon Log", path: "results/server1_sm120_microbench_results.txt" }
+    ]
+  },
+  {
+    id: "EXP-030", cat: "win", badge: "PROVEN WIN",
+    title: "Fixing a tiny math bug that broke expert pruning",
+    metric: "PPL 33.0 -> 1.259 · -43.4% unique experts",
+    plain: "Dropping weak experts normally rescales the leftover weights to sum to 1. Turns out Inkling-2's router never sums to 1 in the first place, so rescaling blew up accuracy. Leaving the original scale alone fixed it instantly and also cut 30% of single-user MoE memory traffic.",
+    eng: "Decoupled k2 scaling (removing naive k1 renorm) for Inkling-2 un-normalized sigmoid router: k2/p75 KL 3.30 -> 0.0095, PPL 33.0 -> 1.259, 96.9% Needle, -43.4% unique experts. B=1 Adaptive-K (k_eff=5.58) cuts MoE bytes -30.3% at KL 0.0121.",
+    links: [
+      { label: "Plain-English Write-up", path: "writeups/02-freeride-decoupled-k2.md" },
+      { label: "Python Script", path: "scripts/exp030_freeride_k1k2_rscale.py" },
+      { label: "Raw Log", path: "results/exp030_inkling2_mini.log" }
+    ]
+  },
+  {
+    id: "EXP-031", cat: "win", badge: "PROVEN WIN",
+    title: "Fixing coding-agent speedups inside JSON tool calls",
+    metric: "+74.6% to +86.8% faster · 66% to 77% accept",
+    plain: "Coding agents edit files inside JSON tool calls, where escaped quotes and newlines break normal text-matching drafters. Indexing both raw text and JSON-escaped text, and capping draft bursts at 16 tokens so MoE doesn't thrash, nearly doubled coding-agent draft speed on the real 200K tokenizer.",
+    eng: "Dual Raw+JSON Suffix Automaton (B=16 cap) on real 200K Inkling-2 Rust BPE: 65.9% (write_file) / 77.0% (edit_file) accept (2.0x regex), +74.6% to +86.8% over Vanilla B=32 (projected 336–411 tok/s on 2x RTX PRO 6000, 69–84 tok/s on Sparks).",
+    links: [
+      { label: "Plain-English Write-up", path: "writeups/03-json-suffix-and-draft-head.md" },
+      { label: "Python Script", path: "scripts/exp031_032_json_sam16_and_shortlist.py" },
+      { label: "Raw JSON", path: "results/exp031_032_rust_tok_results.json" }
+    ]
+  },
+  {
+    id: "EXP-032", cat: "win", badge: "PROVEN WIN",
+    title: "Dynamic 28K+4K word shortlist for fast drafting",
+    metric: "-78.0% vocab misses (-92.2% on JSON edits)",
+    plain: "Big 200,000-word vocabularies slow down tiny draft models. Instead of a fixed 32K word list that misses your codebase's variable names, keeping 28K common words plus 4K words pulled live from your current prompt cut misses by 78% overall and 92% on JSON edits — 100% bit-exact.",
+    eng: "28K static + 4K session-dynamic draft head shortlist on real 200K Inkling-2 BPE: miss rate 37.38% -> 8.23% (-78.0% overall, -92.2% on JSON edits). Only 70.3 MB/GPU in FP8; zero lossy drift (100% bit-exact after verification).",
+    links: [
+      { label: "Plain-English Write-up", path: "writeups/03-json-suffix-and-draft-head.md" },
+      { label: "Python Script", path: "scripts/exp031_032_json_sam16_and_shortlist.py" },
+      { label: "Raw JSON", path: "results/exp031_032_rust_tok_results.json" }
+    ]
+  },
+  {
+    id: "EXP-027", cat: "win", badge: "PROVEN WIN",
+    title: "Streaming massive lookup tables from system RAM",
+    metric: "+1.66% decode stall · +0.04% prefill stall",
+    plain: "New architectures like DeepSeek-V4.1 ship giant 189 GB memory tables that don't fit in VRAM. We benchmarked streaming them from DDR5 over PCIe Gen5 and measured almost zero GPU stall. Bonus catch: pinning reads to 16 physical CPU cores ran 2.51x faster than 32 hyperthreads.",
+    eng: "16 GiB hugepage DDR5 gather + PCIe Gen5 H2D (56.09 GB/s) on Threadripper 9955WX + RTX PRO 6000: +1.66% (+1.25 us) decode stall, +0.04% (+0.005 ms) PF16k stall. 16 physical cores hit 43.51 GB/s vs 17.32 GB/s at 32T SMT (2.51x).",
+    links: [
+      { label: "Plain-English Write-up", path: "writeups/05-sm120-pingpong-and-ddr5-engram.md" },
+      { label: "Raw Silicon Log", path: "results/server1_sm120_microbench_results.txt" }
+    ]
+  },
+  {
+    id: "EXP-022-Arm3", cat: "win", badge: "PROVEN WIN",
+    title: "Stabilizing a 4th reasoning loop in 58 seconds",
+    metric: "1 MB patch · PPL 3.192 -> 2.081 (beats stock K=3)",
+    plain: "Asking a 3-loop model to run a 4th thinking pass normally makes it go off the rails (perplexity jumps from 2.10 to 3.19). Adding a tiny 1 MB damper at the loop boundary and training it for 58 seconds stabilized the 4th loop completely and beat the stock 3-loop model.",
+    eng: "1 MB Layer-17 gated residual damper on Inkling-2-Mini BF16: trained in 58s on 1x RTX PRO 6000; stabilized K=4 PPL from 3.192 -> 2.081 (beating stock K=3 2.101, solving the EXP-005 K=4 divergence).",
+    links: [
+      { label: "Plain-English Write-up", path: "writeups/04-looped-models-and-honest-kills.md" },
+      { label: "Python Script", path: "scripts/exp022_benice_and_k4_damper.py" },
+      { label: "Raw Log", path: "results/exp022_inkling2_mini.log" }
+    ]
+  },
+  {
+    id: "EXP-014-Ctrl", cat: "kill", badge: "HONEST HOLD",
+    title: "Looped Qwen3.8-27B 4-arm falsification control",
+    metric: "90.1% gain was plain LoRA · 9.9% from looping",
+    plain: "People on X argued whether a popular looped adapter's gains came from looping or just standard fine-tuning. We ran all 4 controls on Colab L4. 90.1% of the perplexity improvement came from the single-pass LoRA with zero looping; looping added 9.9% at a heavy speed tax.",
+    eng: "4-arm Colab L4 (4-bit) ablation on sliderforthewin/Looped-Qwen3.8-27B: Base vs Base+Loop vs T=1 LoRA vs T=2 LoRA+Loop. 90.1% of NLL reduction came from T=1 LoRA alone; true recurrence added 9.9% (+0.0056 nats, mostly final-answer accuracy) at ~2x compute.",
+    links: [
+      { label: "Plain-English Write-up", path: "writeups/04-looped-models-and-honest-kills.md" },
+      { label: "Python Script", path: "scripts/exp014_qwen38_27b_4arm_control.py" }
+    ]
+  },
+  {
+    id: "EXP-025", cat: "kill", badge: "HONEST KILL",
+    title: "Custom low-op unpack kernels on Blackwell (FITQ)",
+    metric: "Only 1.02x to 1.04x speedup on real sm_120",
+    plain: "Cutting weight-unpacking math by 5x looked awesome on paper. On a real 188-SM RTX PRO 6000, the GPU has so much spare math sitting behind memory bandwidth that the actual speedup was only 2% to 4%. Saved us weeks of writing custom PTX.",
+    eng: "Cold-L2 sm_120 SASS microbenchmark comparing 0.97 ops/wt (FITQ) vs 5.26 ops/wt (EXL3) unpack feeding FP8 Tensor Cores: M=4..16 measured 1.043x, M=64 measured 1.020x. Killed custom quant format rewrite.",
+    links: [
+      { label: "Plain-English Write-up", path: "writeups/05-sm120-pingpong-and-ddr5-engram.md" },
+      { label: "Raw Silicon Log", path: "results/server1_sm120_microbench_results.txt" }
+    ]
+  },
+  {
+    id: "EXP-026", cat: "kill", badge: "HONEST KILL",
+    title: "Tree speculative decoding on MoE (UBTree)",
+    metric: "-1.74% net bandwidth (wakes too many experts)",
+    plain: "Drafting a branching tree of 14 tokens instead of an 8-token chain got 16% more accepted tokens, but those branches woke up 21% more MoE experts — making total memory traffic slightly slower. Our JSON suffix drafter beat it cleanly.",
+    eng: "Inkling-2-Mini BF16 replay comparing UBTree (14-node tree) vs 8-token chain: E[tau] rose 1.161x while unique active MoE experts jumped +20.8%, yielding -1.74% net effective bandwidth.",
+    links: [
+      { label: "Plain-English Write-up", path: "writeups/04-looped-models-and-honest-kills.md" },
+      { label: "Python Script", path: "scripts/exp026_ubtree_replay.py" },
+      { label: "Raw Log", path: "results/exp026_inkling2_mini.log" }
+    ]
+  },
+  {
+    id: "EXP-022-KV", cat: "kill", badge: "NEAR-MISS KILL",
+    title: "Q/O LoRA loop KV-cache tying (BeNice!)",
+    metric: "KL 0.0459 · top-1 95.04% (missed strict gate)",
+    plain: "Sharing attention memory across reasoning loops cut KV cache size nicely, and a tiny Q/O adapter cut the error in half (0.087 to 0.046). Still just missed our strict quality bar, so we killed it instead of shipping degraded output.",
+    eng: "BeNice! Q/O LoRA adapter on Inkling-2-Mini BF16 for cross-loop KV tying: reduced KL 0.0874 -> 0.0459 and reached 95.04% top-1 agreement, missing our hard <=0.04 KL / >=96% top-1 gate.",
+    links: [
+      { label: "Plain-English Write-up", path: "writeups/04-looped-models-and-honest-kills.md" },
+      { label: "Python Script", path: "scripts/exp022_benice_and_k4_damper.py" },
+      { label: "Raw Log", path: "results/exp022_inkling2_mini.log" }
+    ]
+  },
+  {
+    id: "EXP-015 / 017", cat: "kill", badge: "HONEST KILL",
+    title: "Pass-1 early exit gate & hidden-state LoopCD",
+    metric: "AUROC 0.40–0.53 (coin flip) · -0.0026 nats",
+    plain: "Tried predicting whether a word needs another thinking loop just by peeking at Pass 1, and tried blending hidden states across loops. Neither beat a coin flip on real Inkling-2-Mini weights.",
+    eng: "Inkling-2-Mini BF16 verification: Pass-1 entropy/margin gating scored AUROC 0.40–0.53 (random); hidden-state LoopCD contrast produced -0.0026 nats delta. Cleanly killed.",
+    links: [
+      { label: "Plain-English Write-up", path: "writeups/04-looped-models-and-honest-kills.md" },
+      { label: "Raw Log", path: "results/exp015_017_018_inkling2_mini.log" }
+    ]
+  },
+  {
+    id: "EXP-018", cat: "kill", badge: "HONEST KILL",
+    title: "Static popularity-based expert bit tiers (Zipf)",
+    metric: "-161% worse MSE at equal memory speed",
+    plain: "Giving extra precision to the experts that fire most often sounded smart, until we tested it: rare experts still get high router votes on specialized code and math, so starving them made error 2.6x worse. That failure led directly to our winning Top-2 dynamic design (EXP-034)!",
+    eng: "Static Zipf frequency bit allocation on Inkling-2-Mini BF16 degraded iso-active MSE by -161% vs uniform quantization because rare high-gate-mass experts collapsed. Motivated EXP-034.",
+    links: [
+      { label: "Plain-English Write-up", path: "writeups/04-looped-models-and-honest-kills.md" },
+      { label: "Raw Log", path: "results/exp015_017_018_inkling2_mini.log" }
+    ]
+  },
+  {
+    id: "EXP-037", cat: "next", badge: "WAVE 4 NEXT",
+    title: "Racing 3 thinking streams on shared prompt memory",
+    metric: "Target: +6–12% math/code accuracy in same wall time",
+    plain: "Because batch-3 runs at 381 tok/s on our 2x RTX PRO 6000 rig, we can run 3 reasoning paths at once on the same shared prompt cache and stop early when they agree — boosting accuracy without feeling slower.",
+    eng: "Prefix-shared B=3 parallel reasoning race (DeepConf + ThinkMerge inspired) exploiting 2x sm_120 batch efficiency; physics script verified exit 0.",
+    links: [{ label: "Physics Model", path: "scripts/physics/wave4_intelligence_physics.py" }]
+  },
+  {
+    id: "EXP-038", cat: "next", badge: "WAVE 4 NEXT",
+    title: "0.09 ms test-time prompt tweak + overthinking brake",
+    metric: "Target: -20% to -30% wasted reasoning tokens",
+    plain: "A tiny L2-cached per-prompt adaptation (under a tenth of a millisecond, zero weight edits) paired with watching router churn to stop the model from rambling in circles once it already knows the answer.",
+    eng: "SLOT-style L2-resident prompt delta (0.09 ms overhead, frozen weights) + MoE router-churn early stop (Routes-of-Reasoning inspired); physics model complete.",
+    links: [{ label: "Physics Model", path: "scripts/physics/wave4_intelligence_physics.py" }]
+  },
+  {
+    id: "EXP-039", cat: "next", badge: "WAVE 4 NEXT",
+    title: "Zero-weight-edit verification & confidence routing",
+    metric: "Target: Higher pass@1 on hard coding tasks",
+    plain: "Using cheap self-checks and confidence signals at decode time to spend extra compute only on the tricky 10% of prompts while cruising through the easy 90%.",
+    eng: "Confidence-gated test-time compute allocation modeled in wave4_intelligence_physics.py for both 2x RTX PRO 6000 and 2x DGX Spark.",
+    links: [{ label: "Physics Model", path: "scripts/physics/wave4_intelligence_physics.py" }]
+  },
+  {
+    id: "EXP-040", cat: "next", badge: "WAVE 4 NEXT",
+    title: "Reusing page anchors for 2x faster 1M prompt reads",
+    metric: "Target: ~2x prefill speed at 256k–1M context",
+    plain: "Instead of comparing every word against a million earlier words, reuse the page anchors we already compute to skip irrelevant blocks cleanly during attention.",
+    eng: "Anchor-guided block-sparse prefill reusing EXP-009 page anchors (XAttention / FlexPrefill inspired) modeled for 1M INT4 KV on 2x sm_120.",
+    links: [{ label: "Physics Model", path: "scripts/physics/wave4_longctx_physics.py" }]
+  },
+  {
+    id: "EXP-041", cat: "next", badge: "WAVE 4 NEXT",
+    title: "Attention-residual long-context stability probe",
+    metric: "Target: Hold 100% needle recall past 512k",
+    plain: "Testing lightweight cross-layer residual routing so facts buried deep inside a 500k+ token codebase don't wash out before the final answer.",
+    eng: "AttnRes-inspired cross-depth residual mixing evaluated against 1M context needle retention physics.",
+    links: [{ label: "Physics Model", path: "scripts/physics/wave4_longctx_physics.py" }]
+  },
+  {
+    id: "EXP-042", cat: "next", badge: "WAVE 4 NEXT",
+    title: "Skipping redundant middle-layer MoE work in prefill",
+    metric: "Target: Cut prefill MoE FLOPs with zero KV holes",
+    plain: "During giant prompt reads, many middle-layer tokens don't change much. Skipping their MoE FFN step while still writing intact KV entries speeds up long prompts without breaking attention.",
+    eng: "Middle-layer MoE token skipping with intact KV projection (zero cache holes) modeled in wave4_longctx_physics.py.",
+    links: [{ label: "Physics Model", path: "scripts/physics/wave4_longctx_physics.py" }]
+  }
+];
+
+function renderAll() {
+  // Lead & win card descriptions
+  const lead = document.getElementById("speed-lead");
+  lead.textContent = currentMode === "plain"
+    ? "Running a 594-billion-parameter model locally on two 300 W workstation GPUs. After six rounds of real-hardware tuning (Patches 0086–0091), it cranks out 381 tokens/sec on parallel coding streams, reads a 32k codebase in 4.4 seconds, and still hits 100% on coding and 90% on math."
+    : "Live TensorFold serving state for 594B Inkling-2-Small (EXL3 2.55 bpw + 1M INT4 KV, 182.7 GiB VRAM, TP=2 on 2x RTX PRO 6000 Blackwell sm_120 locked to 300.00 W/GPU). Promoted stack: Patches 0086–0091 (TF_P2P=1 + shared_gu_in + EXP-010-FR-K4P85).";
+
+  document.querySelectorAll(".wdesc[data-plain]").forEach(el => {
+    el.textContent = currentMode === "plain" ? el.dataset.plain : el.dataset.eng;
+  });
+
+  renderSpeedBars();
+  renderPrefill();
+  renderPatches();
+  renderExperiments();
+}
+
+function renderSpeedBars() {
+  const wrap = document.getElementById("speed-bars");
+  const maxVal = 400;
+  wrap.innerHTML = SPEED_ROWS.map(r => {
+    const showSpk = currentSpeedView === "all" || currentSpeedView === "sparks";
+    const showBase = currentSpeedView === "all" || currentSpeedView === "base";
+    const badgeText = currentSpeedView === "base" ? `${r.gain} vs base` : `${r.mult} Sparks`;
+    return `
+      <div class="speed-row">
+        <div>
+          <div class="speed-label">${r.label}</div>
+          <div class="speed-sub">${r.sub}</div>
+        </div>
+        <div class="bar-stack">
+          ${showSpk ? `
+            <div class="bar-line">
+              <div class="bar-track"><div class="bar-fill" style="width:${(r.sparks/maxVal*100).toFixed(1)}%; background:#64748b;"></div></div>
+              <div class="bar-val">${r.sparks.toFixed(1)}</div>
+            </div>` : ""}
+          ${showBase ? `
+            <div class="bar-line">
+              <div class="bar-track"><div class="bar-fill" style="width:${(r.base/maxVal*100).toFixed(1)}%; background:#3b82f6;"></div></div>
+              <div class="bar-val">${r.base.toFixed(1)}</div>
+            </div>` : ""}
+          <div class="bar-line">
+            <div class="bar-track"><div class="bar-fill" style="width:${(r.tuned/maxVal*100).toFixed(1)}%; background:linear-gradient(90deg,#10b981,#34d399);"></div></div>
+            <div class="bar-val tuned">${r.tuned.toFixed(1)}</div>
+          </div>
+        </div>
+        <div class="speed-badge">
+          <span class="pill win">${badgeText}</span>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function renderPrefill() {
+  const grid = document.getElementById("pf-grid");
+  grid.innerHTML = PF_CURVE.map(p => `
+    <div class="pf-box">
+      <div class="pf-ctx">${p.ctx}</div>
+      <div class="pf-spd">${p.spd}</div>
+      <div class="pf-note">${currentMode === "plain" ? p.notePlain : p.noteEng}</div>
+    </div>
+  `).join("");
+  document.getElementById("pf-callout").textContent = currentMode === "plain"
+    ? "Needle-in-a-haystack tests passed word-for-word at 64k, 102k, 128k, and 205k tokens — while still generating over 128 tokens/sec at 128k context."
+    : "INT4 KV cache supports 1M context (4x 2x DGX Spark's 256k window). Verbatim needle retrieval PASS across 64k (137.9 tok/s), 102k, 128k (128.8 tok/s), and 205k.";
+}
+
+function renderPatches() {
+  const grid = document.getElementById("patch-grid");
+  grid.innerHTML = PATCHES.map(p => `
+    <div class="patch-card">
+      <div class="patch-top">
+        <span class="patch-id">${p.id}</span>
+        <span class="pill good">${p.badge}</span>
+      </div>
+      <div class="patch-title">${currentMode === "plain" ? p.titlePlain : p.titleEng}</div>
+      <div class="patch-body">${currentMode === "plain" ? p.bodyPlain : p.bodyEng}</div>
+    </div>
+  `).join("");
+}
+
+function renderExperiments() {
+  const grid = document.getElementById("exp-grid");
+  const q = currentSearch.trim().toLowerCase();
+  const filtered = EXPERIMENTS.filter(e => {
+    if (currentExpCat !== "all" && e.cat !== currentExpCat) return false;
+    if (!q) return true;
+    const hay = `${e.id} ${e.title} ${e.metric} ${e.plain} ${e.eng}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  if (!filtered.length) {
+    grid.innerHTML = `<div style="color:var(--text-muted); padding:20px;">No experiments match "${q}".</div>`;
+    return;
+  }
+
+  grid.innerHTML = filtered.map(e => {
+    const borderCls = e.cat === "win" ? "win-border" : (e.badge.includes("HOLD") ? "hold-border" : (e.cat === "next" ? "next-border" : "kill-border"));
+    const pillCls = e.cat === "win" ? "good" : (e.badge.includes("HOLD") ? "warn" : (e.cat === "next" ? "purple" : "bad"));
+    const metricCls = e.cat === "win" ? "" : (e.badge.includes("HOLD") ? "hold" : (e.cat === "next" ? "next" : "kill"));
+    const linksHtml = e.links.map(l => `<a class="link-chip" href="${REPO}${l.path}" target="_blank" rel="noopener">${l.label} ↗</a>`).join("");
+    return `
+      <article class="exp-card ${borderCls}">
+        <div class="exp-head">
+          <span class="exp-id">${e.id}</span>
+          <span class="pill ${pillCls}">${e.badge}</span>
+        </div>
+        <div class="exp-title">${e.title}</div>
+        <div class="exp-metric ${metricCls}">${e.metric}</div>
+        ${currentMode === "plain"
+          ? `<div class="exp-copy">${e.plain}</div>`
+          : `<div class="exp-tech">${e.eng}</div>`}
+        <div class="exp-links">${linksHtml}</div>
+      </article>
+    `;
+  }).join("");
+}
+
+// Event wiring
+document.querySelectorAll(".mtab").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".mtab").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".mpanel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+  });
+});
+
+document.querySelectorAll(".mode-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    currentMode = btn.dataset.mode;
+    renderAll();
+  });
+});
+
+document.querySelectorAll("#compare-filter .sub-tab").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#compare-filter .sub-tab").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    currentSpeedView = btn.dataset.view;
+    renderSpeedBars();
+  });
+});
+
+document.querySelectorAll("#exp-filters .fbtn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#exp-filters .fbtn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    currentExpCat = btn.dataset.cat;
+    renderExperiments();
+  });
+});
+
+document.getElementById("exp-search").addEventListener("input", e => {
+  currentSearch = e.target.value;
+  renderExperiments();
+});
+
+renderAll();
+</script>
+</body>
+</html>

@@ -2,6 +2,10 @@
 
 Running giant open-source AI models on local workstation hardware is way more fun than paying cloud APIs, and there is still a ton of performance left on the table.
 
+> **Prefer an interactive dashboard over markdown?**
+> Open the live dark-mode lab dashboard: **[zreich.github.io/local-ai-lab](https://zreich.github.io/local-ai-lab/)**
+> It includes interactive 594B speed-test charts, filterable experiment cards, and a one-click **Plain English / Engineer Mode** toggle.
+
 This repo is my open lab notebook. I test new ideas for making big local models (DeepSeek, GLM, Qwen, MiniMax, and Inkling) faster and smarter on two real home/workstation rigs:
 
 - **Main box:** 2x NVIDIA RTX PRO 6000 Blackwell Max-Q (192 GiB VRAM, 300 W power cap per card, 384 GB DDR5 RAM)
@@ -13,53 +17,82 @@ Built standing on the shoulders of `ashhart/TensorFold`, `MiaAI-Lab`, and a bunc
 
 ---
 
-## What Actually Worked (Tested on Real Hardware)
+## Live 594B Speed Tests: 2x RTX PRO 6000 vs 2x DGX Spark
 
-Each write-up starts in plain English so you do not need a PhD to follow what happened, then puts the exact math and commands at the bottom if you want to reproduce it.
+Before diving into the new research experiments, here is where our live 594-billion-parameter `Inkling-2-Small` workstation stands after six rounds of tuning (`Patches 0086-0091`, both GPUs locked to their 300 W power cap, 1M context window):
 
-### 1. Spending extra precision only on the two experts that matter most
-Big "Mixture of Experts" models pick about 8 small specialist networks for every word they generate, but the top 2 specialists do most of the heavy lifting. Instead of storing all 8 at the same quality, we store a fast 2-bit base plus a second precision layer that only turns on for the top 2 experts.
+![594B Inkling-2-Small Speed Climb: 2x RTX PRO 6000 vs 2x DGX Spark](assets/chart_01_speed_climb.svg)
 
-On real `Inkling-2-Mini` weights, this cut error by **36% to 43%** compared to both static quantization and nested bit-plane methods at the exact same memory speed, and it needs **zero new custom GPU kernels**.
-- Read the plain-English story: [writeups/01-residual-exl3-topk.md](writeups/01-residual-exl3-topk.md)
-- Repro script: [scripts/exp034_residual_exl3_topk.py](scripts/exp034_residual_exl3_topk.py) | Raw log: [results/exp034_inkling2_mini.log](results/exp034_inkling2_mini.log)
+| Benchmark | 2x DGX Spark (2.55 bpw) | 2x RTX PRO 6000 Untuned | 2x RTX PRO 6000 Tuned Live | Speedup |
+| :--- | :---: | :---: | :---: | :---: |
+| **3x Code Batch** | 62.0 tok/s | 283.1 tok/s | **381.2 tok/s** *(407.9 aggressive)* | **6.15x Sparks** (+34.7%) |
+| **2x Code Batch** | 58.0 tok/s | 294.2 tok/s | **347.5 tok/s** | **5.99x Sparks** (+18.1%) |
+| **1x Code Stream** | 49.8 tok/s | 206.9 tok/s | **234.6 tok/s** | **4.71x Sparks** (+13.4%) |
+| **Decode Geomean** | 55.6 tok/s | 204.1 tok/s | **248.6 tok/s** | **4.47x Sparks** (+21.8%) |
+| **2x Sampled (T=0.7)** | 55.0 tok/s | 133.1 tok/s | **208.0 tok/s** | **3.78x Sparks** (+56.3%) |
+| **1x Sampled (T=0.7)** | 42.0 tok/s | 102.2 tok/s | **146.8 tok/s** | **3.50x Sparks** (+43.6%) |
+| **32k Prompt Read** | - | 5,530 tok/s | **8,028 tok/s** *(4.40s wall)* | **+44.8%** |
+| **Long Context & Quality** | 256k window | 1M INT4 KV | **100% Code (5/5) / 90% Math (9/10)** | **4x Context, 0% Drop** |
 
-### 2. Fixing a tiny math bug that broke expert pruning
-When you drop weak experts to speed up a model, the standard move is to rescale the remaining weights so they add back up to 1. Turns out `Inkling-2` does not normalize its router weights to 1 in the first place, so rescaling them blew up accuracy (perplexity jumped from 1.26 to 33.0).
-
-Leaving the original scale alone fixed it immediately. That lets us drop **43% of unique experts** in batch verification (matching the unpruned model at 1.259 perplexity) and cut **30% of MoE memory traffic** during normal single-user generation.
-- Read the plain-English story: [writeups/02-freeride-decoupled-k2.md](writeups/02-freeride-decoupled-k2.md)
-- Repro script: [scripts/exp030_freeride_k1k2_rscale.py](scripts/exp030_freeride_k1k2_rscale.py) | Raw log: [results/exp030_inkling2_mini.log](results/exp030_inkling2_mini.log)
-
-### 3. Fixing coding-agent speedups inside JSON tool calls
-Coding agents spend most of their time editing files inside JSON tool calls. Standard text-matching drafters fall apart there because JSON adds backslashes (`\"`, `\n`) that break how the model splits words. On top of that, drafting 32 tokens at once on a big MoE model wakes up too many experts and actually runs slower than normal.
-
-Indexing both raw text and JSON-escaped text, and capping bursts at 16 tokens, flipped it into a **75% to 87% speedup** over standard suffix matching on the real 200,000-word `Inkling-2` tokenizer. Pairing that with a small dynamic vocabulary list (28,000 common words + 4,000 words from the current prompt) cut vocabulary misses by **78%** overall and **92%** on JSON file edits, with zero loss in output quality.
-- Read the plain-English story: [writeups/03-json-suffix-and-draft-head.md](writeups/03-json-suffix-and-draft-head.md)
-- Repro script: [scripts/exp031_032_json_sam16_and_shortlist.py](scripts/exp031_032_json_sam16_and_shortlist.py) | Raw JSON: [results/exp031_032_rust_tok_results.json](results/exp031_032_rust_tok_results.json)
-
-### 4. Hiding multi-GPU wait time and streaming huge lookup tables from system RAM
-On a 2-GPU workstation, reading a long prompt stalls both cards while they trade data over PCIe. Splitting chunks in half so one half computes while the other half talks hid **78% to 91%** of that wait time right at the 300 W power limit, giving a **33% to 50%** speedup on real Blackwell GPUs with bit-exact results.
-
-We also tested streaming massive conditional memory tables (like DeepSeek-V4.1's 189 GB Engram table) from system DDR5 RAM over PCIe Gen5. Total exposed stall was **1.66%** during generation and **0.04%** during long prompt reads. Fun hardware catch: pinning CPU reads to 16 physical cores ran **2.51x faster** than using all 32 hyperthreads (43.5 GB/s vs 17.3 GB/s).
-- Read the plain-English story: [writeups/05-sm120-pingpong-and-ddr5-engram.md](writeups/05-sm120-pingpong-and-ddr5-engram.md)
-- Raw silicon logs: [results/server1_sm120_microbench_results.txt](results/server1_sm120_microbench_results.txt)
-
-### 5. Stabilizing a 4th reasoning loop in 58 seconds with a 1 MB patch
-Running a 3-loop model (`Inkling-2-Mini`) for a 4th loop normally blows up its output (perplexity spikes from 2.10 to 3.19). Adding a tiny 1 MB gated damper at the loop boundary and training it for 58 seconds stabilized the 4th loop completely and brought perplexity down to **2.08**, beating the stock 3-loop model.
-- Read the plain-English story: [writeups/04-looped-models-and-honest-kills.md](writeups/04-looped-models-and-honest-kills.md)
-- Repro script: [scripts/exp022_benice_and_k4_damper.py](scripts/exp022_benice_and_k4_damper.py) | Raw log: [results/exp022_inkling2_mini.log](results/exp022_inkling2_mini.log)
+What actually drove those numbers:
+- **Direct GPU-to-GPU Highway (`Patch 0090`, `TF_P2P=1`):** Unlocked **114.4 GB/s** direct PCIe Gen5 peer-to-peer transfers (92.3% of hardware speed-of-light).
+- **Fused Prompt Read (`shared_gu_in`):** Stopped reloading shared MoE activations twice, pushing 32k prompt reading to **8,028 tok/s** (and still **6,488 tok/s** out at 205k tokens, with word-for-word needle passes at 64k, 102k, 128k, and 205k).
+- **Free-Ride Expert Pruning (`Patch 0091`, `EXP-010-FR-K4P85`):** Kept the experts carrying 85% of the router vote during batch verification, lifting 3x coding throughput to **381.2 tok/s** with zero accuracy regression.
 
 ---
 
-## What We Tested and Killed (Honest Dead Ends)
+## Runnable Recipes & Model Verification Tests
 
-Publishing dead ends saves everybody time. Every one of these sounded great on paper and failed on real hardware:
+Speed numbers only matter if you can actually run them on real models and verify that quality did not quietly break. Here are our live serving recipes, verification gates, and upstream PRs for the two models we run every day:
 
-- **Looped Qwen3.8-27B 4-arm control (`EXP-014` check):** People on X argued over whether a looped adapter's gains came from looping or just regular fine-tuning. We ran all 4 controls on Colab L4. **90.1%** of the perplexity gain came from the single-pass LoRA with zero looping; looping added **9.9%** (mostly recovering final-answer accuracy) at a steep speed cost. Good to know before spending money training static loop adapters.
-- **Custom low-op unpack kernels on Blackwell (`EXP-025` FITQ check):** Replacing EXL3's 5.26-op unpack with a 0.97-op unpack looked huge on paper, but on real 188-SM RTX PRO 6000 silicon the Tensor Core speedup at batch 4 to 64 was only **1.02x to 1.04x**. Blackwell has so much spare math capacity behind memory bandwidth that writing a brand-new PTX format for speed is not worth it.
-- **Tree speculative decoding on MoE (`EXP-026` UBTree):** Checking 14 tree tokens instead of an 8-token chain raised accepted tokens by 16.1%, but woke up 20.8% more MoE experts, ending at **-1.7% net speed**. Our JSON suffix drafter (`EXP-031`) beat it cleanly without touching attention masks.
-- **Simple heuristics for dynamic loop depth (`EXP-015`), hidden-state LoopCD (`EXP-017`), static frequency quant tiers (`EXP-018`), and Q-only loop KV tying (`EXP-022`):** All tested on real `Inkling-2-Mini` BF16 weights and cleanly killed. Details in [writeups/04-looped-models-and-honest-kills.md](writeups/04-looped-models-and-honest-kills.md).
+| Model & Hardware | Live Tuned Throughput | Quality & Exactness Proof | Recipe & Upstream PRs |
+| :--- | :--- | :--- | :--- |
+| **594B `Inkling-2-Small`** (`2.15 bpw EXL3`, 2x RTX PRO 6000, 300 W) | **381.2 tok/s** 3x Code (**6.15x** Sparks) · **8,028 tok/s** PF32k · 1M INT4 KV | **100% Code (5/5) · 90% Math (9/10)** · 64k/102k/128k/205k Needles PASS | [Recipe](recipes/inkling-2-small-2x-rtx-pro-6000.md) · [MiaAI-Lab PR #11](https://github.com/MiaAI-Lab/Inkling-2-Small-DGX-Sparks/pull/11) · [PR #12](https://github.com/MiaAI-Lab/Inkling-2-Small-DGX-Sparks/pull/12) |
+| **`Inkling-2-Mini`** (`C4 NVFP4`, 1x & 2x RTX PRO 6000, 300 W) | **768.8 tok/s** 1-GPU C3 · **1,028.6+ tok/s** 2-GPU · **20,940 tok/s** PF16k · 1M FP8 KV | **100% Bit-Exact (`6/6` + `1k-pad` `exact.py` PASS)** · 200k Needle @ 60% PASS · Beat default on 18/18 workloads | [Recipe](recipes/inkling-2-mini-rtx-pro-6000.md) · [MiaAI-Lab PR #1](https://github.com/MiaAI-Lab/Inkling-2-Mini-RTX-PRO-6000-TensorFold/pull/1) · [PR #2](https://github.com/MiaAI-Lab/Inkling-2-Mini-RTX-PRO-6000-TensorFold/pull/2) |
+
+For the brand-new research wins below (`EXP-034`, `EXP-030`, `EXP-031`, `EXP-032`, `EXP-023`, `EXP-022-Arm3`), every single one already includes a standalone Python repro script and raw GPU log. As each one lands in `TensorFold`, we will publish an updated plug-and-play recipe with full before/after model tests right here.
+
+---
+
+## What Actually Worked (7 Real-Hardware Research Wins)
+
+Each write-up starts in plain English so you do not need a PhD to follow what happened, then puts the exact math and commands at the bottom if you want to reproduce it.
+
+### 1. Spending extra precision only on the two experts that matter most (`EXP-034`)
+
+Big "Mixture of Experts" models pick about 8 small specialist networks for every word they generate, but the top 2 specialists do most of the heavy lifting. Instead of storing all 8 at the same quality, we store a fast 2-bit base plus a second precision layer that only turns on for the top 2 experts.
+
+On real `Inkling-2-Mini` weights, this cut error by **36% to 43%** compared to both static quantization and nested bit-plane methods at the exact same memory speed, and it needs **zero new custom GPU kernels**.
+
+![EXP-034 Residual-EXL3 Top-2 Gate-Mass Results](assets/chart_02_residual_exl3_topk.svg)
+
+- Read the plain-English story: [writeups/01-residual-exl3-topk.md](writeups/01-residual-exl3-topk.md)
+- Repro script: [scripts/exp034_residual_exl3_topk.py](scripts/exp034_residual_exl3_topk.py) | Raw log: [results/exp034_inkling2_mini.log](results/exp034_inkling2_mini.log)
+
+### 2. Fixing coding-agent JSON speedups, MoE pruning, and Blackwell silicon stalls (`EXP-031`, `032`, `023`, `030`, `027`)
+
+![Coding Agent JSON Speedups and Blackwell Silicon Wins](assets/chart_03_coding_and_silicon.svg)
+
+- **Fixing coding-agent speedups inside JSON tool calls (`EXP-031` + `EXP-032`):** Coding agents edit files inside JSON tool calls, where backslashes (`\"`, `\n`) break standard text-matching drafters. Indexing both raw text and JSON-escaped text, and capping bursts at 16 tokens so MoE does not thrash, delivered a **75% to 87% speedup** on the real 200,000-word `Inkling-2` tokenizer. Pairing that with a `28K+4K` session-dynamic word shortlist cut vocabulary misses by **78%** overall and **92%** on JSON file edits, with zero loss in output quality.
+  - Plain-English story: [writeups/03-json-suffix-and-draft-head.md](writeups/03-json-suffix-and-draft-head.md) | Script: [scripts/exp031_032_json_sam16_and_shortlist.py](scripts/exp031_032_json_sam16_and_shortlist.py) | Raw JSON: [results/exp031_032_rust_tok_results.json](results/exp031_032_rust_tok_results.json)
+- **Fixing a tiny math bug that broke expert pruning (`EXP-030`):** Rescaling pruned router weights to sum to 1 broke `Inkling-2` (perplexity spiked from 1.26 to 33.0) because its router does not normalize to 1 in the first place. Leaving the original scale alone fixed it immediately, letting us drop **43.4% of unique experts** in batch checks (1.259 perplexity) and cut **30.3% of MoE memory traffic** during normal single-user generation.
+  - Plain-English story: [writeups/02-freeride-decoupled-k2.md](writeups/02-freeride-decoupled-k2.md) | Script: [scripts/exp030_freeride_k1k2_rscale.py](scripts/exp030_freeride_k1k2_rscale.py) | Raw log: [results/exp030_inkling2_mini.log](results/exp030_inkling2_mini.log)
+- **Hiding multi-GPU wait time & streaming huge tables from system RAM (`EXP-023` + `EXP-027`):** Splitting prompt chunks into two streams so one half computes while the other talks over PCIe hid **78% to 91%** of multi-GPU wait time at the 300 W cap (**+33% to +50%** speedup, 100% bit-exact). Streaming massive 189 GB conditional lookup tables from DDR5 over PCIe Gen5 added only **1.66%** decode stall and **0.04%** prompt-read stall (and pinning CPU reads to 16 physical cores ran **2.51x faster** than 32 hyperthreads: 43.5 vs 17.3 GB/s).
+  - Plain-English story: [writeups/05-sm120-pingpong-and-ddr5-engram.md](writeups/05-sm120-pingpong-and-ddr5-engram.md) | Raw silicon log: [results/server1_sm120_microbench_results.txt](results/server1_sm120_microbench_results.txt)
+
+---
+
+## Honest Kill-Tests & The 58-Second 4th Loop Fix
+
+Publishing dead ends saves everybody time. Every one of these sounded great on paper and got tested honestly on real hardware, alongside one tiny 1 MB patch that actually worked:
+
+![Honest Kill-Tests and the 58-Second 4th Loop Fix](assets/chart_04_honest_kills.svg)
+
+- **Stabilizing a 4th reasoning loop in 58 seconds (`EXP-022-Arm3`, WIN):** Running a 3-loop model (`Inkling-2-Mini`) for a 4th loop normally blows up its output (perplexity spikes from 2.10 to 3.19). Adding a tiny **1 MB gated damper** at the loop boundary and training it for 58 seconds stabilized the 4th loop completely and brought perplexity down to **2.08**, beating the stock 3-loop model.
+- **Looped Qwen3.8-27B 4-arm control (`EXP-014`, HOLD):** People on X argued over whether a looped adapter's gains came from looping or just regular fine-tuning. We ran all 4 controls on Colab L4. **90.1%** of the perplexity gain came from the single-pass LoRA with zero looping; looping added **9.9%** (mostly recovering final-answer accuracy) at a steep speed cost.
+- **Custom low-op unpack kernels on Blackwell (`EXP-025` FITQ, KILL):** Replacing EXL3's 5.26-op unpack with a 0.97-op unpack looked huge on paper, but on real 188-SM RTX PRO 6000 silicon the Tensor Core speedup at batch 4 to 64 was only **1.02x to 1.04x**. Blackwell has so much spare math behind memory bandwidth that writing a brand-new PTX format for speed is not worth it.
+- **Tree speculative decoding on MoE (`EXP-026` UBTree, KILL):** Checking 14 tree tokens instead of an 8-token chain raised accepted tokens by 16.1%, but woke up 20.8% more MoE experts, ending at **-1.7% net speed**. Our JSON suffix drafter (`EXP-031`) beat it cleanly without touching attention masks.
+- **Pass-1 loop gates (`EXP-015`), hidden-state LoopCD (`EXP-017`), static frequency quant tiers (`EXP-018`), and Q-only loop KV tying (`EXP-022-KV`):** All tested on real `Inkling-2-Mini` BF16 weights and cleanly killed. Full breakdown in [writeups/04-looped-models-and-honest-kills.md](writeups/04-looped-models-and-honest-kills.md).
 
 ---
 
@@ -87,7 +120,7 @@ Publishing dead ends saves everybody time. Every one of these sounded great on p
 
 ---
 
-## What We Are Testing Next
+## What We Are Testing Next (Wave 4)
 
 Our next round of scripts targets two things most inference benchmarks ignore:
 
@@ -100,4 +133,4 @@ Deterministic physics models for both are already in [scripts/physics/](scripts/
 
 ## License & Upstream Plan
 
-Everything original here is **Apache-2.0**. When an optimization fits cleanly into `TensorFold`, `MiaAI-Lab`, or `vLLM`, I will also open narrow upstream PRs there. Feel free to run any script in `scripts/`, open an issue if you find a bug, or port an idea to your own engine.
+Everything original here is **Apache-2.0**. When an optimization fits cleanly into `TensorFold`, `MiaAI-Lab`, or `vLLM`, I will also open narrow upstream PRs there. Feel free to run any script in `scripts/`, explore the live dashboard at [zreich.github.io/local-ai-lab](https://zreich.github.io/local-ai-lab/), open an issue if you find a bug, or port an idea to your own engine.

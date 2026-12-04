@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b101b"/>
+      <stop offset="100%" stop-color="#0d1322"/>
+    </linearGradient>
+    <linearGradient id="emeraldGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#34d399"/>
+    </linearGradient>
+    <linearGradient id="cyanGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#06b6d4"/>
+      <stop offset="100%" stop-color="#38e2c9"/>
+    </linearGradient>
+    <linearGradient id="violetGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#7c3aed"/>
+      <stop offset="100%" stop-color="#a78bfa"/>
+    </linearGradient>
+    <linearGradient id="coralGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#dc2626"/>
+      <stop offset="100%" stop-color="#f87171"/>
+    </linearGradient>
+    <linearGradient id="amberGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#fbbf24"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="960" height="440" rx="16" fill="url(#bgGrad)" stroke="#1f2937" stroke-width="1.5"/>
+  <text x="32" y="42" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="22" font-weight="800" fill="#f3f4f6">Coding-Agent Speedups, Expert Pruning Fix &amp; 300 W Multi-GPU Overlap</text>
+  <text x="32" y="65" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="13" fill="#9ca3af">Real 200K Inkling-2 tokenizer replay (EXP-031/032) + live RTX PRO 6000 silicon benchmarks (EXP-023/030)</text>
+  <rect x="32" y="88" width="444" height="305" rx="12" fill="#111827" stroke="#1f2937"/>
+  <text x="52" y="116" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="15" font-weight="700" fill="#f3f4f6">Coding-Agent JSON Tool Calls (EXP-031)</text>
+  <text x="52" y="135" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="11.5" fill="#9ca3af">Projected Inkling-2-Small tok/s on 2x RTX PRO 6000 (100% lossless vs verifier)</text>
+  <text x="52" y="162" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="12" font-weight="600" fill="#f3f4f6">Vanilla Suffix (B=32, Raw)</text>
+  <text x="456" y="162" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="700" fill="#f87171">184.8 tok/s (SLOWER than DSpark!)</text>
+  <rect x="52" y="169" width="404" height="20" rx="5" fill="#0f172a"/>
+  <rect x="52" y="169" width="165.9" height="20" rx="5" fill="#f87171" fill-opacity="0.9"/>
+  <text x="52" y="216" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="12" font-weight="600" fill="#f3f4f6">Stock 5L DSpark Baseline</text>
+  <text x="456" y="216" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="700" fill="#60a5fa">234.6 tok/s (baseline)</text>
+  <rect x="52" y="223" width="404" height="20" rx="5" fill="#0f172a"/>
+  <rect x="52" y="223" width="210.6" height="20" rx="5" fill="#60a5fa" fill-opacity="0.9"/>
+  <text x="52" y="270" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="12" font-weight="600" fill="#f3f4f6">Ours: JSON-Dual SAM16 (write_file)</text>
+  <text x="456" y="270" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="700" fill="#38e2c9">335.9 tok/s (+81.8% vs Vanilla!)</text>
+  <rect x="52" y="277" width="404" height="20" rx="5" fill="#0f172a"/>
+  <rect x="52" y="277" width="301.5" height="20" rx="5" fill="#38e2c9" fill-opacity="0.9"/>
+  <text x="52" y="324" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="12" font-weight="600" fill="#f3f4f6">Ours: JSON-Dual SAM16 (edit_file)</text>
+  <text x="456" y="324" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="700" fill="#34d399">411.1 tok/s (+74.6% · 77% accept!)</text>
+  <rect x="52" y="331" width="404" height="20" rx="5" fill="#0f172a"/>
+  <rect x="52" y="331" width="369.1" height="20" rx="5" fill="#34d399" fill-opacity="0.9"/>
+  <text x="52" y="381" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="11.5" fill="#34d399" font-weight="600">+ EXP-032 Dynamic 28K+4K Draft Head: -92.2% JSON vocab misses (-78% overall)</text>
+  <rect x="494" y="88" width="434" height="305" rx="12" fill="#111827" stroke="#1f2937"/>
+  <text x="514" y="116" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="15" font-weight="700" fill="#f3f4f6">Live Blackwell Silicon Wins (300 W Cap)</text>
+  <rect x="514" y="132" width="394" height="72" rx="9" fill="#0f172a" stroke="#34d399" stroke-opacity="0.35"/>
+  <rect x="514" y="132" width="4" height="72" rx="2" fill="#34d399"/>
+  <text x="528" y="153" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="12.5" font-weight="700" fill="#f3f4f6">EXP-023 · 2-Stream Ping-Pong Prefill</text>
+  <text x="528" y="174" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5" font-weight="800" fill="#34d399">+50.2% FP8 · +32.6% BF16</text>
+  <text x="528" y="192" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="11" fill="#9ca3af">Hid 77.5%-90.8% of PCIe Gen5 P2P wait time · 100% bit-exact BF16</text>
+  <rect x="514" y="216" width="394" height="72" rx="9" fill="#0f172a" stroke="#38e2c9" stroke-opacity="0.35"/>
+  <rect x="514" y="216" width="4" height="72" rx="2" fill="#38e2c9"/>
+  <text x="528" y="237" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="12.5" font-weight="700" fill="#f3f4f6">EXP-030 · Decoupled k2 Expert Pruning</text>
+  <text x="528" y="258" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5" font-weight="800" fill="#38e2c9">KL 3.30 -&gt; 0.0095 (-43% experts)</text>
+  <text x="528" y="276" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="11" fill="#9ca3af">Fixed sigmoid scale bug (PPL 1.259) + cut B=1 MoE bytes -30.3%</text>
+  <rect x="514" y="300" width="394" height="72" rx="9" fill="#0f172a" stroke="#a78bfa" stroke-opacity="0.35"/>
+  <rect x="514" y="300" width="4" height="72" rx="2" fill="#a78bfa"/>
+  <text x="528" y="321" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="12.5" font-weight="700" fill="#f3f4f6">EXP-027 · DDR5 Engram Streaming</text>
+  <text x="528" y="342" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5" font-weight="800" fill="#a78bfa">+0.04% PF16k · +1.66% Decode stall</text>
+  <text x="528" y="360" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="11" fill="#9ca3af">16 physical cores hit 43.5 GB/s = 2.51x faster than 32T SMT!</text>
+  <text x="32" y="420" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif" font-size="11.5" fill="#6b7280">All runs executed on local workstation hardware (zero downtime on production endpoint) · Full raw logs in results/</text>
+</svg>
