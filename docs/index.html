@@ -313,6 +313,7 @@
     </div>
     <div class="header-actions">
       <a class="btn primary" href="https://github.com/ZReich/local-ai-lab/tree/main/patches" target="_blank" rel="noopener">Patches 0087–0095 ↗</a>
+      <a class="btn" href="https://github.com/ZReich/local-ai-lab/blob/main/experiments/README.md" target="_blank" rel="noopener">Experiments ↗</a>
       <a class="btn" href="https://github.com/ZReich/local-ai-lab/blob/main/writeups/dual_cluster_speed_climb_report.md" target="_blank" rel="noopener">Full Report ↗</a>
       <a class="btn" href="https://github.com/ZReich/local-ai-lab" target="_blank" rel="noopener">GitHub Repo ↗</a>
       <a class="btn" href="https://github.com/ZReich/local-ai-lab/blob/main/CREDITS.md" target="_blank" rel="noopener">Credits ↗</a>
@@ -415,7 +416,7 @@
       <div class="dopamine-top">
         <h2>Live Models We Run Every Day — Verified Recipes &amp; Quality Gates</h2>
         <div style="display:flex; gap:7px; flex-wrap:wrap;">
-          <span class="pill win">594B Small: 381.2 tok/s</span>
+          <span class="pill win">594B Small: 414.6 C3 · 565 JSON · 101.7 Sparks</span>
           <span class="pill good">Mini: 768.8 (1-GPU) / 1,028+ (2-GPU)</span>
           <span class="pill info">4 Open Upstream PRs</span>
         </div>
@@ -508,7 +509,7 @@
     <div class="card">
       <div class="card-head">
         <div>
-          <h2>Every Experiment: 7 Real-Hardware Wins, 6 Honest Kills, 6 Up Next</h2>
+          <h2>Every Experiment: 14 Proven GPU Wins, 10 Honest Kills, 17 Ready Next</h2>
           <div class="meta">Tested on real weights and real GPUs before writing production C++ or CUDA. Flip Plain English / Engineer Mode up top anytime.</div>
         </div>
       </div>
@@ -530,8 +531,8 @@
     <div class="chart-card">
       <div class="card-head">
         <div>
-          <h2>1. 594B Speed Climb — 2x RTX PRO 6000 vs 2x DGX Spark</h2>
-          <div class="meta">Up to 381.2 tok/s on 3x code batch (6.15x Sparks) and 8,028 tok/s 32k prefill at the 300 W power cap.</div>
+          <h2>1. 594B Speed Climb: 2x RTX PRO 6000 vs 2x DGX Spark</h2>
+          <div class="meta">Up to 414.6 tok/s 3x code and 525–565 tok/s JSON on 2x RTX PRO 6000 (300 W cap, 8,660 PF32k), and 101.7 tok/s 3x code at 512K context on 2x DGX Sparks.</div>
         </div>
         <a class="btn" href="assets/chart_01_speed_climb.svg" target="_blank" rel="noopener">Open Full SVG ↗</a>
       </div>
@@ -632,7 +633,7 @@
             <tr>
               <td><a href="https://github.com/ashhart/TensorFold" target="_blank" rel="noopener"><strong>TensorFold</strong></a> (<code>@ashxhart</code>)</td>
               <td>Native Zig + CUDA inference engine</td>
-              <td>Base engine for our 594B Speed Climb patches (0086–0091) and Blackwell P2P wins.</td>
+              <td>Base engine for our 594B Speed Climb patches (0087–0095-v2) and Blackwell P2P wins.</td>
             </tr>
             <tr>
               <td><a href="https://github.com/MiaAI-Lab" target="_blank" rel="noopener"><strong>MiaAI-Lab</strong></a></td>
@@ -1182,8 +1183,8 @@ function renderAll() {
   // Lead & win card descriptions
   const lead = document.getElementById("speed-lead");
   lead.textContent = currentMode === "plain"
-    ? "Running a 594-billion-parameter model locally on two 300 W workstation GPUs. After six rounds of real-hardware tuning (Patches 0086–0091), it cranks out 381 tokens/sec on parallel coding streams, reads a 32k codebase in 4.4 seconds, and still hits 100% on coding and 90% on math."
-    : "Live TensorFold serving state for 594B Inkling-2-Small (EXL3 2.55 bpw + 1M INT4 KV, 182.7 GiB VRAM, TP=2 on 2x RTX PRO 6000 Blackwell sm_120 locked to 300.00 W/GPU). Promoted stack: Patches 0086–0091 (TF_P2P=1 + shared_gu_in + EXP-010-FR-K4P85).";
+    ? "Running a 594-billion-parameter model locally on two 300 W workstation GPUs and two DGX Sparks. With Patches 0087-0095-v2 live, 2x RTX PRO 6000 hits 414.6 tok/s on 3x coding, 525-565 tok/s on JSON tool calls (100% bit-exact), and 8,660 tok/s 32k prefill inside 1M context (-4.48 GiB VRAM freed), while 2x DGX Sparks doubled to 512K context and hit 101.7 tok/s C3 (100% Code / 90% Math on both)."
+    : "Live TensorFold serving state for 594B Inkling-2-Small (Patches 0087-0095-v2): 2x RTX PRO 6000 sm_120 (2.15 bpw EXL3, 182.3 GiB VRAM, 1M 2.25b Anchor2 KV, 300.00 W/GPU cap: C3 414.6, DEC_GEO 267.1, JSON 525-565, PF32k 8,660, 114.4 GB/s P2P+DMA) + 2x DGX Spark sm_121 (2.55 bpw, 512K KV, DEC_GEO 72.7, C3 101.7, JSON 106.4). Both 100% Code (5/5), 90% Math (9/10), 135k Needle PASS.";
 
   document.querySelectorAll(".wdesc[data-plain]").forEach(el => {
     el.textContent = currentMode === "plain" ? el.dataset.plain : el.dataset.eng;

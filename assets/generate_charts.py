@@ -70,15 +70,15 @@ def make_chart_1_speed_climb() -> str:
     w, h = 960, 510
     p = []
     # Header
-    p.append(f'  <text x="32" y="42" font-family="{FONT}" font-size="22" font-weight="800" fill="{TEXT}">594B Inkling-2-Small Speed Climb: Patches 0001-0095 Live</text>')
-    p.append(f'  <text x="32" y="65" font-family="{FONT}" font-size="13" fill="{MUTED}">Live 2x RTX PRO 6000 (300 W cap/GPU, 1M 2.25b KV, 100% Code / 90% Math) vs 2x DGX Spark (EXP-030 &amp; 031 shipped!)</text>')
+    p.append(f'  <text x="32" y="42" font-family="{FONT}" font-size="22" font-weight="800" fill="{TEXT}">594B Inkling-2-Small Speed Climb: Patches 0087-0095-v2 Live</text>')
+    p.append(f'  <text x="32" y="65" font-family="{FONT}" font-size="13" fill="{MUTED}">Live 2x RTX PRO 6000 (300 W cap/GPU, 1M 2.25b KV, 100% Code / 90% Math) vs 2x DGX Spark (512K KV, 101.7 C3)</text>')
     p.append(pill(720, 22, 208, "565 TOK/S JSON · 414.6 C3", EMERALD, "#064e3b"))
 
     # Top KPI strip
     kpis = [
-        ("1x JSON Tool Calls", "525-565 tok/s", "+51% via Patch 0094 (EXP-031)!", EMERALD),
-        ("3x Batch Code", "414.6 tok/s", "+46.5% vs untuned · 6.69x base Spk", CYAN),
-        ("32k Prompt Prefill", "8,660 tok/s", "+56.6% vs untuned · -4.48 GiB KV", VIOLET),
+        ("1x JSON Tool Calls", "525-565 tok/s", "+51.0% via Patch 0094 (9/9 SHA)", EMERALD),
+        ("3x Batch Code", "414.6 tok/s", "+46.5% vs untuned (Sparks 101.7)", CYAN),
+        ("32k Prompt Prefill", "8,660 tok/s", "+56.6% vs untuned (-4.48 GiB KV)", VIOLET),
         ("Quality & Geomean", "267.1 tok/s GEO", "100% Code · 90% Math · 135k PASS", AMBER),
     ]
     for i, (lbl, val, sub, col) in enumerate(kpis):
@@ -91,20 +91,20 @@ def make_chart_1_speed_climb() -> str:
 
     # Legend
     p.append(f'  <rect x="32" y="182" width="12" height="12" rx="3" fill="{SLATE}"/>')
-    p.append(f'  <text x="50" y="192" font-family="{FONT}" font-size="12" fill="{MUTED}">2x DGX Spark (Tuned: 63/84/106!)</text>')
-    p.append(f'  <rect x="262" y="182" width="12" height="12" rx="3" fill="#3b82f6"/>')
-    p.append(f'  <text x="280" y="192" font-family="{FONT}" font-size="12" fill="{MUTED}">2x RTX PRO 6000 Untuned Base</text>')
-    p.append(f'  <rect x="490" y="182" width="12" height="12" rx="3" fill="{EMERALD}"/>')
-    p.append(f'  <text x="508" y="192" font-family="{FONT}" font-size="12" fill="{TEXT}" font-weight="600">2x RTX PRO 6000 Live (Patches 0001-0095)</text>')
+    p.append(f'  <text x="50" y="192" font-family="{FONT}" font-size="12" fill="{MUTED}">2x DGX Spark (0095-v2 512K: 72.7 GEO / 101.7 C3)</text>')
+    p.append(f'  <rect x="366" y="182" width="12" height="12" rx="3" fill="#3b82f6"/>')
+    p.append(f'  <text x="384" y="192" font-family="{FONT}" font-size="12" fill="{MUTED}">2x PRO 6000 Untuned</text>')
+    p.append(f'  <rect x="528" y="182" width="12" height="12" rx="3" fill="{EMERALD}"/>')
+    p.append(f'  <text x="546" y="192" font-family="{FONT}" font-size="12" fill="{TEXT}" font-weight="600">2x RTX PRO 6000 Live (Patches 0087-0095-v2)</text>')
 
     # Horizontal grouped bar chart
     rows = [
         ("1x JSON Tools (0094)", 106.4, 360.0, 545.0, "+51%"),
-        ("3x Code Batch (0091)", 84.1, 283.1, 414.6, "+46%"),
-        ("2x Code Batch", 58.0, 294.2, 347.5, "+18%"),
-        ("Decode Geomean", 65.5, 204.1, 267.1, "+31%"),
-        ("1x Code Stream", 63.2, 206.9, 234.6, "+13%"),
-        ("1x Sampled (T=0.7)", 42.0, 102.2, 146.8, "+44%"),
+        ("3x Code Batch (0091+95)", 101.7, 283.1, 414.6, "+46%"),
+        ("2x Code Batch", 94.2, 294.2, 376.7, "+28%"),
+        ("Decode Geomean", 72.7, 204.1, 267.1, "+31%"),
+        ("1x Code Stream", 76.3, 206.9, 251.8, "+22%"),
+        ("1x Sampled (T=0.7)", 44.7, 102.2, 150.0, "+47%"),
     ]
     max_v = 590.0
     x0 = 180
@@ -122,7 +122,7 @@ def make_chart_1_speed_climb() -> str:
         p.append(f'  <text x="{x0 + w_curr + 8:.1f}" y="{y + 32}" font-family="{MONO}" font-size="11.8" font-weight="700" fill="{EMERALD}">{curr:.1f}</text>')
         p.append(f'  <text x="{x0 + bar_w + 14}" y="{y + 24}" font-family="{MONO}" font-size="12" font-weight="700" fill="{CYAN}">{gain} vs base</text>')
 
-    p.append(f'  <text x="32" y="494" font-family="{FONT}" font-size="11" fill="{DIM}">github.com/ZReich/local-ai-lab · Patches 0091 (EXP-030) + 0094 (EXP-031, 9/9 SHA256 exact) + 0095 (2.25b KV, PF32k 8,660) SHIPPED LIVE on both rigs!</text>')
+    p.append(f'  <text x="32" y="494" font-family="{FONT}" font-size="11" fill="{DIM}">github.com/ZReich/local-ai-lab · Patches 0091 (EXP-030) + 0094 (EXP-031, 9/9 SHA256 exact) + 0095-v2 (2.25b KV, PF32k 8,660) live on both rigs</text>')
     return svg_wrap(w, h, "\n".join(p))
 
 
