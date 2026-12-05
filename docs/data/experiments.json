@@ -6,14 +6,14 @@
     "inkling2_small": "https://github.com/ZReich/Inkling-2-Small-Blackwell-TensorFold"
   },
   "meta": {
-    "id_range": "EXP-001..EXP-221 + PR-6088",
-    "indexed_catalog_count": 194,
+    "id_range": "EXP-001..EXP-231 + PR-6088",
+    "indexed_catalog_count": 203,
     "live_shipped_count": 8,
-    "proven_win_count": 71,
-    "honest_kill_count": 106,
+    "proven_win_count": 74,
+    "honest_kill_count": 112,
     "ready_next_count": 8,
     "na_count": 1,
-    "featured_count": 67,
+    "featured_count": 68,
     "pro6000_patch_stack": "0001..0098 (98/98 live)",
     "sparks_patch_stack": "spark-r9 (0001..0085 + 0088, 0091, 0093-0096-v2, 0099)"
   },
@@ -232,6 +232,37 @@
         {
           "label": "CPU Super-Stack JSON",
           "path": "results/cpu_copy_first_superstack.json"
+        }
+      ]
+    },
+    {
+      "id": "EXP-222..231 (W12)",
+      "cat": "kill",
+      "badge": "LIVE 594B GATE",
+      "title": "Zero-Training Intelligence & Speed Gate: Client NoWait Wins 1.45x; Server Bias, w^1.2 & WideK Killed Live",
+      "metric": "Client Low+NoWait 12/12 in 31.8s (1.45x) · Server Bias/w^1.2/WideK/DoLa/Lookahead KILLED",
+      "hardware": "Live 594B Inkling-2-Small (2.15 bpw) + Inkling-2-Mini 2b WHT128",
+      "date": "2026-12-04",
+      "command": "python scripts/exp222_225_live594b_smarter_faster.py && python scripts/exp226_231_moe_zero_train_2b_gpu.py",
+      "result_file": "results/exp222_225_live594b_smarter_faster.log",
+      "plain": "We tested 9 zero-training 'smarter + faster' ideas end-to-end on live 594B and real 2-bit weights. Client-side reasoning_effort=low + anti-rumble prompt won cleanly (12/12 in 31.8s vs 46.2s for 1x High = 1.45x faster, keeping full fused q8_top1 speed), while server-side logit biasing (-3.1% DEC, Hard-20 17->16), w^1.2 router sharpening (-4.4% DEC via DSpark drift, Hard-20 17->16), WideK (blocked by single-pass CUDA graphs), DoLa, and 1-step fork lookahead were all honestly killed.",
+      "eng": "Live 594B 2.15 bpw + 2b Mini audit: Client Low+NoWait 12/12 in 31.8s (-34.2% tok vs 1x High 46.2s); C=3 Low+NoWait Early-Cancel 12/12 (11/12 early cancels, 56.9s). Live TF kills: server NOWAIT bias (-3.1% DEC_GEO breaking q8_top1, Hard-20 17->16), w^1.2/1.3 (-10.1..-12.3% S1, -4.4% DEC_GEO, Hard-20 17->16), WideK (causally blocked by single-pass graphed verify), DoLa-Lite, Global-Attn-Temp, Fork-Lookahead-2x (net -3..-7).",
+      "links": [
+        {
+          "label": "Live 594B Script",
+          "path": "scripts/exp222_225_live594b_smarter_faster.py"
+        },
+        {
+          "label": "Live 594B Log",
+          "path": "results/exp222_225_live594b_smarter_faster.log"
+        },
+        {
+          "label": "2b MoE Script",
+          "path": "scripts/exp226_231_moe_zero_train_2b_gpu.py"
+        },
+        {
+          "label": "2b MoE Log",
+          "path": "results/exp226_231_moe_zero_train_2b.log"
         }
       ]
     },
@@ -3956,6 +3987,105 @@
       "transfers_to": "DGX Spark UMA",
       "artifact": "results/wave11_batch5_10.json",
       "writeup": "writeups/14-wave11-75-idea-blitz-and-kill-combos.md"
+    },
+    {
+      "id": "EXP-222",
+      "wave": "Wave-12 (Zero-Train)",
+      "name": "Live 594B C=3 Medium Early-Cancel Race",
+      "cat": "kill",
+      "status": "LIVE MEASURED",
+      "result": "11/12 (91.7%) in 78.7s (11/12 early cancels) — beaten cleanly by EXP-223 1x Low+NoWait (12/12 in 31.8s) and EXP-224 C=3 Low+NoWait (12/12 in 56.9s)",
+      "transfers_to": "Universal LLM",
+      "artifact": "results/exp222_225_live594b_smarter_faster.log",
+      "writeup": "experiments/README.md"
+    },
+    {
+      "id": "EXP-223",
+      "wave": "Wave-12 (Zero-Train)",
+      "name": "NoWait Client-Side Low-Effort vs Server Logit Bias",
+      "cat": "win",
+      "status": "CLIENT WIN / SRV KILL",
+      "result": "Client-side reasoning_effort=low + anti-rumble prompt hit 12/12 in 31.8s vs 46.2s 1x High (1.45x faster, -34.2% tokens, preserves fused q8_top1); server-side logit bias KILLED (-3.1% DEC_GEO, Hard-20 17->16)",
+      "transfers_to": "Universal Reasoning",
+      "artifact": "results/exp222_225_live594b_smarter_faster.log",
+      "writeup": "experiments/README.md"
+    },
+    {
+      "id": "EXP-224",
+      "wave": "Wave-12 (Zero-Train)",
+      "name": "C=3 Low + NoWait + 2-of-3 Early-Cancel Race (DeepConf-Lite)",
+      "cat": "win",
+      "status": "LIVE 594B WIN",
+      "result": "12/12 (100%) on live 594B 2.15 bpw with 11/12 early stream cancels, rescued P10_xor_cycle (['26','2','26']->26), faster than 1x High on hardest problems (5.36s vs 9.37s)",
+      "transfers_to": "Universal Reasoning",
+      "artifact": "results/exp222_225_live594b_smarter_faster.log",
+      "writeup": "experiments/README.md"
+    },
+    {
+      "id": "EXP-226B",
+      "wave": "Wave-12 (Zero-Train)",
+      "name": "DSpark-Fork-WideK (Adaptive k=6 Easy / k=12 Hard)",
+      "cat": "kill",
+      "status": "LIVE TF KILL",
+      "result": "Offline 2b Mini cut KL -29.6% @ E=7.22 (+0.99 pp Top-1), but KILLED on live TensorFold: causally incompatible with single-pass CUDA-graphed verify (all 48 layers run before accepted_len is known)",
+      "transfers_to": "Non-Graphed MoE",
+      "artifact": "results/exp226_231_moe_zero_train_2b.log",
+      "writeup": "experiments/README.md"
+    },
+    {
+      "id": "EXP-227",
+      "wave": "Wave-12 (Zero-Train)",
+      "name": "SCMoE (k=8 vs k=2 Self-Contrastive on Narrow Forks)",
+      "cat": "win",
+      "status": "OFFLINE 2B SIGNAL",
+      "result": "Fork-only (12.6% tok, alpha=0.10-0.20) lifted 2b Top-1 95.93%->96.42% (+0.49 pp, 100% Needle); hard -1e4 APC mask broke KL calibration (needs soft unmasked blend)",
+      "transfers_to": "Universal MoE",
+      "artifact": "results/exp226_231_moe_zero_train_2b.log",
+      "writeup": "experiments/README.md"
+    },
+    {
+      "id": "EXP-228",
+      "wave": "Wave-12 (Zero-Train)",
+      "name": "DoLa-Lite (L23 vs L17/L11 Early-Layer Contrast on 2b)",
+      "cat": "kill",
+      "status": "HONEST KILL",
+      "result": "Dropped 2b Top-1 95.93%->94.45%..88.41% and Needle 100%->80% across all alphas",
+      "transfers_to": "Universal LLM",
+      "artifact": "results/exp226_231_moe_zero_train_2b.log",
+      "writeup": "experiments/README.md"
+    },
+    {
+      "id": "EXP-229",
+      "wave": "Wave-12 (Zero-Train)",
+      "name": "Zero-BW 2b Router Power w^1.2 / Disjoint SURE+w^1.3",
+      "cat": "kill",
+      "status": "LIVE TF KILL",
+      "result": "Offline 2b Mini cut KL -33.1% / PPL 1.4996, but KILLED on live 594B 2.15 bpw + P0097: Hard-20 17->16 & S1 -10.1%..-12.3% (DEC_GEO -4.4%) via DSpark acceptance drift",
+      "transfers_to": "Non-DSpark 2b MoE",
+      "artifact": "results/exp226_231_moe_zero_train_2b.log",
+      "writeup": "experiments/README.md"
+    },
+    {
+      "id": "EXP-230",
+      "wave": "Wave-12 (Zero-Train)",
+      "name": "Global-Attn-Temp (Zero-BW Q-Scale on 2b Global Layers)",
+      "cat": "kill",
+      "status": "HONEST KILL",
+      "result": "tau<1 hurt KL (-2.3%..-5.9%); tau=1.08 barely moved KL (+0.4%) and worsened PPL (1.5137->1.5179)",
+      "transfers_to": "Universal LLM",
+      "artifact": "results/exp226_231_moe_zero_train_2b.log",
+      "writeup": "experiments/README.md"
+    },
+    {
+      "id": "EXP-231",
+      "wave": "Wave-12 (Zero-Train)",
+      "name": "Fork-Lookahead-2x (1-Step B=2 Coherence Lookahead on 2b)",
+      "cat": "kill",
+      "status": "HONEST KILL",
+      "result": "Net -3 to -7 Top-1 regressions across all betas on 64 narrow 2b forks (2b model is equally noisy on step t+1)",
+      "transfers_to": "Universal LLM",
+      "artifact": "results/exp226_231_moe_zero_train_2b.log",
+      "writeup": "experiments/README.md"
     }
   ]
 }

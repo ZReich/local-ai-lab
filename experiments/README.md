@@ -3,8 +3,8 @@
 
 Every single row in this index is generated directly from [`docs/data/experiments.json`](../docs/data/experiments.json) — the same single source of truth that powers the live interactive dashboard at **[zreich.github.io/local-ai-lab](https://zreich.github.io/local-ai-lab/)**.
 
-- **Indexed Receipts:** **194** unique entries across `EXP-001..EXP-221 + PR-6088` (including complete `75/75` Wave-11 and `50/50` Wave-10 real-GPU blitzes)
-- **Scoreboard (auto-computed):** **8** Live Shipped into Production Serving · **71** Proven GPU / Physics Wins · **106** Honest Kills & Holds (including self-closed upstream PR #6088!) · **8** Ready-Next Prototypes & Blueprints · **1** N/A
+- **Indexed Receipts:** **203** unique entries across `EXP-001..EXP-231 + PR-6088` (including complete `75/75` Wave-11 and `50/50` Wave-10 real-GPU blitzes)
+- **Scoreboard (auto-computed):** **8** Live Shipped into Production Serving · **74** Proven GPU / Physics Wins · **112** Honest Kills & Holds (including self-closed upstream PR #6088!) · **8** Ready-Next Prototypes & Blueprints · **1** N/A
 - **Live Clusters:** `2x RTX PRO 6000 Blackwell (sm_120, 300 W/card)` (`0001..0098 (98/98 live)`) & `2x NVIDIA DGX Spark GB10 (sm_121, 200G RoCE)` (`spark-r9 (0001..0085 + 0088, 0091, 0093-0096-v2, 0099)`)
 - **Turnkey Inkling-2-Small Deploy Repo:** **[ZReich/Inkling-2-Small-Blackwell-TensorFold](https://github.com/ZReich/Inkling-2-Small-Blackwell-TensorFold)** (Docker + `start-sm120.sh` + `2x DGX Sparks` + unified `0001..0099` patch stack)
 
@@ -25,7 +25,7 @@ Every single row in this index is generated directly from [`docs/data/experiment
 
 ---
 
-## 2. Proven Real-Hardware, Real-Weights & Physics Wins (71)
+## 2. Proven Real-Hardware, Real-Weights & Physics Wins (74)
 
 | ID | Wave | Idea | Measured Result | Transfers To | Receipt |
 |---|---|---|---|---|---|
@@ -100,10 +100,13 @@ Every single row in this index is generated directly from [`docs/data/experiment
 | **`EXP-215`** | Wave-11 (Blitz-75) | CMOS-ZeroBoost | WILD 300 W SILICON BREAKTHROUGH! IEEE +0.0 FP8 zeros in unmodified dense cuBLASLt boosted 300.0 W clocks +135 MHz (1365->1500 MHz) & +11.8% TFLOPS (545.2 TF) @ 70% zeros (+172 MHz / +14.4% @ 90%)! | Universal LLM (300 W) | [Artifact](../results/wave11_batch5_10.json) · [Write-up](../writeups/14-wave11-75-idea-blitz-and-kill-combos.md) |
 | **`EXP-217`** | Wave-11 (Blitz-75) | ClockSurge-Pulse | REAL 300 W BOOST SURGE! Duty-cycled 2–15 ms FP8 bursts jumped +730 to +858 MHz (1497 -> 2227–2355 MHz) & +10.7% burst TFLOPS (523.3 -> 579.5 TF)! | Universal LLM/TP | [Artifact](../results/wave11_batch5_10.json) · [Write-up](../writeups/14-wave11-75-idea-blitz-and-kill-combos.md) |
 | **`EXP-218`** | Wave-11 (Blitz-75) | Cluster-DSMEM-SplitK | Measured Split-K combine tax = 27.7% ceiling at 4k ctx (10.0 us vs 25.9 us SDPA), 5.5% @ 16k, 2.3% @ 64k | Universal LLM | [Artifact](../results/wave11_batch5_10.json) · [Write-up](../writeups/14-wave11-75-idea-blitz-and-kill-combos.md) |
+| **`EXP-223`** | Wave-12 (Zero-Train) | NoWait Client-Side Low-Effort vs Server Logit Bias | Client-side reasoning_effort=low + anti-rumble prompt hit 12/12 in 31.8s vs 46.2s 1x High (1.45x faster, -34.2% tokens, preserves fused q8_top1); server-side logit bias KILLED (-3.1% DEC_GEO, Hard-20 17->16) | Universal Reasoning | [Artifact](../results/exp222_225_live594b_smarter_faster.log) · [Write-up](../experiments/README.md) |
+| **`EXP-224`** | Wave-12 (Zero-Train) | C=3 Low + NoWait + 2-of-3 Early-Cancel Race (DeepConf-Lite) | 12/12 (100%) on live 594B 2.15 bpw with 11/12 early stream cancels, rescued P10_xor_cycle (['26','2','26']->26), faster than 1x High on hardest problems (5.36s vs 9.37s) | Universal Reasoning | [Artifact](../results/exp222_225_live594b_smarter_faster.log) · [Write-up](../experiments/README.md) |
+| **`EXP-227`** | Wave-12 (Zero-Train) | SCMoE (k=8 vs k=2 Self-Contrastive on Narrow Forks) | Fork-only (12.6% tok, alpha=0.10-0.20) lifted 2b Top-1 95.93%->96.42% (+0.49 pp, 100% Needle); hard -1e4 APC mask broke KL calibration (needs soft unmasked blend) | Universal MoE | [Artifact](../results/exp226_231_moe_zero_train_2b.log) · [Write-up](../experiments/README.md) |
 
 ---
 
-## 3. Honest Kills, Live Silicon Rejections & Self-Closed PRs (106)
+## 3. Honest Kills, Live Silicon Rejections & Self-Closed PRs (112)
 
 > Including **`PR-6088`**: we closed our own upstream `ashhart/TensorFold` PR #6088 after `tools/perf_receipt.py` measured `172.47 -> 160.01 tok/s (-7.22%)` on `nvidia/Qwen3.6-35B-A3B-NVFP4`.
 
@@ -215,6 +218,12 @@ Every single row in this index is generated directly from [`docs/data/experiment
 | **`EXP-219`** | Wave-11 (Blitz-75) | `KILL` | Grace-GhostIndex | Lookahead h16 -> q17 top-25% pages captured only 47.6% of Global mass (<90% bar) | [Artifact](../results/wave11_batch5_10.json) · [Write-up](../writeups/14-wave11-75-idea-blitz-and-kill-combos.md) |
 | **`EXP-220`** | Wave-11 (Blitz-75) | `KILL` | RoCE-InlineBitPlane | 4.25b E8M0+4b SWA Plane-0 dipped Top-1 to 97.91% (KL=0.00388) — beaten cleanly by EXP-139 LAPR-AR (100.00% Top-1, KL=0.00142) | [Artifact](../results/wave11_batch5_10.json) · [Write-up](../writeups/14-wave11-75-idea-blitz-and-kill-combos.md) |
 | **`EXP-221`** | Wave-11 (Blitz-75) | `KILL` | UMA-rANS-ColdKV | Empirical 4-bit KV Shannon entropy = 3.144 bits/elem (1.27x lossless cut, >3.1 kill bar) | [Artifact](../results/wave11_batch5_10.json) · [Write-up](../writeups/14-wave11-75-idea-blitz-and-kill-combos.md) |
+| **`EXP-222`** | Wave-12 (Zero-Train) | `LIVE MEASURED` | Live 594B C=3 Medium Early-Cancel Race | 11/12 (91.7%) in 78.7s (11/12 early cancels) — beaten cleanly by EXP-223 1x Low+NoWait (12/12 in 31.8s) and EXP-224 C=3 Low+NoWait (12/12 in 56.9s) | [Artifact](../results/exp222_225_live594b_smarter_faster.log) · [Write-up](../experiments/README.md) |
+| **`EXP-226B`** | Wave-12 (Zero-Train) | `LIVE TF KILL` | DSpark-Fork-WideK (Adaptive k=6 Easy / k=12 Hard) | Offline 2b Mini cut KL -29.6% @ E=7.22 (+0.99 pp Top-1), but KILLED on live TensorFold: causally incompatible with single-pass CUDA-graphed verify (all 48 layers run before accepted_len is known) | [Artifact](../results/exp226_231_moe_zero_train_2b.log) · [Write-up](../experiments/README.md) |
+| **`EXP-228`** | Wave-12 (Zero-Train) | `HONEST KILL` | DoLa-Lite (L23 vs L17/L11 Early-Layer Contrast on 2b) | Dropped 2b Top-1 95.93%->94.45%..88.41% and Needle 100%->80% across all alphas | [Artifact](../results/exp226_231_moe_zero_train_2b.log) · [Write-up](../experiments/README.md) |
+| **`EXP-229`** | Wave-12 (Zero-Train) | `LIVE TF KILL` | Zero-BW 2b Router Power w^1.2 / Disjoint SURE+w^1.3 | Offline 2b Mini cut KL -33.1% / PPL 1.4996, but KILLED on live 594B 2.15 bpw + P0097: Hard-20 17->16 & S1 -10.1%..-12.3% (DEC_GEO -4.4%) via DSpark acceptance drift | [Artifact](../results/exp226_231_moe_zero_train_2b.log) · [Write-up](../experiments/README.md) |
+| **`EXP-230`** | Wave-12 (Zero-Train) | `HONEST KILL` | Global-Attn-Temp (Zero-BW Q-Scale on 2b Global Layers) | tau<1 hurt KL (-2.3%..-5.9%); tau=1.08 barely moved KL (+0.4%) and worsened PPL (1.5137->1.5179) | [Artifact](../results/exp226_231_moe_zero_train_2b.log) · [Write-up](../experiments/README.md) |
+| **`EXP-231`** | Wave-12 (Zero-Train) | `HONEST KILL` | Fork-Lookahead-2x (1-Step B=2 Coherence Lookahead on 2b) | Net -3 to -7 Top-1 regressions across all betas on 64 narrow 2b forks (2b model is equally noisy on step t+1) | [Artifact](../results/exp226_231_moe_zero_train_2b.log) · [Write-up](../experiments/README.md) |
 
 ---
 

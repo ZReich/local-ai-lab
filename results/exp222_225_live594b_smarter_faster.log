@@ -1,0 +1,771 @@
+Verified 12 ground truths: [('P01_mod_tower', '43'), ('P02_derangement_constrained', '212'), ('P03_diophantine_grid', '12'), ('P04_trailing_zeros_product', '56'), ('P05_binom_mod', '1'), ('P06_fibonacci_gcd', '40'), ('P07_grid_avoid_center', '299'), ('P08_rec_func_python', '2341'), ('P09_subset_sum_mod', '1376'), ('P10_xor_cycle', '26'), ('P11_expected_coin', '10'), ('P12_divisor_sum_sq', '84')]
+
+=== ARM: A_1x_high (single, effort=high, max_tok=3072) ===
+  P01_mod_tower                gt=  43 pred=  43 PASS  1.68s tok=  431 
+  P02_derangement_constrained  gt= 212 pred= 212 PASS  9.37s tok= 2134 
+  P03_diophantine_grid         gt=  12 pred=  12 PASS  5.33s tok= 1296 
+  P04_trailing_zeros_product   gt=  56 pred=  56 PASS  2.33s tok=  583 
+  P05_binom_mod                gt=   1 pred=   1 PASS  1.88s tok=  424 
+  P06_fibonacci_gcd            gt=  40 pred=  40 PASS  0.83s tok=  237 
+  P07_grid_avoid_center        gt= 299 pred= 299 PASS  3.82s tok=  950 
+  P08_rec_func_python          gt=2341 pred=2341 PASS  2.47s tok=  690 
+  P09_subset_sum_mod           gt=1376 pred=1376 PASS  4.84s tok= 1145 
+  P10_xor_cycle                gt=  26 pred=  26 PASS  9.26s tok= 2144 
+  P11_expected_coin            gt=  10 pred=  10 PASS  3.08s tok=  647 
+  P12_divisor_sum_sq           gt=  84 pred=  84 PASS  1.34s tok=  330 
+>>> A_1x_high: 12/12 (100.0%) | wall=46.2s (3.85s/q) | tok=11011 | early_cancel=0
+
+=== ARM: B_1x_medium (single, effort=medium, max_tok=2048) ===
+  P01_mod_tower                gt=  43 pred=  43 PASS  1.58s tok=  395 
+  P02_derangement_constrained  gt= 212 pred= 212 PASS  6.73s tok= 1449 
+  P03_diophantine_grid         gt=  12 pred=  12 PASS  4.24s tok= 1026 
+  P04_trailing_zeros_product   gt=  56 pred=  56 PASS  1.53s tok=  408 
+  P05_binom_mod                gt=   1 pred=   1 PASS  6.55s tok= 1869 
+  P06_fibonacci_gcd            gt=  40 pred=  40 PASS  0.86s tok=  239 
+  P07_grid_avoid_center        gt= 299 pred= 299 PASS  5.26s tok= 1555 
+  P08_rec_func_python          gt=2341 pred=2341 PASS  2.45s tok=  622 
+  P09_subset_sum_mod           gt=1376 pred=1376 PASS  2.06s tok=  508 
+  P10_xor_cycle                gt=  26 pred= 111 FAIL  8.29s tok= 2048 
+  P11_expected_coin            gt=  10 pred=  10 PASS  3.10s tok=  680 
+  P12_divisor_sum_sq           gt=  84 pred=  84 PASS  1.12s tok=  233 
+>>> B_1x_medium: 11/12 (91.7%) | wall=43.8s (3.65s/q) | tok=11032 | early_cancel=0
+
+=== ARM: C_1x_low_NoWait (single, effort=low, max_tok=1536) ===
+  P01_mod_tower                gt=  43 pred=  43 PASS  1.76s tok=  387 
+  P02_derangement_constrained  gt= 212 pred= 212 PASS  2.25s tok=  474 
+  P03_diophantine_grid         gt=  12 pred=  12 PASS  3.73s tok=  940 
+  P04_trailing_zeros_product   gt=  56 pred=  56 PASS  1.52s tok=  357 
+  P05_binom_mod                gt=   1 pred=   1 PASS  5.07s tok= 1256 
+  P06_fibonacci_gcd            gt=  40 pred=  40 PASS  0.91s tok=  227 
+  P07_grid_avoid_center        gt= 299 pred= 299 PASS  1.80s tok=  434 
+  P08_rec_func_python          gt=2341 pred=2341 PASS  2.59s tok=  667 
+  P09_subset_sum_mod           gt=1376 pred=1376 PASS  3.51s tok=  754 
+  P10_xor_cycle                gt=  26 pred=  26 PASS  4.66s tok=  905 
+  P11_expected_coin            gt=  10 pred=  10 PASS  3.12s tok=  668 
+  P12_divisor_sum_sq           gt=  84 pred=  84 PASS  0.86s tok=  181 
+>>> C_1x_low_NoWait: 12/12 (100.0%) | wall=31.8s (2.65s/q) | tok=7250 | early_cancel=0
+
+=== ARM: D_C3_medium_EarlyCancel (c3, effort=medium, max_tok=2048) ===
+  P01_mod_tower                gt=  43 pred=  43 PASS  3.84s tok= 1045 ['43', '43', '43*']
+  P02_derangement_constrained  gt= 212 pred= 212 PASS  8.71s tok= 2174 ['212', '212', '53*']
+  P03_diophantine_grid         gt=  12 pred=  12 PASS 13.03s tok= 3651 ['12', '12', '12*']
+  P04_trailing_zeros_product   gt=  56 pred=  56 PASS  4.08s tok= 1255 ['56', '56', '56*']
+  P05_binom_mod                gt=   1 pred=   1 PASS  8.33s tok= 2147 ['1', '1', '1*']
+  P06_fibonacci_gcd            gt=  40 pred=  40 PASS  1.90s tok=  607 ['40', '40', '40*']
+  P07_grid_avoid_center        gt= 299 pred= 299 PASS  4.54s tok= 1280 ['299', '299', '625*']
+  P08_rec_func_python          gt=2341 pred=2341 PASS  4.76s tok= 1393 ['2341', '2341', '1*']
+  P09_subset_sum_mod           gt=1376 pred=1376 PASS  6.09s tok= 1944 ['1376', '1376', '1*']
+  P10_xor_cycle                gt=  26 pred=  30 FAIL 17.33s tok= 6144 ['30', '78', '0001101']
+  P11_expected_coin            gt=  10 pred=  10 PASS  3.69s tok=  970 ['10', '10', '2*']
+  P12_divisor_sum_sq           gt=  84 pred=  84 PASS  2.35s tok=  683 ['84', '84', '84*']
+>>> D_C3_medium_EarlyCancel: 11/12 (91.7%) | wall=78.7s (6.56s/q) | tok=23293 | early_cancel=11
+
+=== ARM: E_C3_low_NoWait_EarlyCancel (c3, effort=low, max_tok=1536) ===
+  P01_mod_tower                gt=  43 pred=  43 PASS  3.08s tok=  823 ['43', '43', '3*']
+  P02_derangement_constrained  gt= 212 pred= 212 PASS  5.36s tok= 1379 ['212', '212', '1*']
+  P03_diophantine_grid         gt=  12 pred=  12 PASS  5.36s tok= 1581 ['12', '12', '13*']
+  P04_trailing_zeros_product   gt=  56 pred=  56 PASS  4.35s tok= 1149 ['56', '56', '56*']
+  P05_binom_mod                gt=   1 pred=   1 PASS  8.28s tok= 2191 ['1', '1', '1*']
+  P06_fibonacci_gcd            gt=  40 pred=  40 PASS  1.51s tok=  385 ['40', '40', '40*']
+  P07_grid_avoid_center        gt= 299 pred= 299 PASS  3.85s tok= 1024 ['299', '299', '225*']
+  P08_rec_func_python          gt=2341 pred=2341 PASS  3.02s tok=  971 ['2341', '2341', '3*']
+  P09_subset_sum_mod           gt=1376 pred=1376 PASS  3.99s tok= 1155 ['1376', '1376', '137*']
+  P10_xor_cycle                gt=  26 pred=  26 PASS 11.23s tok= 3972 ['26', '2', '26']
+  P11_expected_coin            gt=  10 pred=  10 PASS  4.91s tok= 1392 ['10', '10', '10*']
+  P12_divisor_sum_sq           gt=  84 pred=  84 PASS  1.91s tok=  514 ['84', '84', '49*']
+>>> E_C3_low_NoWait_EarlyCancel: 12/12 (100.0%) | wall=56.9s (4.74s/q) | tok=16536 | early_cancel=11
+
+=== FINAL JSON SUMMARY ===
+{
+  "A_1x_high": {
+    "score": "12/12",
+    "acc_pct": 100.0,
+    "tot_wall_s": 46.23,
+    "mean_wall_s": 3.85,
+    "tot_tokens": 11011,
+    "tok_per_solve": 917.6,
+    "early_cancels": 0,
+    "details": [
+      {
+        "id": "P01_mod_tower",
+        "gt": "43",
+        "pred": "43",
+        "ok": true,
+        "wall_s": 1.68,
+        "tokens": 431,
+        "branches": null
+      },
+      {
+        "id": "P02_derangement_constrained",
+        "gt": "212",
+        "pred": "212",
+        "ok": true,
+        "wall_s": 9.37,
+        "tokens": 2134,
+        "branches": null
+      },
+      {
+        "id": "P03_diophantine_grid",
+        "gt": "12",
+        "pred": "12",
+        "ok": true,
+        "wall_s": 5.33,
+        "tokens": 1296,
+        "branches": null
+      },
+      {
+        "id": "P04_trailing_zeros_product",
+        "gt": "56",
+        "pred": "56",
+        "ok": true,
+        "wall_s": 2.33,
+        "tokens": 583,
+        "branches": null
+      },
+      {
+        "id": "P05_binom_mod",
+        "gt": "1",
+        "pred": "1",
+        "ok": true,
+        "wall_s": 1.88,
+        "tokens": 424,
+        "branches": null
+      },
+      {
+        "id": "P06_fibonacci_gcd",
+        "gt": "40",
+        "pred": "40",
+        "ok": true,
+        "wall_s": 0.83,
+        "tokens": 237,
+        "branches": null
+      },
+      {
+        "id": "P07_grid_avoid_center",
+        "gt": "299",
+        "pred": "299",
+        "ok": true,
+        "wall_s": 3.82,
+        "tokens": 950,
+        "branches": null
+      },
+      {
+        "id": "P08_rec_func_python",
+        "gt": "2341",
+        "pred": "2341",
+        "ok": true,
+        "wall_s": 2.47,
+        "tokens": 690,
+        "branches": null
+      },
+      {
+        "id": "P09_subset_sum_mod",
+        "gt": "1376",
+        "pred": "1376",
+        "ok": true,
+        "wall_s": 4.84,
+        "tokens": 1145,
+        "branches": null
+      },
+      {
+        "id": "P10_xor_cycle",
+        "gt": "26",
+        "pred": "26",
+        "ok": true,
+        "wall_s": 9.26,
+        "tokens": 2144,
+        "branches": null
+      },
+      {
+        "id": "P11_expected_coin",
+        "gt": "10",
+        "pred": "10",
+        "ok": true,
+        "wall_s": 3.08,
+        "tokens": 647,
+        "branches": null
+      },
+      {
+        "id": "P12_divisor_sum_sq",
+        "gt": "84",
+        "pred": "84",
+        "ok": true,
+        "wall_s": 1.34,
+        "tokens": 330,
+        "branches": null
+      }
+    ]
+  },
+  "B_1x_medium": {
+    "score": "11/12",
+    "acc_pct": 91.7,
+    "tot_wall_s": 43.76,
+    "mean_wall_s": 3.65,
+    "tot_tokens": 11032,
+    "tok_per_solve": 1002.9,
+    "early_cancels": 0,
+    "details": [
+      {
+        "id": "P01_mod_tower",
+        "gt": "43",
+        "pred": "43",
+        "ok": true,
+        "wall_s": 1.58,
+        "tokens": 395,
+        "branches": null
+      },
+      {
+        "id": "P02_derangement_constrained",
+        "gt": "212",
+        "pred": "212",
+        "ok": true,
+        "wall_s": 6.73,
+        "tokens": 1449,
+        "branches": null
+      },
+      {
+        "id": "P03_diophantine_grid",
+        "gt": "12",
+        "pred": "12",
+        "ok": true,
+        "wall_s": 4.24,
+        "tokens": 1026,
+        "branches": null
+      },
+      {
+        "id": "P04_trailing_zeros_product",
+        "gt": "56",
+        "pred": "56",
+        "ok": true,
+        "wall_s": 1.53,
+        "tokens": 408,
+        "branches": null
+      },
+      {
+        "id": "P05_binom_mod",
+        "gt": "1",
+        "pred": "1",
+        "ok": true,
+        "wall_s": 6.55,
+        "tokens": 1869,
+        "branches": null
+      },
+      {
+        "id": "P06_fibonacci_gcd",
+        "gt": "40",
+        "pred": "40",
+        "ok": true,
+        "wall_s": 0.86,
+        "tokens": 239,
+        "branches": null
+      },
+      {
+        "id": "P07_grid_avoid_center",
+        "gt": "299",
+        "pred": "299",
+        "ok": true,
+        "wall_s": 5.26,
+        "tokens": 1555,
+        "branches": null
+      },
+      {
+        "id": "P08_rec_func_python",
+        "gt": "2341",
+        "pred": "2341",
+        "ok": true,
+        "wall_s": 2.45,
+        "tokens": 622,
+        "branches": null
+      },
+      {
+        "id": "P09_subset_sum_mod",
+        "gt": "1376",
+        "pred": "1376",
+        "ok": true,
+        "wall_s": 2.06,
+        "tokens": 508,
+        "branches": null
+      },
+      {
+        "id": "P10_xor_cycle",
+        "gt": "26",
+        "pred": "111",
+        "ok": false,
+        "wall_s": 8.29,
+        "tokens": 2048,
+        "branches": null
+      },
+      {
+        "id": "P11_expected_coin",
+        "gt": "10",
+        "pred": "10",
+        "ok": true,
+        "wall_s": 3.1,
+        "tokens": 680,
+        "branches": null
+      },
+      {
+        "id": "P12_divisor_sum_sq",
+        "gt": "84",
+        "pred": "84",
+        "ok": true,
+        "wall_s": 1.12,
+        "tokens": 233,
+        "branches": null
+      }
+    ]
+  },
+  "C_1x_low_NoWait": {
+    "score": "12/12",
+    "acc_pct": 100.0,
+    "tot_wall_s": 31.78,
+    "mean_wall_s": 2.65,
+    "tot_tokens": 7250,
+    "tok_per_solve": 604.2,
+    "early_cancels": 0,
+    "details": [
+      {
+        "id": "P01_mod_tower",
+        "gt": "43",
+        "pred": "43",
+        "ok": true,
+        "wall_s": 1.76,
+        "tokens": 387,
+        "branches": null
+      },
+      {
+        "id": "P02_derangement_constrained",
+        "gt": "212",
+        "pred": "212",
+        "ok": true,
+        "wall_s": 2.25,
+        "tokens": 474,
+        "branches": null
+      },
+      {
+        "id": "P03_diophantine_grid",
+        "gt": "12",
+        "pred": "12",
+        "ok": true,
+        "wall_s": 3.73,
+        "tokens": 940,
+        "branches": null
+      },
+      {
+        "id": "P04_trailing_zeros_product",
+        "gt": "56",
+        "pred": "56",
+        "ok": true,
+        "wall_s": 1.52,
+        "tokens": 357,
+        "branches": null
+      },
+      {
+        "id": "P05_binom_mod",
+        "gt": "1",
+        "pred": "1",
+        "ok": true,
+        "wall_s": 5.07,
+        "tokens": 1256,
+        "branches": null
+      },
+      {
+        "id": "P06_fibonacci_gcd",
+        "gt": "40",
+        "pred": "40",
+        "ok": true,
+        "wall_s": 0.91,
+        "tokens": 227,
+        "branches": null
+      },
+      {
+        "id": "P07_grid_avoid_center",
+        "gt": "299",
+        "pred": "299",
+        "ok": true,
+        "wall_s": 1.8,
+        "tokens": 434,
+        "branches": null
+      },
+      {
+        "id": "P08_rec_func_python",
+        "gt": "2341",
+        "pred": "2341",
+        "ok": true,
+        "wall_s": 2.59,
+        "tokens": 667,
+        "branches": null
+      },
+      {
+        "id": "P09_subset_sum_mod",
+        "gt": "1376",
+        "pred": "1376",
+        "ok": true,
+        "wall_s": 3.51,
+        "tokens": 754,
+        "branches": null
+      },
+      {
+        "id": "P10_xor_cycle",
+        "gt": "26",
+        "pred": "26",
+        "ok": true,
+        "wall_s": 4.66,
+        "tokens": 905,
+        "branches": null
+      },
+      {
+        "id": "P11_expected_coin",
+        "gt": "10",
+        "pred": "10",
+        "ok": true,
+        "wall_s": 3.12,
+        "tokens": 668,
+        "branches": null
+      },
+      {
+        "id": "P12_divisor_sum_sq",
+        "gt": "84",
+        "pred": "84",
+        "ok": true,
+        "wall_s": 0.86,
+        "tokens": 181,
+        "branches": null
+      }
+    ]
+  },
+  "D_C3_medium_EarlyCancel": {
+    "score": "11/12",
+    "acc_pct": 91.7,
+    "tot_wall_s": 78.66,
+    "mean_wall_s": 6.56,
+    "tot_tokens": 23293,
+    "tok_per_solve": 2117.5,
+    "early_cancels": 11,
+    "details": [
+      {
+        "id": "P01_mod_tower",
+        "gt": "43",
+        "pred": "43",
+        "ok": true,
+        "wall_s": 3.84,
+        "tokens": 1045,
+        "branches": [
+          "43",
+          "43",
+          "43*"
+        ]
+      },
+      {
+        "id": "P02_derangement_constrained",
+        "gt": "212",
+        "pred": "212",
+        "ok": true,
+        "wall_s": 8.71,
+        "tokens": 2174,
+        "branches": [
+          "212",
+          "212",
+          "53*"
+        ]
+      },
+      {
+        "id": "P03_diophantine_grid",
+        "gt": "12",
+        "pred": "12",
+        "ok": true,
+        "wall_s": 13.03,
+        "tokens": 3651,
+        "branches": [
+          "12",
+          "12",
+          "12*"
+        ]
+      },
+      {
+        "id": "P04_trailing_zeros_product",
+        "gt": "56",
+        "pred": "56",
+        "ok": true,
+        "wall_s": 4.08,
+        "tokens": 1255,
+        "branches": [
+          "56",
+          "56",
+          "56*"
+        ]
+      },
+      {
+        "id": "P05_binom_mod",
+        "gt": "1",
+        "pred": "1",
+        "ok": true,
+        "wall_s": 8.33,
+        "tokens": 2147,
+        "branches": [
+          "1",
+          "1",
+          "1*"
+        ]
+      },
+      {
+        "id": "P06_fibonacci_gcd",
+        "gt": "40",
+        "pred": "40",
+        "ok": true,
+        "wall_s": 1.9,
+        "tokens": 607,
+        "branches": [
+          "40",
+          "40",
+          "40*"
+        ]
+      },
+      {
+        "id": "P07_grid_avoid_center",
+        "gt": "299",
+        "pred": "299",
+        "ok": true,
+        "wall_s": 4.54,
+        "tokens": 1280,
+        "branches": [
+          "299",
+          "299",
+          "625*"
+        ]
+      },
+      {
+        "id": "P08_rec_func_python",
+        "gt": "2341",
+        "pred": "2341",
+        "ok": true,
+        "wall_s": 4.76,
+        "tokens": 1393,
+        "branches": [
+          "2341",
+          "2341",
+          "1*"
+        ]
+      },
+      {
+        "id": "P09_subset_sum_mod",
+        "gt": "1376",
+        "pred": "1376",
+        "ok": true,
+        "wall_s": 6.09,
+        "tokens": 1944,
+        "branches": [
+          "1376",
+          "1376",
+          "1*"
+        ]
+      },
+      {
+        "id": "P10_xor_cycle",
+        "gt": "26",
+        "pred": "30",
+        "ok": false,
+        "wall_s": 17.33,
+        "tokens": 6144,
+        "branches": [
+          "30",
+          "78",
+          "0001101"
+        ]
+      },
+      {
+        "id": "P11_expected_coin",
+        "gt": "10",
+        "pred": "10",
+        "ok": true,
+        "wall_s": 3.69,
+        "tokens": 970,
+        "branches": [
+          "10",
+          "10",
+          "2*"
+        ]
+      },
+      {
+        "id": "P12_divisor_sum_sq",
+        "gt": "84",
+        "pred": "84",
+        "ok": true,
+        "wall_s": 2.35,
+        "tokens": 683,
+        "branches": [
+          "84",
+          "84",
+          "84*"
+        ]
+      }
+    ]
+  },
+  "E_C3_low_NoWait_EarlyCancel": {
+    "score": "12/12",
+    "acc_pct": 100.0,
+    "tot_wall_s": 56.86,
+    "mean_wall_s": 4.74,
+    "tot_tokens": 16536,
+    "tok_per_solve": 1378.0,
+    "early_cancels": 11,
+    "details": [
+      {
+        "id": "P01_mod_tower",
+        "gt": "43",
+        "pred": "43",
+        "ok": true,
+        "wall_s": 3.08,
+        "tokens": 823,
+        "branches": [
+          "43",
+          "43",
+          "3*"
+        ]
+      },
+      {
+        "id": "P02_derangement_constrained",
+        "gt": "212",
+        "pred": "212",
+        "ok": true,
+        "wall_s": 5.36,
+        "tokens": 1379,
+        "branches": [
+          "212",
+          "212",
+          "1*"
+        ]
+      },
+      {
+        "id": "P03_diophantine_grid",
+        "gt": "12",
+        "pred": "12",
+        "ok": true,
+        "wall_s": 5.36,
+        "tokens": 1581,
+        "branches": [
+          "12",
+          "12",
+          "13*"
+        ]
+      },
+      {
+        "id": "P04_trailing_zeros_product",
+        "gt": "56",
+        "pred": "56",
+        "ok": true,
+        "wall_s": 4.35,
+        "tokens": 1149,
+        "branches": [
+          "56",
+          "56",
+          "56*"
+        ]
+      },
+      {
+        "id": "P05_binom_mod",
+        "gt": "1",
+        "pred": "1",
+        "ok": true,
+        "wall_s": 8.28,
+        "tokens": 2191,
+        "branches": [
+          "1",
+          "1",
+          "1*"
+        ]
+      },
+      {
+        "id": "P06_fibonacci_gcd",
+        "gt": "40",
+        "pred": "40",
+        "ok": true,
+        "wall_s": 1.51,
+        "tokens": 385,
+        "branches": [
+          "40",
+          "40",
+          "40*"
+        ]
+      },
+      {
+        "id": "P07_grid_avoid_center",
+        "gt": "299",
+        "pred": "299",
+        "ok": true,
+        "wall_s": 3.85,
+        "tokens": 1024,
+        "branches": [
+          "299",
+          "299",
+          "225*"
+        ]
+      },
+      {
+        "id": "P08_rec_func_python",
+        "gt": "2341",
+        "pred": "2341",
+        "ok": true,
+        "wall_s": 3.02,
+        "tokens": 971,
+        "branches": [
+          "2341",
+          "2341",
+          "3*"
+        ]
+      },
+      {
+        "id": "P09_subset_sum_mod",
+        "gt": "1376",
+        "pred": "1376",
+        "ok": true,
+        "wall_s": 3.99,
+        "tokens": 1155,
+        "branches": [
+          "1376",
+          "1376",
+          "137*"
+        ]
+      },
+      {
+        "id": "P10_xor_cycle",
+        "gt": "26",
+        "pred": "26",
+        "ok": true,
+        "wall_s": 11.23,
+        "tokens": 3972,
+        "branches": [
+          "26",
+          "2",
+          "26"
+        ]
+      },
+      {
+        "id": "P11_expected_coin",
+        "gt": "10",
+        "pred": "10",
+        "ok": true,
+        "wall_s": 4.91,
+        "tokens": 1392,
+        "branches": [
+          "10",
+          "10",
+          "10*"
+        ]
+      },
+      {
+        "id": "P12_divisor_sum_sq",
+        "gt": "84",
+        "pred": "84",
+        "ok": true,
+        "wall_s": 1.91,
+        "tokens": 514,
+        "branches": [
+          "84",
+          "84",
+          "49*"
+        ]
+      }
+    ]
+  }
+}

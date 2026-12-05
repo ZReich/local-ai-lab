@@ -1,0 +1,685 @@
+Loading Inkling-2-Mini from thinkingmachines/Inkling-2-Mini ...
+
+[BF16 ORACLE] PPL=1.48901
+[SANITY custom k=8 BF16] KL=0.009269 Top1=98.15% PPL=1.50187
+
+=== EXP-226A: BF16 Wide-K & Adaptive Fork-WideK ===
+  bf16_k10_noRenorm          | E=10.00 | PPL=1.50691 | KL=0.010419 | Top1= 98.15% | Ndl=100.0%
+  bf16_k12_noRenorm          | E=12.00 | PPL=1.50679 | KL=0.013052 | Top1= 97.66% | Ndl=100.0%
+  bf16_k10_Renorm            | E=10.00 | PPL=1.49633 | KL=0.006877 | Top1= 98.27% | Ndl=100.0%
+  bf16_k12_Renorm            | E=12.00 | PPL=1.49337 | KL=0.007421 | Top1= 98.27% | Ndl=100.0%
+  bf16_adapt_e6_h12_20pct    | E=7.22 | PPL=1.49957 | KL=0.011945 | Top1= 98.52% | Ndl=100.0%
+  bf16_adapt_e4_h12_20pct    | E=5.63 | PPL=1.49944 | KL=0.020551 | Top1= 97.78% | Ndl=100.0%
+
+Quantizing all 24 MoE layers to 2.00b WHT128 ...
+[2b WHT128 BASE] PPL=1.51369 | KL=0.055534 | Top1= 95.93% | NdlKL=0.03667 (100.0%)
+
+=== EXP-226B: 2b WHT128 Wide-K & Adaptive Fork-WideK ===
+  2b_k10_noRenorm            | E=10.00 | PPL=1.50072 | KL=0.036560 (+34.2%) | Top1= 96.79% | Ndl=100.0%
+  2b_k12_noRenorm            | E=12.00 | PPL=1.50392 | KL=0.033989 (+38.8%) | Top1= 96.30% | Ndl=100.0%
+  2b_k16_noRenorm            | E=16.00 | PPL=1.50975 | KL=0.033663 (+39.4%) | Top1= 96.18% | Ndl=100.0%
+  2b_k10_Renorm              | E=10.00 | PPL=1.50663 | KL=0.045856 (+17.4%) | Top1= 96.92% | Ndl=100.0%
+  2b_k12_Renorm              | E=12.00 | PPL=1.51638 | KL=0.053517 ( +3.6%) | Top1= 96.18% | Ndl=100.0%
+  2b_adapt_e6_h12_20pct      | E=7.22 | PPL=1.50983 | KL=0.046497 (+16.3%) | Top1= 96.67% | Ndl=100.0%
+  2b_adapt_e4_h12_20pct      | E=5.63 | PPL=1.53449 | KL=0.072224 (-30.1%) | Top1= 95.93% | Ndl=100.0%
+  2b_adapt_e6_h12_Renorm     | E=7.22 | PPL=1.51454 | KL=0.039092 (+29.6%) | Top1= 96.92% | Ndl=100.0%
+
+=== EXP-227: SCMoE / MoE-CD (k=8 vs k=2 / k=4 Self-Contrastive on 2b) ===
+  scmoe_k2_a0.10_m0.25       | PPL=3104929009945993740600913299805432574690461732817812959781521175197152684439019560762048279216128.00000 | KL=165.154196 (-297292.9%) | Top1= 96.42% | Ndl=100.0% | forks=12.6%
+  scmoe_k2_a0.10_m1.00       | PPL=229311282924078991323827205411999821606881584839930778741683542373081084234086946098013978630643405755956010809999857982817520063330690655525387449516687360.00000 | KL=325.963945 (-586862.8%) | Top1= 96.42% | Ndl=100.0% | forks=100.0%
+  scmoe_k2_a0.20_m0.25       | PPL=3116419813039534753523679509749111357712462692577195944872711325093351671402086631275082738040832.00000 | KL=165.156920 (-297297.8%) | Top1= 96.42% | Ndl=100.0% | forks=12.6%
+  scmoe_k2_a0.20_m1.00       | PPL=230713944644688124658604080073414201155773443230568947984531605402636800866082910332161462630405558224406741719571825212244276100282443599509549800868544512.00000 | KL=325.969281 (-586872.5%) | Top1= 96.42% | Ndl=100.0% | forks=100.0%
+  scmoe_k2_a0.35_m0.25       | PPL=3139495945936961835674131681977505968514646512664238765825921251279943673800345300611234053226496.00000 | KL=165.162840 (-297308.5%) | Top1= 96.05% | Ndl=100.0% | forks=12.6%
+  scmoe_k2_a0.35_m1.00       | PPL=233740697206379170841485183487860077370293923393925133437172168545772209993993793341001455831086717732740343864649560201127781837258199921937227081737830400.00000 | KL=325.981149 (-586893.8%) | Top1= 95.56% | Ndl=100.0% | forks=100.0%
+  scmoe_k2_a0.50_m0.25       | PPL=3169636905053038149032688730822922096503938822014154328184835567505764221883853247952575518474240.00000 | KL=165.170918 (-297323.1%) | Top1= 96.05% | Ndl=100.0% | forks=12.6%
+  scmoe_k2_a0.50_m1.00       | PPL=237889270633098728334766658988297409333159616320496907686924969410670771402061664878499691551619609734664707118238894507548275234830981534280657128707325952.00000 | KL=325.997609 (-586923.5%) | Top1= 94.70% | Ndl=100.0% | forks=100.0%
+  scmoe_k4_a0.10_m0.25       | PPL=3100514921972905446805452602606287833654084314476786993623208128267752195076495650573494016540672.00000 | KL=165.153716 (-297292.1%) | Top1= 95.93% | Ndl=100.0% | forks=12.6%
+  scmoe_k4_a0.10_m1.00       | PPL=229101944462444249759950115966781165278186102510563223156839035677764448681584813993949945571347934962984084457692273257894413698706745589290065491883196416.00000 | KL=325.964104 (-586863.1%) | Top1= 95.93% | Ndl=100.0% | forks=100.0%
+  scmoe_k4_a0.20_m0.25       | PPL=3105565441378868543317375338579970927124563543299934367878841089101367138855027759900335297003520.00000 | KL=165.155297 (-297294.9%) | Top1= 95.93% | Ndl=100.0% | forks=12.6%
+  scmoe_k4_a0.20_m1.00       | PPL=229991382305910631180603041015132361496858273269305003966912831907081881502613282981267592935782154125555810770432699220243498644367604337213638783434489856.00000 | KL=325.968243 (-586870.6%) | Top1= 95.93% | Ndl=100.0% | forks=100.0%
+  scmoe_k4_a0.35_m0.25       | PPL=3115107434849223489857815263041935324381639571672330961523167749063059929461034590269086749425664.00000 | KL=165.158333 (-297300.4%) | Top1= 95.56% | Ndl=100.0% | forks=12.6%
+  scmoe_k4_a0.35_m1.00       | PPL=231671307929856094197879716779358282131346561895966161291659983162010966517055679357667046692277127361903802621265392500053119381725480036306402997178466304.00000 | KL=325.975977 (-586884.5%) | Top1= 95.19% | Ndl=100.0% | forks=100.0%
+  scmoe_k4_a0.50_m0.25       | PPL=3127173172577963323597685940500281419542666634648331296956708489520436784849010808387474282250240.00000 | KL=165.162140 (-297307.2%) | Top1= 95.44% | Ndl=100.0% | forks=12.6%
+  scmoe_k4_a0.50_m1.00       | PPL=233798970113324055362550286593809401648903555308894958462359438294978450582776894561286826942914306090952845477236539234678718607415689521399410340109746176.00000 | KL=325.985538 (-586901.7%) | Top1= 94.70% | Ndl=100.0% | forks=100.0%
+
+=== EXP-228: DoLa-Lite (L23 vs L17 / L11 Self-Contrastive on 2b) ===
+  dola_L17_a0.10_m0.25       | PPL=3202706825003462344499161483460475937699311921110840069405670470551027114795327072166312182546432.00000 | KL=165.178584 (-297336.9%) | Top1= 95.19% | Ndl= 95.0%
+  dola_L17_a0.10_m1.00       | PPL=240175595973842320380342569205950331879625252182474674766526443499099110477078718888324646574228674871685965554427753770744007689330958029828721538582446080.00000 | KL=326.013656 (-586952.4%) | Top1= 94.20% | Ndl= 95.0%
+  dola_L17_a0.25_m0.25       | PPL=3450171238585703474826749443862706353244107860387963923745317853587343806220728002136944538550272.00000 | KL=165.241648 (-297450.4%) | Top1= 94.45% | Ndl= 90.0%
+  dola_L17_a0.25_m1.00       | PPL=276523258007904891952352595696253484325759964117667338784010558018699145943263154094120237024333380141537557168350312012347120168812772548440279551674679296.00000 | KL=326.158531 (-587213.2%) | Top1= 90.63% | Ndl= 85.0%
+  dola_L17_a0.50_m0.25       | PPL=4036376781887748928369131752283106240453707132554200435355232816384956548526131663806105919684608.00000 | KL=165.379633 (-297698.9%) | Top1= 93.59% | Ndl= 90.0%
+  dola_L17_a0.50_m1.00       | PPL=376608894310524177729089096760874701304322827721522560659294386526779859864480824076845573379744492895788078394432667866620105525706609623915730368005668864.00000 | KL=326.474033 (-587781.4%) | Top1= 88.41% | Ndl= 80.0%
+  dola_L11_a0.10_m0.25       | PPL=3213397876703158215433588388368896495224149448401117934911063199378347866684322379665587136626688.00000 | KL=165.181436 (-297342.0%) | Top1= 95.56% | Ndl=100.0%
+  dola_L11_a0.10_m1.00       | PPL=242524068135504882558526982523299252153824345556370290266868299923629669132783019256196161887247537493399671067711887663763924911213677315099631119759310848.00000 | KL=326.013130 (-586951.4%) | Top1= 95.31% | Ndl=100.0%
+  dola_L11_a0.25_m0.25       | PPL=3439426788247539951058791919971356040879879348152056215170140173902262439568484724979061611298816.00000 | KL=165.237314 (-297442.6%) | Top1= 95.07% | Ndl=100.0%
+  dola_L11_a0.25_m1.00       | PPL=272142260444729857715255759649712165379262928330749006662007777480694924321878990675599306841545898397866101457480844543341397567923683687074106844314075136.00000 | KL=326.116936 (-587138.3%) | Top1= 93.22% | Ndl=100.0%
+  dola_L11_a0.50_m0.25       | PPL=3939854645913761705162781739130258327806375571777400831396737184610575880749694259415444132724736.00000 | KL=165.352986 (-297650.9%) | Top1= 94.08% | Ndl= 90.0%
+  dola_L11_a0.50_m1.00       | PPL=344175890792669273573705323400319956938711904037358320709032630124173635722856015943599306374724537668173262922617579899253544672741145464438566873699713024.00000 | KL=326.332734 (-587526.9%) | Top1= 91.00% | Ndl= 90.0%
+
+=== EXP-229: Disjoint-Layer 2b Repair (SURE SWA + w^1.3 Anchor vs Single Remedies) ===
+  sure_only_all                | PPL=1.50319 | KL=0.040214 (+27.6%) | Top1= 96.67% | Ndl=100.0%
+  wpow13_only_all              | PPL=1.50861 | KL=0.038401 (+30.9%) | Top1= 96.67% | Ndl= 95.0%
+  wpow12_only_all              | PPL=1.50410 | KL=0.037172 (+33.1%) | Top1= 97.04% | Ndl=100.0%
+  disjoint_SURE_swa_w13_glob   | PPL=1.49956 | KL=0.039529 (+28.8%) | Top1= 96.55% | Ndl=100.0%
+  disjoint_w13_swa_SURE_glob   | PPL=1.50825 | KL=0.038787 (+30.2%) | Top1= 97.16% | Ndl= 95.0%
+  entropy_gated_w13_20pct      | PPL=1.50861 | KL=0.038401 (+30.9%) | Top1= 96.67% | Ndl= 95.0%
+  sure_plus_entropy_w13        | PPL=1.50706 | KL=0.038683 (+30.3%) | Top1= 96.92% | Ndl= 95.0%
+
+=== EXP-230: Global-Attn-Temp (Zero-BW Q-Scale on 2b Global Layers) ===
+  glob_tau_0.88    | PPL=1.51518 | KL=0.058783 ( -5.9%) | Top1= 95.93% | NdlKL=0.04536 (100.0%)
+  glob_tau_0.92    | PPL=1.51517 | KL=0.057552 ( -3.6%) | Top1= 96.05% | NdlKL=0.04333 (100.0%)
+  glob_tau_0.96    | PPL=1.51319 | KL=0.056839 ( -2.3%) | Top1= 96.18% | NdlKL=0.03645 (100.0%)
+  glob_tau_1.04    | PPL=1.51457 | KL=0.055369 ( +0.3%) | Top1= 96.18% | NdlKL=0.03837 (100.0%)
+  glob_tau_1.08    | PPL=1.51788 | KL=0.055337 ( +0.4%) | Top1= 96.05% | NdlKL=0.03214 (100.0%)
+
+=== EXP-231: Fork-Lookahead-2x (1-Step B=2 Coherence Lookahead on Narrow 2b Forks) ===
+  Narrow forks (<0.20 margin): 64 | base_ok=38 | t2_is_oracle=13
+  joint_max_b0.15      | fixes= 0 regs= 4 net= -4
+  joint_max_b0.35      | fixes= 2 regs= 5 net= -3
+  joint_max_b0.60      | fixes= 2 regs= 7 net= -5
+  joint_max_b1.00      | fixes= 2 regs= 9 net= -7
+  anti_entropy_b0.15   | fixes= 1 regs= 6 net= -5
+  anti_entropy_b0.35   | fixes= 2 regs= 9 net= -7
+  anti_entropy_b0.60   | fixes= 4 regs= 9 net= -5
+  anti_entropy_b1.00   | fixes= 4 regs=10 net= -6
+
+DONE in 194.3s
+===JSON_BEGIN===
+{
+  "bf16_oracle": {
+    "ppl": 1.48901,
+    "kl": 0.0,
+    "top1_pct": 100.0,
+    "p99_kl": 0.0,
+    "needle_kl": 0.0,
+    "needle_top1_pct": 100.0
+  },
+  "exp226_bf16_widek": {
+    "bf16_k10_noRenorm": {
+      "ppl": 1.50691,
+      "kl": 0.010419,
+      "top1_pct": 98.15,
+      "p99_kl": 0.17606,
+      "needle_kl": 0.015907,
+      "needle_top1_pct": 100.0,
+      "e_avg": 10.0
+    },
+    "bf16_k12_noRenorm": {
+      "ppl": 1.50679,
+      "kl": 0.013052,
+      "top1_pct": 97.66,
+      "p99_kl": 0.19221,
+      "needle_kl": 0.016161,
+      "needle_top1_pct": 100.0,
+      "e_avg": 12.0
+    },
+    "bf16_k10_Renorm": {
+      "ppl": 1.49633,
+      "kl": 0.006877,
+      "top1_pct": 98.27,
+      "p99_kl": 0.11618,
+      "needle_kl": 0.00985,
+      "needle_top1_pct": 100.0,
+      "e_avg": 10.0
+    },
+    "bf16_k12_Renorm": {
+      "ppl": 1.49337,
+      "kl": 0.007421,
+      "top1_pct": 98.27,
+      "p99_kl": 0.1208,
+      "needle_kl": 0.00691,
+      "needle_top1_pct": 100.0,
+      "e_avg": 12.0
+    },
+    "bf16_adapt_e6_h12_20pct": {
+      "ppl": 1.49957,
+      "kl": 0.011945,
+      "top1_pct": 98.52,
+      "p99_kl": 0.19212,
+      "needle_kl": 0.009064,
+      "needle_top1_pct": 100.0,
+      "e_avg": 7.22
+    },
+    "bf16_adapt_e4_h12_20pct": {
+      "ppl": 1.49944,
+      "kl": 0.020551,
+      "top1_pct": 97.78,
+      "p99_kl": 0.27748,
+      "needle_kl": 0.027512,
+      "needle_top1_pct": 100.0,
+      "e_avg": 5.63
+    }
+  },
+  "base_2b": {
+    "ppl": 1.51369,
+    "kl": 0.055534,
+    "top1_pct": 95.93,
+    "p99_kl": 0.61804,
+    "needle_kl": 0.03667,
+    "needle_top1_pct": 100.0
+  },
+  "exp226_2b_widek": {
+    "2b_k10_noRenorm": {
+      "ppl": 1.50072,
+      "kl": 0.03656,
+      "top1_pct": 96.79,
+      "p99_kl": 0.47257,
+      "needle_kl": 0.023828,
+      "needle_top1_pct": 100.0,
+      "e_avg": 10.0
+    },
+    "2b_k12_noRenorm": {
+      "ppl": 1.50392,
+      "kl": 0.033989,
+      "top1_pct": 96.3,
+      "p99_kl": 0.39522,
+      "needle_kl": 0.025693,
+      "needle_top1_pct": 100.0,
+      "e_avg": 12.0
+    },
+    "2b_k16_noRenorm": {
+      "ppl": 1.50975,
+      "kl": 0.033663,
+      "top1_pct": 96.18,
+      "p99_kl": 0.36884,
+      "needle_kl": 0.02363,
+      "needle_top1_pct": 100.0,
+      "e_avg": 16.0
+    },
+    "2b_k10_Renorm": {
+      "ppl": 1.50663,
+      "kl": 0.045856,
+      "top1_pct": 96.92,
+      "p99_kl": 0.52987,
+      "needle_kl": 0.032346,
+      "needle_top1_pct": 100.0,
+      "e_avg": 10.0
+    },
+    "2b_k12_Renorm": {
+      "ppl": 1.51638,
+      "kl": 0.053517,
+      "top1_pct": 96.18,
+      "p99_kl": 0.63925,
+      "needle_kl": 0.031228,
+      "needle_top1_pct": 100.0,
+      "e_avg": 12.0
+    },
+    "2b_adapt_e6_h12_20pct": {
+      "ppl": 1.50983,
+      "kl": 0.046497,
+      "top1_pct": 96.67,
+      "p99_kl": 0.56754,
+      "needle_kl": 0.035524,
+      "needle_top1_pct": 100.0,
+      "e_avg": 7.22
+    },
+    "2b_adapt_e4_h12_20pct": {
+      "ppl": 1.53449,
+      "kl": 0.072224,
+      "top1_pct": 95.93,
+      "p99_kl": 0.89619,
+      "needle_kl": 0.055735,
+      "needle_top1_pct": 100.0,
+      "e_avg": 5.63
+    },
+    "2b_adapt_e6_h12_Renorm": {
+      "ppl": 1.51454,
+      "kl": 0.039092,
+      "top1_pct": 96.92,
+      "p99_kl": 0.48784,
+      "needle_kl": 0.038769,
+      "needle_top1_pct": 100.0,
+      "e_avg": 7.22
+    }
+  },
+  "exp227_scmoe_cd": {
+    "scmoe_k2_a0.10_m0.25": {
+      "ppl": 3.1049290099459937e+96,
+      "kl": 165.154196,
+      "top1_pct": 96.42,
+      "needle_kl": 151.798523,
+      "needle_top1_pct": 100.0,
+      "fork_pct": 12.6
+    },
+    "scmoe_k2_a0.10_m1.00": {
+      "ppl": 2.29311282924079e+155,
+      "kl": 325.963945,
+      "top1_pct": 96.42,
+      "needle_kl": 371.661108,
+      "needle_top1_pct": 100.0,
+      "fork_pct": 100.0
+    },
+    "scmoe_k2_a0.20_m0.25": {
+      "ppl": 3.1164198130395348e+96,
+      "kl": 165.15692,
+      "top1_pct": 96.42,
+      "needle_kl": 151.80437,
+      "needle_top1_pct": 100.0,
+      "fork_pct": 12.6
+    },
+    "scmoe_k2_a0.20_m1.00": {
+      "ppl": 2.3071394464468812e+155,
+      "kl": 325.969281,
+      "top1_pct": 96.42,
+      "needle_kl": 371.670068,
+      "needle_top1_pct": 100.0,
+      "fork_pct": 100.0
+    },
+    "scmoe_k2_a0.35_m0.25": {
+      "ppl": 3.139495945936962e+96,
+      "kl": 165.16284,
+      "top1_pct": 96.05,
+      "needle_kl": 151.818005,
+      "needle_top1_pct": 100.0,
+      "fork_pct": 12.6
+    },
+    "scmoe_k2_a0.35_m1.00": {
+      "ppl": 2.3374069720637917e+155,
+      "kl": 325.981149,
+      "top1_pct": 95.56,
+      "needle_kl": 371.689697,
+      "needle_top1_pct": 100.0,
+      "fork_pct": 100.0
+    },
+    "scmoe_k2_a0.50_m0.25": {
+      "ppl": 3.169636905053038e+96,
+      "kl": 165.170918,
+      "top1_pct": 96.05,
+      "needle_kl": 151.835193,
+      "needle_top1_pct": 100.0,
+      "fork_pct": 12.6
+    },
+    "scmoe_k2_a0.50_m1.00": {
+      "ppl": 2.3788927063309873e+155,
+      "kl": 325.997609,
+      "top1_pct": 94.7,
+      "needle_kl": 371.71377,
+      "needle_top1_pct": 100.0,
+      "fork_pct": 100.0
+    },
+    "scmoe_k4_a0.10_m0.25": {
+      "ppl": 3.1005149219729054e+96,
+      "kl": 165.153716,
+      "top1_pct": 95.93,
+      "needle_kl": 151.795239,
+      "needle_top1_pct": 100.0,
+      "fork_pct": 12.6
+    },
+    "scmoe_k4_a0.10_m1.00": {
+      "ppl": 2.2910194446244425e+155,
+      "kl": 325.964104,
+      "top1_pct": 95.93,
+      "needle_kl": 371.655737,
+      "needle_top1_pct": 100.0,
+      "fork_pct": 100.0
+    },
+    "scmoe_k4_a0.20_m0.25": {
+      "ppl": 3.1055654413788685e+96,
+      "kl": 165.155297,
+      "top1_pct": 95.93,
+      "needle_kl": 151.795056,
+      "needle_top1_pct": 100.0,
+      "fork_pct": 12.6
+    },
+    "scmoe_k4_a0.20_m1.00": {
+      "ppl": 2.2999138230591063e+155,
+      "kl": 325.968243,
+      "top1_pct": 95.93,
+      "needle_kl": 371.655518,
+      "needle_top1_pct": 100.0,
+      "fork_pct": 100.0
+    },
+    "scmoe_k4_a0.35_m0.25": {
+      "ppl": 3.1151074348492235e+96,
+      "kl": 165.158333,
+      "top1_pct": 95.56,
+      "needle_kl": 151.796313,
+      "needle_top1_pct": 100.0,
+      "fork_pct": 12.6
+    },
+    "scmoe_k4_a0.35_m1.00": {
+      "ppl": 2.316713079298561e+155,
+      "kl": 325.975977,
+      "top1_pct": 95.19,
+      "needle_kl": 371.656934,
+      "needle_top1_pct": 100.0,
+      "fork_pct": 100.0
+    },
+    "scmoe_k4_a0.50_m0.25": {
+      "ppl": 3.1271731725779633e+96,
+      "kl": 165.16214,
+      "top1_pct": 95.44,
+      "needle_kl": 151.79917,
+      "needle_top1_pct": 100.0,
+      "fork_pct": 12.6
+    },
+    "scmoe_k4_a0.50_m1.00": {
+      "ppl": 2.3379897011332406e+155,
+      "kl": 325.985538,
+      "top1_pct": 94.7,
+      "needle_kl": 371.660034,
+      "needle_top1_pct": 100.0,
+      "fork_pct": 100.0
+    }
+  },
+  "exp228_dola_lite": {
+    "dola_L17_a0.10_m0.25": {
+      "ppl": 3.2027068250034623e+96,
+      "kl": 165.178584,
+      "top1_pct": 95.19,
+      "needle_kl": 151.827405,
+      "needle_top1_pct": 95.0,
+      "fork_pct": 12.6
+    },
+    "dola_L17_a0.10_m1.00": {
+      "ppl": 2.401755959738423e+155,
+      "kl": 326.013656,
+      "top1_pct": 94.2,
+      "needle_kl": 371.715771,
+      "needle_top1_pct": 95.0,
+      "fork_pct": 100.0
+    },
+    "dola_L17_a0.25_m0.25": {
+      "ppl": 3.4501712385857035e+96,
+      "kl": 165.241648,
+      "top1_pct": 94.45,
+      "needle_kl": 151.915881,
+      "needle_top1_pct": 90.0,
+      "fork_pct": 12.6
+    },
+    "dola_L17_a0.25_m1.00": {
+      "ppl": 2.765232580079049e+155,
+      "kl": 326.158531,
+      "top1_pct": 90.63,
+      "needle_kl": 371.896484,
+      "needle_top1_pct": 85.0,
+      "fork_pct": 100.0
+    },
+    "dola_L17_a0.50_m0.25": {
+      "ppl": 4.036376781887749e+96,
+      "kl": 165.379633,
+      "top1_pct": 93.59,
+      "needle_kl": 152.131909,
+      "needle_top1_pct": 90.0,
+      "fork_pct": 12.6
+    },
+    "dola_L17_a0.50_m1.00": {
+      "ppl": 3.766088943105242e+155,
+      "kl": 326.474033,
+      "top1_pct": 88.41,
+      "needle_kl": 372.352588,
+      "needle_top1_pct": 80.0,
+      "fork_pct": 100.0
+    },
+    "dola_L11_a0.10_m0.25": {
+      "ppl": 3.213397876703158e+96,
+      "kl": 165.181436,
+      "top1_pct": 95.56,
+      "needle_kl": 151.817065,
+      "needle_top1_pct": 100.0,
+      "fork_pct": 12.6
+    },
+    "dola_L11_a0.10_m1.00": {
+      "ppl": 2.425240681355049e+155,
+      "kl": 326.01313,
+      "top1_pct": 95.31,
+      "needle_kl": 371.701074,
+      "needle_top1_pct": 100.0,
+      "fork_pct": 100.0
+    },
+    "dola_L11_a0.25_m0.25": {
+      "ppl": 3.43942678824754e+96,
+      "kl": 165.237314,
+      "top1_pct": 95.07,
+      "needle_kl": 151.859302,
+      "needle_top1_pct": 100.0,
+      "fork_pct": 12.6
+    },
+    "dola_L11_a0.25_m1.00": {
+      "ppl": 2.7214226044472986e+155,
+      "kl": 326.116936,
+      "top1_pct": 93.22,
+      "needle_kl": 371.780322,
+      "needle_top1_pct": 100.0,
+      "fork_pct": 100.0
+    },
+    "dola_L11_a0.50_m0.25": {
+      "ppl": 3.9398546459137617e+96,
+      "kl": 165.352986,
+      "top1_pct": 94.08,
+      "needle_kl": 151.942786,
+      "needle_top1_pct": 90.0,
+      "fork_pct": 12.6
+    },
+    "dola_L11_a0.50_m1.00": {
+      "ppl": 3.4417589079266927e+155,
+      "kl": 326.332734,
+      "top1_pct": 91.0,
+      "needle_kl": 371.932007,
+      "needle_top1_pct": 90.0,
+      "fork_pct": 100.0
+    }
+  },
+  "exp229_disjoint_2b": {
+    "sure_only_all": {
+      "ppl": 1.50319,
+      "kl": 0.040214,
+      "top1_pct": 96.67,
+      "p99_kl": 0.47037,
+      "needle_kl": 0.031832,
+      "needle_top1_pct": 100.0,
+      "e_avg": 8.0
+    },
+    "wpow13_only_all": {
+      "ppl": 1.50861,
+      "kl": 0.038401,
+      "top1_pct": 96.67,
+      "p99_kl": 0.45537,
+      "needle_kl": 0.054565,
+      "needle_top1_pct": 95.0,
+      "e_avg": 8.0
+    },
+    "wpow12_only_all": {
+      "ppl": 1.5041,
+      "kl": 0.037172,
+      "top1_pct": 97.04,
+      "p99_kl": 0.39347,
+      "needle_kl": 0.039118,
+      "needle_top1_pct": 100.0,
+      "e_avg": 8.0
+    },
+    "disjoint_SURE_swa_w13_glob": {
+      "ppl": 1.49956,
+      "kl": 0.039529,
+      "top1_pct": 96.55,
+      "p99_kl": 0.48214,
+      "needle_kl": 0.034625,
+      "needle_top1_pct": 100.0,
+      "e_avg": 8.0
+    },
+    "disjoint_w13_swa_SURE_glob": {
+      "ppl": 1.50825,
+      "kl": 0.038787,
+      "top1_pct": 97.16,
+      "p99_kl": 0.458,
+      "needle_kl": 0.049325,
+      "needle_top1_pct": 95.0,
+      "e_avg": 8.0
+    },
+    "entropy_gated_w13_20pct": {
+      "ppl": 1.50861,
+      "kl": 0.038401,
+      "top1_pct": 96.67,
+      "p99_kl": 0.45537,
+      "needle_kl": 0.054565,
+      "needle_top1_pct": 95.0,
+      "e_avg": 8.0
+    },
+    "sure_plus_entropy_w13": {
+      "ppl": 1.50706,
+      "kl": 0.038683,
+      "top1_pct": 96.92,
+      "p99_kl": 0.45807,
+      "needle_kl": 0.044753,
+      "needle_top1_pct": 95.0,
+      "e_avg": 8.0
+    }
+  },
+  "exp230_global_attn_temp": {
+    "glob_tau_0.88": {
+      "ppl": 1.51518,
+      "kl": 0.058783,
+      "top1_pct": 95.93,
+      "p99_kl": 0.69638,
+      "needle_kl": 0.045361,
+      "needle_top1_pct": 100.0
+    },
+    "glob_tau_0.92": {
+      "ppl": 1.51517,
+      "kl": 0.057552,
+      "top1_pct": 96.05,
+      "p99_kl": 0.64762,
+      "needle_kl": 0.043335,
+      "needle_top1_pct": 100.0
+    },
+    "glob_tau_0.96": {
+      "ppl": 1.51319,
+      "kl": 0.056839,
+      "top1_pct": 96.18,
+      "p99_kl": 0.62326,
+      "needle_kl": 0.036449,
+      "needle_top1_pct": 100.0
+    },
+    "glob_tau_1.04": {
+      "ppl": 1.51457,
+      "kl": 0.055369,
+      "top1_pct": 96.18,
+      "p99_kl": 0.59174,
+      "needle_kl": 0.038365,
+      "needle_top1_pct": 100.0
+    },
+    "glob_tau_1.08": {
+      "ppl": 1.51788,
+      "kl": 0.055337,
+      "top1_pct": 96.05,
+      "p99_kl": 0.6133,
+      "needle_kl": 0.032137,
+      "needle_top1_pct": 100.0
+    }
+  },
+  "exp231_fork_lookahead": {
+    "n_forks": 64,
+    "base_t1_ok": 38,
+    "recoverable_t2_ok": 13,
+    "joint_max_b0.15": {
+      "fixes": 0,
+      "regressions": 4,
+      "net": -4
+    },
+    "joint_max_b0.35": {
+      "fixes": 2,
+      "regressions": 5,
+      "net": -3
+    },
+    "joint_max_b0.60": {
+      "fixes": 2,
+      "regressions": 7,
+      "net": -5
+    },
+    "joint_max_b1.00": {
+      "fixes": 2,
+      "regressions": 9,
+      "net": -7
+    },
+    "anti_entropy_b0.15": {
+      "fixes": 1,
+      "regressions": 6,
+      "net": -5
+    },
+    "anti_entropy_b0.35": {
+      "fixes": 2,
+      "regressions": 9,
+      "net": -7
+    },
+    "anti_entropy_b0.60": {
+      "fixes": 4,
+      "regressions": 9,
+      "net": -5
+    },
+    "anti_entropy_b1.00": {
+      "fixes": 4,
+      "regressions": 10,
+      "net": -6
+    }
+  }
+}
+===JSON_END===
+RESTORE_OK_8890_READY_POLL=57
+0, 300.00 W, 93994 MiB
+1, 300.00 W, 92642 MiB
+
+STDERR:
+[transformers] Unknown quantization type, got modelopt - supported types are: ['awq', 'bitsandbytes_4bit', 'bitsandbytes_8bit', 'gptq', 'aqlm', 'quanto', 'quark', 'fouroversix', 'fp_quant', 'eetq', 'higgs', 'hqq', 'compressed-tensors', 'fbgemm_fp8', 'torchao', 'bitnet', 'vptq', 'spqr', 'fp8', 'gguf', 'nvfp4', 'mxfp8', 'auto-round', 'mxfp4', 'metal', 'sinq', 'gemma']. Hence, we will skip the quantization. To remove the warning, you can delete the quantization_config attribute in config.json
+
+Loading weights:   0%|          | 0/1115 [00:00<?, ?it/s]
+Loading weights:   6%|▌         | 65/1115 [00:00<00:05, 192.76it/s]
+Loading weights:   9%|▉         | 101/1115 [00:00<00:04, 219.16it/s]
+Loading weights:  11%|█         | 125/1115 [00:00<00:04, 215.82it/s]
+Loading weights:  13%|█▎        | 148/1115 [00:00<00:04, 199.08it/s]
+Loading weights:  15%|█▌        | 169/1115 [00:00<00:04, 191.99it/s]
+Loading weights:  18%|█▊        | 202/1115 [00:00<00:04, 220.09it/s]
+Loading weights:  21%|██        | 233/1115 [00:01<00:03, 237.89it/s]
+Loading weights:  24%|██▍       | 265/1115 [00:01<00:03, 248.39it/s]
+Loading weights:  27%|██▋       | 297/1115 [00:01<00:03, 243.93it/s]
+Loading weights:  30%|██▉       | 329/1115 [00:01<00:03, 234.54it/s]
+Loading weights:  33%|███▎      | 363/1115 [00:01<00:02, 257.96it/s]
+Loading weights:  36%|███▌      | 397/1115 [00:01<00:02, 272.91it/s]
+Loading weights:  38%|███▊      | 429/1115 [00:01<00:02, 272.44it/s]
+Loading weights:  41%|████▏     | 461/1115 [00:01<00:02, 270.22it/s]
+Loading weights:  44%|████▍     | 493/1115 [00:02<00:02, 272.95it/s]
+Loading weights:  47%|████▋     | 525/1115 [00:02<00:02, 273.78it/s]
+Loading weights:  50%|█████     | 559/1115 [00:02<00:02, 275.49it/s]
+Loading weights:  53%|█████▎    | 587/1115 [00:02<00:02, 254.70it/s]
+Loading weights:  55%|█████▍    | 613/1115 [00:02<00:02, 244.05it/s]
+Loading weights:  57%|█████▋    | 638/1115 [00:02<00:03, 128.11it/s]
+Loading weights:  59%|█████▉    | 661/1115 [00:03<00:04, 92.28it/s] 
+Loading weights: 100%|██████████| 1115/1115 [00:03<00:00, 319.20it/s]
+WARNING:kernels._internals._versions:You are using version 6 of 'kernels-community/mamba-ssm', but version 7 is available.
+
+Fetching 20 files:   0%|          | 0/20 [00:00<?, ?it/s]
+Fetching 20 files:   5%|▌         | 1/20 [00:00<00:02,  6.47it/s]
+Fetching 20 files:  10%|█         | 2/20 [00:00<00:03,  5.70it/s]
+Fetching 20 files:  40%|████      | 8/20 [00:00<00:00, 22.98it/s]
+Fetching 20 files:  55%|█████▌    | 11/20 [00:00<00:00, 16.83it/s]
+Fetching 20 files:  80%|████████  | 16/20 [00:00<00:00, 22.94it/s]
+Fetching 20 files:  95%|█████████▌| 19/20 [00:01<00:00, 18.95it/s]
+Fetching 20 files: 100%|██████████| 20/20 [00:01<00:00, 17.87it/s]
+
+Fetching 43 files:   0%|          | 0/43 [00:00<?, ?it/s]
+Fetching 43 files:   2%|▏         | 1/43 [00:00<00:14,  2.92it/s]
+Fetching 43 files:  23%|██▎       | 10/43 [00:00<00:01, 16.77it/s]
+Fetching 43 files:  40%|███▉      | 17/43 [00:01<00:01, 18.59it/s]
+Fetching 43 files:  56%|█████▌    | 24/43 [00:01<00:00, 19.33it/s]
+Fetching 43 files:  67%|██████▋   | 29/43 [00:01<00:00, 23.30it/s]
+Fetching 43 files:  74%|███████▍  | 32/43 [00:01<00:00, 19.81it/s]
+Fetching 43 files:  84%|████████▎ | 36/43 [00:01<00:00, 21.70it/s]
+Fetching 43 files:  91%|█████████ | 39/43 [00:02<00:00, 19.00it/s]
+Fetching 43 files:  98%|█████████▊| 42/43 [00:02<00:00, 19.54it/s]
+Fetching 43 files: 100%|██████████| 43/43 [00:13<00:00,  3.22it/s]
+WARNING:kernels._internals.digest:Cannot store kernel digest verification receipt: cannot store receipt `$HOME/.cache/huggingface/hub/.verified-kernels/digest/v1/9ecb65e18c16c1ae4a9af838709b345d5a28ca421f59c1eec32d356c1d76e9a4`: Permission denied (os error 13) at path "$HOME/.cache/huggingface/hub/.verified-kernels/digest/v1/.tmp1sridf"
+WARNING:kernels._internals.digest:Cannot store kernel digest verification receipt: cannot store receipt `$HOME/.cache/huggingface/hub/.verified-kernels/digest/v1/45bcc208559be3a8f4e2d822b7332a7ebef30d685a3d98ca23ad173ab6891a2b`: Permission denied (os error 13) at path "$HOME/.cache/huggingface/hub/.verified-kernels/digest/v1/.tmp3eG5GS"
+WARNING:kernels._internals._versions:You are using version 6 of 'kernels-community/mamba-ssm', but version 7 is available.
+
+Fetching 20 files:   0%|          | 0/20 [00:00<?, ?it/s]
+Fetching 20 files: 100%|██████████| 20/20 [00:00<00:00, 2842.15it/s]
+
+Fetching 43 files:   0%|          | 0/43 [00:00<?, ?it/s]
+Fetching 43 files: 100%|██████████| 43/43 [00:00<00:00, 3943.48it/s]
+WARNING:kernels._internals.digest:Cannot store kernel digest verification receipt: cannot store receipt `$HOME/.cache/huggingface/hub/.verified-kernels/digest/v1/9ecb65e18c16c1ae4a9af838709b345d5a28ca421f59c1eec32d356c1d76e9a4`: Permission denied (os error 13) at path "$HOME/.cache/huggingface/hub/.verified-kernels/digest/v1/.tmpNUOII1"
+WARNING:kernels._internals.digest:Cannot store kernel digest verification receipt: cannot store receipt `$HOME/.cache/huggingface/hub/.verified-kernels/digest/v1/45bcc208559be3a8f4e2d822b7332a7ebef30d685a3d98ca23ad173ab6891a2b`: Permission denied (os error 13) at path "$HOME/.cache/huggingface/hub/.verified-kernels/digest/v1/.tmp7zQZ88"
+
+Fetching 8 files:   0%|          | 0/8 [00:00<?, ?it/s]
+Fetching 8 files:  25%|██▌       | 2/8 [00:00<00:01,  5.89it/s]
+Fetching 8 files:  88%|████████▊ | 7/8 [00:00<00:00, 18.91it/s]
+Fetching 8 files: 100%|██████████| 8/8 [00:01<00:00,  6.93it/s]
+WARNING:kernels._internals.digest:Cannot store kernel digest verification receipt: cannot store receipt `$HOME/.cache/huggingface/hub/.verified-kernels/digest/v1/a8b07d3aed7246816c8c898d37d6e0d340fff504b2c36b162f608528915c6e65`: Permission denied (os error 13) at path "$HOME/.cache/huggingface/hub/.verified-kernels/digest/v1/.tmpZkuCJh"
