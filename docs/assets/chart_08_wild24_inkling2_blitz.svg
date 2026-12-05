@@ -2,15 +2,15 @@
   <defs>
     <linearGradient id="bg8" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#070a11"/>
-      <stop offset="100%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#10141c"/>
     </linearGradient>
     <linearGradient id="gGreen8" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0%" stop-color="#10b981"/>
-      <stop offset="100%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#2dd49a"/>
     </linearGradient>
     <linearGradient id="gTeal8" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0%" stop-color="#14b8a6"/>
-      <stop offset="100%" stop-color="#38e2c9"/>
+      <stop offset="100%" stop-color="#cbd5e1"/>
     </linearGradient>
     <linearGradient id="gBlue8" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0%" stop-color="#3b82f6"/>
@@ -18,7 +18,7 @@
     </linearGradient>
     <linearGradient id="gAmber8" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0%" stop-color="#d97706"/>
-      <stop offset="100%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#cbd5e1"/>
     </linearGradient>
   </defs>
 
@@ -30,22 +30,22 @@
 
   <!-- LEFT PANEL -->
   <rect x="28" y="84" width="522" height="448" rx="12" fill="#0f1522" stroke="#24324c" stroke-width="1.2"/>
-  <text x="48" y="114" fill="#34d399" font-family="Inter, system-ui, sans-serif" font-size="15" font-weight="800">Top Speed Breakthroughs (2x PRO 6000 &amp; 2x DGX Spark)</text>
+  <text x="48" y="114" fill="#2dd49a" font-family="Inter, system-ui, sans-serif" font-size="15" font-weight="800">Top Speed Breakthroughs (2x PRO 6000 &amp; 2x DGX Spark)</text>
   <text x="48" y="133" fill="#8ca0be" font-family="Inter, system-ui, sans-serif" font-size="11.5">First 5 verified 100% bit-exact on 2,114 live 594B tokens; RoCE &amp; MoE verified on real weights</text>
 
   <text x="48" y="166" fill="#6ee7b7" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700">EXP-079 BUCKSTOP (100% Bit-Exact)</text>
   <rect x="278" y="153" width="210" height="18" rx="4" fill="url(#gGreen8)"/>
-  <text x="495" y="166" fill="#34d399" font-family="ui-monospace, monospace" font-size="11" font-weight="800" text-anchor="end">+26.4%</text>
+  <text x="495" y="166" fill="#2dd49a" font-family="ui-monospace, monospace" font-size="11" font-weight="800" text-anchor="end">+26.4%</text>
   <text x="48" y="184" fill="#9aa9c4" font-family="ui-monospace, monospace" font-size="10.5">Optimal bucket stop: +26.2% sm_120 / +26.4% sm_121 (same 5.29 accept!)</text>
 
   <text x="48" y="212" fill="#6ee7b7" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700">EXP-081 SPLICE-GATE (100% Bit-Exact)</text>
   <rect x="278" y="199" width="228" height="18" rx="4" fill="url(#gTeal8)"/>
-  <text x="513" y="212" fill="#38e2c9" font-family="ui-monospace, monospace" font-size="11" font-weight="800" text-anchor="end">88.8%</text>
+  <text x="513" y="212" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="11" font-weight="800" text-anchor="end">88.8%</text>
   <text x="48" y="230" fill="#9aa9c4" font-family="ui-monospace, monospace" font-size="10.5">Catches 88.8% of early SAM16 rejects (819 events) w/ only 1.4% false veto</text>
 
   <text x="48" y="258" fill="#6ee7b7" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700">EXP-083 PHOENIX-CACHE (Bit-Exact)</text>
   <rect x="278" y="245" width="222" height="18" rx="4" fill="url(#gTeal8)"/>
-  <text x="507" y="258" fill="#38e2c9" font-family="ui-monospace, monospace" font-size="11" font-weight="800" text-anchor="end">86.3%</text>
+  <text x="507" y="258" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="11" font-weight="800" text-anchor="end">86.3%</text>
   <text x="48" y="276" fill="#9aa9c4" font-family="ui-monospace, monospace" font-size="10.5">86.3% of 211 live 594B rejects hold &gt;=2 valid future toks via shift-salvage</text>
 
   <text x="48" y="304" fill="#6ee7b7" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700">EXP-084 TRUST-SPRINT (Bit-Exact!)</text>
@@ -55,12 +55,12 @@
 
   <text x="48" y="350" fill="#eaf0fa" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700">EXP-085 WHT32 RoCE (No-EF!)</text>
   <rect x="278" y="337" width="236" height="18" rx="4" fill="url(#gGreen8)"/>
-  <text x="521" y="350" fill="#34d399" font-family="ui-monospace, monospace" font-size="11" font-weight="800" text-anchor="end">2.51x BW</text>
+  <text x="521" y="350" fill="#2dd49a" font-family="ui-monospace, monospace" font-size="11" font-weight="800" text-anchor="end">2.51x BW</text>
   <text x="48" y="368" fill="#9aa9c4" font-family="ui-monospace, monospace" font-size="10.5">2-step Hybrid FP8/INT4 AR: 100.0% Top1 &amp; Needle (-132ms/4k Spark chunk!)</text>
 
   <text x="48" y="396" fill="#eaf0fa" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700">EXP-077 Causal Expert-Gravity</text>
   <rect x="278" y="383" width="180" height="18" rx="4" fill="url(#gAmber8)"/>
-  <text x="465" y="396" fill="#fbbf24" font-family="ui-monospace, monospace" font-size="11" font-weight="800" text-anchor="end">-26.7%</text>
+  <text x="465" y="396" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="11" font-weight="800" text-anchor="end">-26.7%</text>
   <text x="48" y="414" fill="#9aa9c4" font-family="ui-monospace, monospace" font-size="10.5">gamma=0.15: U(4) -23.2%, U(8) -26.7% w/ BETTER PPL (2.0506 vs 2.0523!)</text>
 
   <text x="48" y="442" fill="#eaf0fa" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700">EXP-088/089/092 (Spark+300W)</text>
@@ -69,7 +69,7 @@
   <text x="48" y="460" fill="#9aa9c4" font-family="ui-monospace, monospace" font-size="10.5">Grace-Shadow 1.42x | FP8 300W 1.88x (439 TF) | MoE-Spec B=16 -31.6% exp</text>
 
   <rect x="46" y="476" width="486" height="40" rx="8" fill="#131b2b" stroke="#2f4366" stroke-width="1"/>
-  <text x="60" y="501" fill="#38e2c9" font-family="Inter, system-ui, sans-serif" font-size="11.5" font-weight="700">EXP-087 Echo-Pages: 81.0%-90.5% Recall w/ 4x-Scout -&gt; 6L-early DDR5 prefetch</text>
+  <text x="60" y="501" fill="#cbd5e1" font-family="Inter, system-ui, sans-serif" font-size="11.5" font-weight="700">EXP-087 Echo-Pages: 81.0%-90.5% Recall w/ 4x-Scout -&gt; 6L-early DDR5 prefetch</text>
 
   <!-- RIGHT PANEL -->
   <rect x="570" y="84" width="522" height="448" rx="12" fill="#0f1522" stroke="#24324c" stroke-width="1.2"/>
@@ -77,12 +77,12 @@
   <text x="590" y="133" fill="#8ca0be" font-family="Inter, system-ui, sans-serif" font-size="11.5">Zero-retrellis 2-bit KL recovery + 1.69b Global KV beating uniform 2.0b on 2-hop needle</text>
 
   <rect x="588" y="148" width="486" height="176" rx="9" fill="#131b2b" stroke="#2f4366" stroke-width="1"/>
-  <text x="602" y="170" fill="#34d399" font-family="Inter, system-ui, sans-serif" font-size="12.5" font-weight="800">3 Proven 2-Bit Intelligence &amp; 1M Spark KV Winners</text>
+  <text x="602" y="170" fill="#2dd49a" font-family="Inter, system-ui, sans-serif" font-size="12.5" font-weight="800">3 Proven 2-Bit Intelligence &amp; 1M Spark KV Winners</text>
 
   <text x="602" y="196" fill="#6ee7b7" font-family="ui-monospace, monospace" font-size="11" font-weight="700">1. EXP-076 SwiGLU-SURE (4 fused ops, 0 extra bytes):</text>
   <text x="614" y="213" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="10.5">a *= a^2/(a^2+tau^2) -&gt; -15.9% KL on 2b WHT128 (0.0456 -&gt; 0.0384)</text>
 
-  <text x="602" y="238" fill="#38e2c9" font-family="ui-monospace, monospace" font-size="11" font-weight="700">2. EXP-074 Spill-Budgeted Super-K (k in {4, 8, 12}):</text>
+  <text x="602" y="238" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="11" font-weight="700">2. EXP-074 Spill-Budgeted Super-K (k in {4, 8, 12}):</text>
   <text x="614" y="255" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="10.5">Iso-speed (k=8.27): -14.2% KL | Faster (k=7.42): -5.6% KL &amp; 97.44% Top1!</text>
 
   <text x="602" y="280" fill="#60a5fa" font-family="ui-monospace, monospace" font-size="11" font-weight="700">3. EXP-086 Head-Adaptive Global KV (111x LOHQ spread):</text>
@@ -90,7 +90,7 @@
   <text x="614" y="313" fill="#9aa9c4" font-family="ui-monospace, monospace" font-size="10.5">Cuts Global KV -25% vs 2.25b -&gt; unlocks 1M context on 2x DGX Sparks!</text>
 
   <rect x="588" y="336" width="486" height="180" rx="9" fill="#16111b" stroke="#5b2c38" stroke-width="1"/>
-  <text x="602" y="358" fill="#f87171" font-family="Inter, system-ui, sans-serif" font-size="12.5" font-weight="800">10 Brutally Honest Real-GPU Kills (Saved Months of Bad Code!)</text>
+  <text x="602" y="358" fill="#e06c75" font-family="Inter, system-ui, sans-serif" font-size="12.5" font-weight="800">10 Brutally Honest Real-GPU Kills (Saved Months of Bad Code!)</text>
   <text x="602" y="379" fill="#e2e8f0" font-family="ui-monospace, monospace" font-size="10.5">• EXP-095 CurveTQ (+88-140%) &amp; Butterfly3 (+21-46%): WHT128 crushed both!</text>
   <text x="602" y="396" fill="#e2e8f0" font-family="ui-monospace, monospace" font-size="10.5">• EXP-078 WHT-SimHash Memoizer: 0.00% hits @ D&lt;=8, 1.10 L2 err @ D=12.</text>
   <text x="602" y="413" fill="#e2e8f0" font-family="ui-monospace, monospace" font-size="10.5">• EXP-085 EF-RoCE Error-Feedback: hurt KL 4.4x-46x (No-EF won huge!).</text>

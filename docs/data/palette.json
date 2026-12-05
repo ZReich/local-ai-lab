@@ -1,0 +1,21 @@
+{
+  "theme": "honest-instrument-panel-v1",
+  "bg": "#0a0d12",
+  "bg_elev": "#10141c",
+  "bg_card": "#141923",
+  "bg_subtle": "#1c2331",
+  "border": "#252e3f",
+  "border_hi": "#3a465e",
+  "text": "#edf1f7",
+  "text_dim": "#9aa5b8",
+  "text_muted": "#6c778b",
+  "win": "#2dd49a",
+  "win_bg": "#0d261e",
+  "kill": "#e06c75",
+  "kill_bg": "#2b1417",
+  "neutral_hi": "#cbd5e1",
+  "neutral_mid": "#64748b",
+  "neutral_lo": "#334155",
+  "font_sans": "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+  "font_mono": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
+}

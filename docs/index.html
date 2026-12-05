@@ -3,1579 +3,645 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Zach's Local AI Lab — 594B Speed Tests &amp; Open Experiments</title>
-<meta name="description" content="Open local AI lab benchmarks on 2x NVIDIA RTX PRO 6000 Blackwell (300 W) and 2x DGX Spark GB10. 414.6 tok/s C3 &amp; 525-565 tok/s JSON on 594B Inkling-2-Small, 512K context &amp; 101.7 tok/s C3 on 2x Sparks, plus 9 installable TensorFold patches (0087-0095)." />
+<title>Local AI Lab — Blackwell Benchmarks &amp; Receipt Ledger</title>
+<meta name="description" content="Open local AI hardware lab on 2x RTX PRO 6000 Blackwell (sm_120, 300 W) and 2x DGX Spark GB10 (sm_121). Live 594B Inkling-2-Small at 368.8 tok/s GEO_ALL &amp; 372.5 diff_patch_zig (Patch 0098), 512K Sparks at 109.4 GEO_JSON, and 194 indexed experiment receipts." />
 <style>
+  /* Unified with docs/data/palette.json — Honest Instrument Panel (Direction B + C) */
   :root {
-    --bg: #070a11;
-    --bg-elev: #0f1522;
-    --bg-card: #131b2b;
-    --bg-subtle: #1b253a;
-    --border: #24324c;
-    --border-hi: #34496e;
-    --text: #eaf0fa;
-    --text-dim: #9aa9c4;
-    --text-muted: #6c7d9b;
-    --accent: #38e2c9;
-    --blue: #60a5fa;
-    --purple: #a78bfa;
-    --good: #34d399;
-    --warn: #fbbf24;
-    --bad: #f87171;
+    --bg: #0a0d12;
+    --bg-elev: #10141c;
+    --bg-card: #141923;
+    --bg-subtle: #1c2331;
+    --border: #252e3f;
+    --border-hi: #3a465e;
+    --text: #edf1f7;
+    --text-dim: #9aa5b8;
+    --text-muted: #6c778b;
+    --win: #2dd49a;
+    --win-bg: #0d261e;
+    --kill: #e06c75;
+    --kill-bg: #2b1417;
+    --neutral-hi: #cbd5e1;
+    --neutral-mid: #64748b;
+    --neutral-lo: #334155;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
   * { box-sizing: border-box; }
   html, body {
     margin: 0; padding: 0; background: var(--bg); color: var(--text);
     font-family: var(--sans); line-height: 1.55; -webkit-font-smoothing: antialiased;
   }
-  a { color: var(--blue); text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  code { font-family: var(--mono); font-size: 0.9em; background: rgba(255,255,255,0.06); padding: 1px 5px; border-radius: 4px; }
+  a { color: var(--neutral-hi); text-decoration: none; border-bottom: 1px solid var(--border-hi); }
+  a:hover { color: var(--text); border-bottom-color: var(--text); }
+  code { font-family: var(--mono); font-size: 0.88em; background: var(--bg-subtle); padding: 1px 5px; border-radius: 3px; color: var(--neutral-hi); }
+  .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
-  .wrap { max-width: 1320px; margin: 0 auto; padding: 24px 22px 72px; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 24px 20px 64px; }
 
   /* Header */
   header {
     display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
-    gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--border); margin-bottom: 18px;
+    gap: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--border); margin-bottom: 16px;
   }
-  .title-block h1 {
-    margin: 0 0 6px; font-size: 27px; font-weight: 800; letter-spacing: -0.025em;
+  .brand h1 {
+    margin: 0 0 6px; font-size: 24px; font-weight: 700; letter-spacing: -0.02em;
     display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   }
-  .title-block .sub {
-    color: var(--text-dim); font-size: 13.5px; display: flex; flex-wrap: wrap;
-    gap: 8px; align-items: center;
-  }
+  .brand .sub { color: var(--text-dim); font-size: 13px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
   .header-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
-  .pill {
-    display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px;
-    border-radius: 999px; font-size: 11.5px; font-weight: 700;
-    border: 1px solid var(--border); background: var(--bg-elev); color: var(--text-dim);
-    letter-spacing: 0.02em; white-space: nowrap;
-  }
-  .pill.win {
-    border-color: rgba(52,211,153,.65);
-    background: linear-gradient(90deg, rgba(52,211,153,.20), rgba(56,226,201,.14));
-    color: #6ee7b7; box-shadow: 0 0 12px rgba(52,211,153,.14);
-  }
-  .pill.good { border-color: rgba(52,211,153,.5); background: rgba(52,211,153,.14); color: var(--good); }
-  .pill.bad { border-color: rgba(248,113,113,.5); background: rgba(248,113,113,.13); color: var(--bad); }
-  .pill.warn { border-color: rgba(251,191,36,.5); background: rgba(251,191,36,.13); color: var(--warn); }
-  .pill.info { border-color: rgba(96,165,250,.5); background: rgba(96,165,250,.13); color: var(--blue); }
-  .pill.purple { border-color: rgba(167,139,250,.5); background: rgba(167,139,250,.13); color: var(--purple); }
-  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-
   .btn {
-    display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px;
-    border-radius: 8px; font-size: 12.5px; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+    border-radius: 5px; font-size: 12.5px; font-weight: 600;
     border: 1px solid var(--border-hi); background: var(--bg-card); color: var(--text);
-    cursor: pointer; transition: all .15s;
+    cursor: pointer; border-bottom-width: 1px;
   }
-  .btn:hover { background: var(--bg-subtle); border-color: var(--accent); text-decoration: none; }
-  .btn.primary { background: rgba(56,226,201,.14); border-color: rgba(56,226,201,.55); color: var(--accent); }
+  .btn:hover { background: var(--bg-subtle); border-color: var(--neutral-hi); color: var(--text); }
+  .btn.win-btn { border-color: var(--win); color: var(--win); background: var(--win-bg); }
 
-  /* Reading mode switch */
+  /* Badges — strictly 2 semantic colors (win / kill), everything else neutral */
+  .tag {
+    display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 3px;
+    font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.02em;
+    border: 1px solid var(--border-hi); background: var(--bg-elev); color: var(--text-dim);
+    white-space: nowrap;
+  }
+  .tag.win { border-color: rgba(45,212,154,.45); background: var(--win-bg); color: var(--win); }
+  .tag.kill { border-color: rgba(224,108,117,.45); background: var(--kill-bg); color: var(--kill); }
+
+  /* Persisted Plain English / Engineer Switch */
   .mode-switch {
-    display: inline-flex; align-items: center; gap: 4px; padding: 3px;
-    border-radius: 9px; border: 1px solid var(--border-hi); background: var(--bg-elev);
+    display: inline-flex; gap: 2px; padding: 2px;
+    border-radius: 5px; border: 1px solid var(--border-hi); background: var(--bg-elev);
   }
   .mode-btn {
-    padding: 5px 11px; border-radius: 6px; border: none; background: transparent;
-    color: var(--text-dim); font-size: 12px; font-weight: 700; cursor: pointer; transition: all .15s;
+    padding: 5px 10px; border-radius: 3px; border: none; background: transparent;
+    color: var(--text-dim); font-size: 12px; font-weight: 600; cursor: pointer;
   }
-  .mode-btn.active { background: var(--accent); color: var(--bg); }
+  .mode-btn.active { background: var(--text); color: var(--bg); }
 
-  /* Sticky main tabs */
-  .main-tabs {
+  /* Sticky Navigation Bar */
+  .nav-bar {
     display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
-    margin-bottom: 20px; border-bottom: 1px solid var(--border); padding: 8px 0 12px;
-    position: sticky; top: 0; z-index: 20; background: rgba(7,10,17,.94); backdrop-filter: blur(8px);
+    padding: 8px 0 12px; margin-bottom: 18px; border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 20; background: rgba(10,13,18,.96);
   }
-  .tab-group { display: flex; gap: 8px; flex-wrap: wrap; }
-  .mtab {
-    padding: 9px 15px; border-radius: 9px; font-size: 13.2px; font-weight: 700; cursor: pointer;
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tab {
+    padding: 7px 13px; border-radius: 5px; font-size: 13px; font-weight: 600; cursor: pointer;
     border: 1px solid var(--border); background: var(--bg-elev); color: var(--text-dim);
-    transition: all .15s; display: inline-flex; align-items: center; gap: 7px;
+    display: inline-flex; align-items: center; gap: 6px;
   }
-  .mtab:hover { color: var(--text); border-color: var(--border-hi); }
-  .mtab.active {
-    color: var(--bg); background: var(--accent); border-color: var(--accent);
-    box-shadow: 0 0 18px rgba(56,226,201,.24);
-  }
-  .mpanel { display: none; }
-  .mpanel.active { display: block; }
+  .tab:hover { color: var(--text); border-color: var(--border-hi); }
+  .tab.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .tab .cnt { font-family: var(--mono); font-size: 11px; opacity: 0.78; }
+  .panel { display: none; }
+  .panel.active { display: block; }
 
-  /* Dopamine Win Banner */
-  .dopamine-banner {
-    background: linear-gradient(135deg, rgba(16,48,42,.75), rgba(19,27,43,.96) 55%, rgba(28,22,54,.78));
-    border: 1px solid rgba(52,211,153,.45); border-radius: 14px; padding: 20px 22px;
-    margin-bottom: 20px; box-shadow: 0 8px 28px rgba(0,0,0,.35);
+  /* Instrument KPI Strip */
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px; margin-bottom: 18px;
   }
-  .dopamine-top {
-    display: flex; justify-content: space-between; align-items: center;
-    flex-wrap: wrap; gap: 10px; margin-bottom: 14px;
+  .kpi {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 6px;
+    padding: 13px 15px; border-top: 2px solid var(--border-hi);
   }
-  .dopamine-top h2 { margin: 0; font-size: 17px; font-weight: 800; color: #a7f3d0; }
-  .dopamine-lead { margin: 0 0 16px; color: var(--text-dim); font-size: 14px; max-width: 960px; }
+  .kpi.win-top { border-top-color: var(--win); }
+  .kpi.kill-top { border-top-color: var(--kill); }
+  .kpi-lbl { font-size: 11.5px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
+  .kpi-val { font-family: var(--mono); font-size: 22px; font-weight: 700; color: var(--text); margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+  .kpi.win-top .kpi-val { color: var(--win); }
+  .kpi.kill-top .kpi-val { color: var(--kill); }
+  .kpi-sub { font-size: 12px; color: var(--text-dim); }
 
-  .win-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(245px, 1fr)); gap: 12px; }
-  .win-card {
-    background: rgba(10,14,23,.82); border: 1px solid rgba(52,211,153,.28);
-    border-radius: 11px; padding: 14px 16px; display: flex; flex-direction: column; gap: 5px;
-  }
-  .win-card .whead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-  .win-card .wtitle { font-weight: 700; font-size: 12.8px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em; }
-  .win-card .wjump { font-family: var(--mono); font-size: 22px; font-weight: 800; color: var(--good); letter-spacing: -0.02em; }
-  .win-card .wjump.cyan { color: var(--accent); }
-  .win-card .wjump.purple { color: var(--purple); }
-  .win-card .wjump.amber { color: var(--warn); }
-  .win-card .wdesc { font-size: 12.5px; color: var(--text-dim); line-height: 1.45; }
-
-  /* Cards & Grids */
+  /* Cards & Sections */
   .card {
-    background: var(--bg-card); border: 1px solid var(--border);
-    border-radius: 13px; padding: 18px 20px; margin-bottom: 18px;
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 6px;
+    padding: 18px 20px; margin-bottom: 16px;
   }
   .card-head {
-    display: flex; justify-content: space-between; align-items: center;
-    gap: 10px; margin-bottom: 14px; flex-wrap: wrap;
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+    gap: 10px; margin-bottom: 12px;
   }
-  .card h2 { margin: 0; font-size: 16.5px; font-weight: 800; }
-  .card .meta { font-size: 12.5px; color: var(--text-muted); }
+  .card-head h2 { margin: 0; font-size: 15.5px; font-weight: 700; letter-spacing: -0.01em; }
+  .lead { margin: 0 0 14px; font-size: 13.5px; color: var(--text-dim); }
 
-  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 16px; margin-bottom: 18px; }
-
-  .sub-tabs {
-    display: inline-flex; gap: 4px; background: var(--bg-elev);
-    padding: 3px; border-radius: 8px; border: 1px solid var(--border); flex-wrap: wrap;
+  /* Honesty Notice (PR #6088) */
+  .honesty-strip {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+    padding: 12px 16px; border-radius: 6px; border: 1px solid rgba(224,108,117,.38);
+    background: var(--kill-bg); margin-bottom: 18px; font-size: 13px;
   }
+  .honesty-strip strong { color: var(--kill); }
+
+  /* Speed Bars */
+  .sub-tabs { display: inline-flex; gap: 4px; }
   .sub-tab {
-    padding: 5px 11px; border-radius: 6px; font-size: 12px; font-weight: 600;
-    cursor: pointer; border: none; background: transparent; color: var(--text-dim);
+    padding: 4px 9px; border-radius: 4px; font-size: 12px; font-weight: 600; cursor: pointer;
+    border: 1px solid var(--border); background: var(--bg-elev); color: var(--text-dim);
   }
-  .sub-tab.active { background: var(--bg-subtle); color: var(--accent); }
+  .sub-tab.active { background: var(--bg-subtle); color: var(--text); border-color: var(--border-hi); }
 
-  /* Interactive Speed Bars */
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--text-dim); margin-bottom: 12px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
   .speed-row {
-    display: grid; grid-template-columns: 165px 1fr 120px; gap: 14px;
-    align-items: center; padding: 10px 0; border-bottom: 1px solid rgba(36,50,76,.6);
+    display: grid; grid-template-columns: 205px 1fr 94px; gap: 12px; align-items: center;
+    padding: 9px 0; border-top: 1px solid var(--border);
   }
-  .speed-row:last-child { border-bottom: none; }
-  .speed-label { font-size: 13.5px; font-weight: 700; color: var(--text); }
-  .speed-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
-  .bar-stack { display: flex; flex-direction: column; gap: 5px; }
-  .bar-line { display: flex; align-items: center; gap: 8px; }
-  .bar-track {
-    flex: 1; height: 11px; background: var(--bg-elev); border-radius: 99px;
-    overflow: hidden; border: 1px solid rgba(52,73,110,.45);
-  }
-  .bar-fill {
-    height: 100%; border-radius: 99px; transition: width .35s cubic-bezier(.2,.8,.2,1);
-  }
-  .bar-val { font-family: var(--mono); font-size: 11.5px; width: 68px; text-align: right; color: var(--text-dim); }
-  .bar-val.tuned { color: var(--good); font-weight: 700; }
-  .speed-badge { text-align: right; }
+  .speed-row:first-child { border-top: none; }
+  .speed-label { font-size: 13px; font-weight: 600; color: var(--text); }
+  .speed-sub { font-size: 11.5px; color: var(--text-muted); }
+  .bar-stack { display: flex; flex-direction: column; gap: 4px; }
+  .bar-line { display: grid; grid-template-columns: 1fr 56px; gap: 8px; align-items: center; }
+  .bar-track { height: 8px; background: var(--bg-elev); border-radius: 2px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 2px; }
+  .bar-val { font-family: var(--mono); font-size: 11.5px; text-align: right; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+  .bar-val.tuned { color: var(--win); font-weight: 700; }
 
-  /* Prefill Curve Boxes */
-  .pf-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; }
-  .pf-box {
-    background: var(--bg-elev); border: 1px solid var(--border); border-radius: 10px;
-    padding: 12px 14px; display: flex; flex-direction: column; gap: 4px;
-  }
-  .pf-ctx { font-size: 11.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; }
-  .pf-spd { font-family: var(--mono); font-size: 20px; font-weight: 800; color: var(--purple); }
+  /* Prefill Grid */
+  .pf-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+  .pf-box { background: var(--bg-elev); border: 1px solid var(--border); border-radius: 5px; padding: 12px; }
+  .pf-ctx { font-size: 11.5px; color: var(--text-muted); font-family: var(--mono); }
+  .pf-spd { font-family: var(--mono); font-size: 18px; font-weight: 700; color: var(--text); margin: 3px 0; font-variant-numeric: tabular-nums; }
   .pf-note { font-size: 12px; color: var(--text-dim); }
 
-  /* Patch Grid */
-  .patch-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
-  .patch-card {
-    background: var(--bg-elev); border: 1px solid var(--border); border-radius: 11px;
-    padding: 14px 16px; display: flex; flex-direction: column; gap: 6px;
-  }
-  .patch-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-  .patch-id { font-family: var(--mono); font-size: 12px; font-weight: 800; color: var(--accent); }
-  .patch-title { font-size: 14px; font-weight: 700; color: var(--text); }
-  .patch-body { font-size: 13px; color: var(--text-dim); line-height: 1.5; }
-
-  /* Experiment Explorer */
-  .controls-bar {
-    display: flex; justify-content: space-between; align-items: center;
-    gap: 12px; flex-wrap: wrap; margin-bottom: 16px;
-  }
-  .filters { display: flex; gap: 7px; flex-wrap: wrap; }
+  /* Receipt-First Ledger Table (Direction C) */
+  .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .filters { display: flex; gap: 6px; flex-wrap: wrap; }
   .fbtn {
-    padding: 7px 13px; border-radius: 8px; border: 1px solid var(--border);
-    background: var(--bg-elev); color: var(--text-dim); font-size: 12.5px; font-weight: 700; cursor: pointer;
+    padding: 5px 10px; border-radius: 4px; font-size: 12px; font-weight: 600; cursor: pointer;
+    border: 1px solid var(--border); background: var(--bg-elev); color: var(--text-dim);
   }
-  .fbtn:hover { border-color: var(--border-hi); color: var(--text); }
-  .fbtn.active { background: var(--accent); color: var(--bg); border-color: var(--accent); }
-
-  .search-input {
-    background: var(--bg-elev); border: 1px solid var(--border-hi); color: var(--text);
-    border-radius: 8px; padding: 7px 12px; font-size: 13px; min-width: 240px; outline: none;
+  .fbtn.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .search {
+    padding: 6px 11px; border-radius: 4px; border: 1px solid var(--border-hi);
+    background: var(--bg-elev); color: var(--text); font-size: 12.5px; min-width: 240px;
   }
-  .search-input:focus { border-color: var(--accent); }
+  .search:focus { outline: none; border-color: var(--neutral-hi); }
 
-  .exp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(365px, 1fr)); gap: 14px; }
+  table.ledger { width: 100%; border-collapse: collapse; font-size: 12.8px; }
+  table.ledger th {
+    text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border-hi);
+    color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700;
+  }
+  table.ledger tr.row-main { border-bottom: 1px solid var(--border); cursor: pointer; }
+  table.ledger tr.row-main:hover { background: var(--bg-subtle); }
+  table.ledger td { padding: 8px 10px; vertical-align: top; }
+  table.ledger tr.row-detail { display: none; background: var(--bg-elev); border-bottom: 1px solid var(--border-hi); }
+  table.ledger tr.row-detail.open { display: table-row; }
+  .detail-box { padding: 10px 12px; font-size: 12.5px; color: var(--text-dim); display: grid; gap: 6px; }
+  .detail-meta { display: flex; flex-wrap: wrap; gap: 14px; font-family: var(--mono); font-size: 11.5px; color: var(--text-muted); }
+
+  /* Deep-Dive Cards */
+  .exp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 12px; }
   .exp-card {
-    background: var(--bg-elev); border: 1px solid var(--border); border-radius: 12px;
-    padding: 16px 18px; display: flex; flex-direction: column; gap: 9px;
-    transition: border-color .15s, transform .15s;
+    background: var(--bg-card); border: 1px solid var(--border); border-left: 3px solid var(--border-hi);
+    border-radius: 6px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px;
   }
-  .exp-card:hover { border-color: var(--border-hi); transform: translateY(-1px); }
-  .exp-card.win-border { border-top: 3px solid var(--good); }
-  .exp-card.kill-border { border-top: 3px solid var(--bad); }
-  .exp-card.hold-border { border-top: 3px solid var(--warn); }
-  .exp-card.next-border { border-top: 3px solid var(--purple); }
+  .exp-card.win-border { border-left-color: var(--win); }
+  .exp-card.kill-border { border-left-color: var(--kill); }
+  .exp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .exp-id { font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--text); }
+  .exp-title { font-size: 14px; font-weight: 700; color: var(--text); }
+  .exp-metric { font-family: var(--mono); font-size: 12px; color: var(--win); font-weight: 600; }
+  .exp-metric.kill { color: var(--kill); }
+  .exp-metric.neutral { color: var(--neutral-hi); }
+  .exp-copy { font-size: 12.8px; color: var(--text-dim); }
+  .exp-tech { font-family: var(--mono); font-size: 11.6px; color: var(--neutral-hi); background: var(--bg-elev); padding: 8px 10px; border-radius: 4px; border: 1px solid var(--border); }
+  details.receipt-drawer { font-size: 11.8px; color: var(--text-muted); border-top: 1px solid var(--border); padding-top: 7px; }
+  details.receipt-drawer summary { cursor: pointer; font-family: var(--mono); color: var(--text-dim); }
+  .receipt-kv { margin-top: 6px; display: grid; gap: 3px; font-family: var(--mono); font-size: 11.2px; }
+  .exp-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 4px; font-size: 12px; }
 
-  .exp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .exp-id { font-family: var(--mono); font-weight: 800; color: var(--accent); font-size: 12.5px; }
-  .exp-title { font-weight: 800; font-size: 15px; color: var(--text); line-height: 1.35; }
-  .exp-metric {
-    font-family: var(--mono); font-size: 13.5px; font-weight: 700; color: var(--good);
-    background: rgba(52,211,153,.09); border: 1px solid rgba(52,211,153,.22);
-    padding: 6px 10px; border-radius: 7px;
-  }
-  .exp-metric.kill { color: var(--bad); background: rgba(248,113,113,.09); border-color: rgba(248,113,113,.24); }
-  .exp-metric.hold { color: var(--warn); background: rgba(251,191,36,.09); border-color: rgba(251,191,36,.24); }
-  .exp-metric.next { color: var(--purple); background: rgba(167,139,250,.10); border-color: rgba(167,139,250,.26); }
+  /* Patches & Charts */
+  .patch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+  .patch-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 6px; padding: 14px 16px; display: flex; flex-direction: column; gap: 7px; }
+  .patch-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .patch-title { font-size: 14px; font-weight: 700; }
+  .patch-body { font-size: 12.8px; color: var(--text-dim); }
 
-  .exp-copy { font-size: 13.2px; color: var(--text-dim); line-height: 1.52; }
-  .exp-tech {
-    font-family: var(--mono); font-size: 11.8px; color: #cbd5e1;
-    background: rgba(7,10,17,.65); border: 1px solid var(--border);
-    border-radius: 8px; padding: 9px 11px; line-height: 1.5;
-  }
-  .exp-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 4px; }
-  .link-chip {
-    font-size: 11.8px; font-weight: 600; padding: 4px 9px; border-radius: 6px;
-    border: 1px solid var(--border-hi); background: var(--bg-card); color: var(--blue);
-  }
-  .link-chip:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
-
-  /* Charts Gallery */
-  .chart-card {
-    background: var(--bg-card); border: 1px solid var(--border); border-radius: 13px;
-    padding: 18px 20px; margin-bottom: 18px;
-  }
-  .chart-img-wrap {
-    margin-top: 12px; border-radius: 12px; overflow: hidden;
-    border: 1px solid var(--border); background: #0b101b;
-  }
-  .chart-img-wrap img { width: 100%; height: auto; display: block; }
-
-  /* Tables */
-  .table-wrap { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th, td { padding: 10px 11px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
-  th { color: var(--text-dim); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; background: var(--bg-elev); }
-  tr:hover td { background: rgba(255,255,255,.02); }
-
-  .callout {
-    border-left: 3px solid var(--accent); background: rgba(56,226,201,.07);
-    border-radius: 0 9px 9px 0; padding: 12px 16px; margin-top: 14px;
-    font-size: 13.5px; color: var(--text-dim);
-  }
+  .chart-list { display: grid; gap: 16px; }
+  .chart-wrap { background: var(--bg-card); border: 1px solid var(--border); border-radius: 6px; padding: 14px; }
+  .chart-wrap img { width: 100%; height: auto; display: block; border-radius: 4px; }
+  .chart-cap { font-size: 12px; color: var(--text-dim); margin-top: 8px; font-family: var(--mono); }
 
   footer {
-    margin-top: 42px; padding-top: 18px; border-top: 1px solid var(--border);
-    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px;
-    font-size: 12.5px; color: var(--text-muted);
+    margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--border);
+    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+    font-size: 12px; color: var(--text-muted);
   }
-
-  @media (max-width: 760px) {
+  @media (max-width: 720px) {
     .speed-row { grid-template-columns: 1fr; gap: 6px; }
-    .speed-badge { text-align: left; }
-    .grid-2, .exp-grid { grid-template-columns: 1fr; }
-    .search-input { width: 100%; }
+    .exp-grid, .patch-grid { grid-template-columns: 1fr; }
   }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <div class="title-block">
+    <div class="brand">
       <h1>
-        Zach's Local AI Lab
-        <span class="pill win"><span class="dot"></span>594B Live · 414.6 C3 · 565 JSON</span>
+        Local AI Lab
+        <span class="tag win" id="hdr-live-tag">594B LIVE · 98/98 PATCHES</span>
       </h1>
       <div class="sub">
-        <span>2x NVIDIA RTX PRO 6000 Blackwell Max-Q (192 GiB, 300 W cap)</span>
+        <span>2x RTX PRO 6000 Blackwell (sm_120, 300 W)</span>
         <span>·</span>
-        <span>2x NVIDIA DGX Spark GB10 (256 GB unified)</span>
+        <span>2x DGX Spark GB10 (sm_121, 200G RoCE)</span>
         <span>·</span>
-        <span>All scripts &amp; raw silicon logs open (Apache-2.0)</span>
+        <span id="hdr-counts" class="num">Loading experiments.json...</span>
       </div>
     </div>
     <div class="header-actions">
-      <a class="btn primary" href="https://github.com/ZReich/local-ai-lab/tree/main/patches" target="_blank" rel="noopener">Patches 0087–0095 ↗</a>
-      <a class="btn" href="https://github.com/ZReich/local-ai-lab/blob/main/experiments/README.md" target="_blank" rel="noopener">Experiments ↗</a>
-      <a class="btn" href="https://github.com/ZReich/local-ai-lab/blob/main/writeups/dual_cluster_speed_climb_report.md" target="_blank" rel="noopener">Full Report ↗</a>
+      <div class="mode-switch" role="group" aria-label="Reading mode">
+        <button class="mode-btn active" data-mode="plain">Plain English</button>
+        <button class="mode-btn" data-mode="eng">Engineer Mode</button>
+      </div>
+      <a class="btn win-btn" href="https://github.com/ZReich/Inkling-2-Small-Blackwell-TensorFold" target="_blank" rel="noopener">Turnkey Inkling-2-Small Repo ↗</a>
       <a class="btn" href="https://github.com/ZReich/local-ai-lab" target="_blank" rel="noopener">GitHub Repo ↗</a>
-      <a class="btn" href="https://github.com/ZReich/local-ai-lab/blob/main/CREDITS.md" target="_blank" rel="noopener">Credits ↗</a>
     </div>
   </header>
 
-  <nav class="main-tabs" role="tablist">
-    <div class="tab-group">
-      <button class="mtab active" data-tab="speed">594B Speed Tests</button>
-      <button class="mtab" data-tab="recipes">Recipes &amp; Live Models</button>
-      <button class="mtab" data-tab="experiments">Lab Experiments (14 GPU Wins · 10 Kills · Ready Next)</button>
-      <button class="mtab" data-tab="charts">Visual Charts</button>
-      <button class="mtab" data-tab="credits">Credits &amp; Upstream</button>
+  <nav class="nav-bar">
+    <div class="tabs">
+      <button class="tab active" data-tab="speed">Overview &amp; Speed</button>
+      <button class="tab" data-tab="ledger">Receipt Ledger <span class="cnt" id="cnt-ledger"></span></button>
+      <button class="tab" data-tab="deep">Deep Dives <span class="cnt" id="cnt-deep"></span></button>
+      <button class="tab" data-tab="patches">Patch Stack <span class="cnt" id="cnt-patches"></span></button>
+      <button class="tab" data-tab="charts">Charts <span class="cnt">10</span></button>
     </div>
-    <div class="mode-switch" title="Switch between plain-English summaries and full engineering metrics">
-      <button class="mode-btn active" data-mode="plain">Plain English</button>
-      <button class="mode-btn" data-mode="eng">Engineer Mode</button>
-    </div>
+    <div class="tag" id="data-source-tag">SOURCE: docs/data/experiments.json</div>
   </nav>
 
-  <!-- ==================== TAB 1: 594B SPEED TESTS ==================== -->
-  <section class="mpanel active" id="tab-speed">
-    <div class="dopamine-banner">
-      <div class="dopamine-top">
-        <h2>594B Inkling-2-Small Speed Climb — Real Local Silicon (Patches 0087–0095 Live)</h2>
-        <div style="display:flex; gap:7px; flex-wrap:wrap;">
-          <span class="pill win">2x Sparks: 512K Ctx · 101.7 C3 · 72.7 GEO (+45.8%)</span>
-          <span class="pill good">100% Code · 90% Math</span>
-          <span class="pill purple">1M Ctx (-4.48 GiB) · 135k/205k Needles PASS</span>
-        </div>
+  <!-- TAB 1: OVERVIEW & SPEED -->
+  <section id="tab-speed" class="panel active">
+    <div class="kpi-grid" id="kpi-strip"></div>
+
+    <div class="honesty-strip">
+      <div>
+        <strong>Kill Discipline Receipt (TensorFold PR #6088):</strong>
+        We closed our own upstream CUDA PR after <code>tools/perf_receipt.py</code> measured
+        <span class="num">172.47 → 160.01 tok/s (-7.22%)</span> on <code>nvidia/Qwen3.6-35B-A3B-NVFP4</code>.
+        Every dead end stays published alongside every win.
       </div>
-      <p class="dopamine-lead" id="speed-lead"></p>
-      <div class="win-grid">
-        <div class="win-card">
-          <div class="whead"><span class="wtitle">1x JSON Tool Calls</span><span class="pill good">+51.0%</span></div>
-          <div class="wjump">525–565 tok/s</div>
-          <div class="wdesc" data-plain="Patch 0094 (EXP-031 JSON suffix fix, pure Zig, 9/9 SHA256 identical) +51% JSON / +69.2% refactor on 2x PRO 6000, and 106.4 tok/s (+47.9% JSON / +58.5% refactor, 8/8 exact) on 2x DGX Sparks!" data-eng="Patch 0094 (EXP-031 JSON-Dual-SAM16, 32.5%->99.6% escape match, window=16): +51.0% JSON (525-565 tok/s 1x), +69.2% refactor, 9/9 SHA256 exact; 2x Sparks 106.4 tok/s (+47.9% JSON, +58.5% refactor, 8/8 exact)."></div>
-        </div>
-        <div class="win-card">
-          <div class="whead"><span class="wtitle">3x Batch Coding</span><span class="pill good">+46.5%</span></div>
-          <div class="wjump cyan">414.6 tok/s</div>
-          <div class="wdesc" data-plain="Patch 0091 (EXP-030) + Patch 0095-v2: 414.6 tok/s C3 (267.1 DEC_GEO) on 2x PRO 6000, and 101.7 tok/s C3 / 94.2 C2 / 72.7 DEC_GEO (+45.8% vs stock!) on 2x DGX Sparks!" data-eng="Patch 0091 (EXP-030 RENORM=0) + Patch 0095-v2: 2x PRO 6000 C3 414.6, DEC_GEO 267.1 (+30.9%); 2x Sparks 512K ctx DEC_GEO 72.7 (+45.8%), C3 101.7 (+53.6%), C2 94.2 (+107.3%), C1 76.3."></div>
-        </div>
-        <div class="win-card">
-          <div class="whead"><span class="wtitle">32k Prompt &amp; 512K KV</span><span class="pill purple">2x SPARKS CTX</span></div>
-          <div class="wjump purple">8,660 tok/s</div>
-          <div class="wdesc" data-plain="Patch 0095-v2 2.25-bit sink-protected anchor KV freed 4.48 GiB on 2x PRO 6000 (PF32k 8,660, 135k Needle PASS @ 7,573) and doubled 2x DGX Sparks from 262K to 512K context for +0.297 GiB RAM!" data-eng="Patch 0095-v2 (causality-fixed 2.25b Page-0 Anchor-WHT Global KV, 0 B spills sm_80..sm_121): -4.48 GiB @ 1M ctx on sm_120 (PF32k 8,660, eval PF16k 8,375); 2x Sparks 262K->512K ctx (+0.297 GiB), 78.5k &amp; 135k Needles PASS (~35+ tok/s dec)."></div>
-        </div>
-        <div class="win-card">
-          <div class="whead"><span class="wtitle">Accuracy &amp; P2P</span><span class="pill warn">ZERO LOSS</span></div>
-          <div class="wjump amber">100% / 90%</div>
-          <div class="wdesc" data-plain="5/5 coding and 9/10 math on BOTH clusters (plus 135k &amp; 205k Needles PASS), 114.4 GB/s direct PCIe Gen5 P2P, and all 9 installable patches (0087–0095) live in patches/." data-eng="100.0% Code (5/5), 90.0% Math (9/10) on sm_120 &amp; sm_121, Tok/Solve 481.7 (Sparks 512K) / 518.4 (sm_120), 114.4 GB/s PCIe5 P2P (92.3% SOL), 300.00 W/GPU cap, 0 B spills."></div>
-        </div>
-      </div>
+      <a class="btn" href="https://github.com/ashhart/TensorFold/pull/6088" target="_blank" rel="noopener">View Closed PR #6088 ↗</a>
     </div>
 
     <div class="card">
       <div class="card-head">
-        <div>
-          <h2>Head-to-Head Throughput (Tokens per Second)</h2>
-          <div class="meta">594B Inkling-2-Small running locally on 2x RTX PRO 6000 (300 W/card) vs 2x DGX Spark</div>
-        </div>
+        <h2>594B Inkling-2-Small Live Throughput: 2x RTX PRO 6000 (0001–0098) vs 2x DGX Spark (spark-r9)</h2>
         <div class="sub-tabs" id="compare-filter">
-          <button class="sub-tab active" data-view="all">Show All 3</button>
-          <button class="sub-tab" data-view="sparks">vs 2x DGX Spark</button>
-          <button class="sub-tab" data-view="base">vs Untuned Base</button>
+          <button class="sub-tab active" data-view="all">All 3</button>
+          <button class="sub-tab" data-view="sparks">vs Sparks</button>
+          <button class="sub-tab" data-view="base">vs Baseline</button>
         </div>
+      </div>
+      <p class="lead" id="speed-lead"></p>
+      <div class="legend">
+        <span><i class="swatch" style="background:var(--neutral-lo)"></i> 2x DGX Spark GB10 (spark-r9, 512K KV)</span>
+        <span><i class="swatch" style="background:var(--neutral-mid)"></i> 2x RTX PRO 6000 Baseline</span>
+        <span><i class="swatch" style="background:var(--win)"></i> 2x RTX PRO 6000 Live (Patches 0001–0098)</span>
       </div>
       <div id="speed-bars"></div>
-      <div style="display:flex; gap:18px; flex-wrap:wrap; margin-top:14px; font-size:12px; color:var(--text-dim);">
-        <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#64748b;margin-right:6px;"></span>2x DGX Spark Tuned Live (0095-v2, 512K ctx, 2.55 bpw)</span>
-        <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#3b82f6;margin-right:6px;"></span>2x RTX PRO 6000 Untuned</span>
-        <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#34d399;margin-right:6px;"></span>2x RTX PRO 6000 Live Tuned (Patches 0087–0095)</span>
-      </div>
     </div>
 
-    <div class="grid-2">
-      <div class="card">
-        <div class="card-head">
-          <h2>Long-Context Prompt Reading Speed</h2>
-          <span class="pill purple">1M 2.25b Anchor KV (-4.48 GiB)</span>
-        </div>
-        <div class="pf-grid" id="pf-grid"></div>
-        <div class="callout" id="pf-callout"></div>
+    <div class="card">
+      <div class="card-head">
+        <h2>Long-Context Prefill &amp; Needle-in-a-Haystack Curve (1M PRO 6000 / 512K Sparks)</h2>
+        <span class="tag win">100% CODE · 90% MATH · 135k–205k NEEDLE PASS</span>
       </div>
-
-      <div class="card">
-        <div class="card-head">
-          <h2>Installable Patches 0087–0095 (Live in <code>patches/</code>)</h2>
-          <a class="pill good" href="https://github.com/ZReich/local-ai-lab/tree/main/patches" target="_blank" rel="noopener">Browse patches/ ↗</a>
-        </div>
-        <div class="patch-grid" id="patch-grid"></div>
-      </div>
+      <div class="pf-grid" id="pf-grid"></div>
+      <p class="lead" id="pf-callout" style="margin:12px 0 0;"></p>
     </div>
   </section>
 
-  <!-- ==================== TAB 2: RECIPES & LIVE MODELS ==================== -->
-  <section class="mpanel" id="tab-recipes">
-    <div class="dopamine-banner">
-      <div class="dopamine-top">
-        <h2>Live Models We Run Every Day — Verified Recipes &amp; Quality Gates</h2>
-        <div style="display:flex; gap:7px; flex-wrap:wrap;">
-          <span class="pill win">594B Small: 414.6 C3 · 565 JSON · 101.7 Sparks</span>
-          <span class="pill good">Mini: 768.8 (1-GPU) / 1,028+ (2-GPU)</span>
-          <span class="pill info">4 Open Upstream PRs</span>
-        </div>
-      </div>
-      <p class="dopamine-lead">
-        Benchmarks only count if people can run the exact setup on real models and check that output quality stayed intact. Both recipes below include pinned-seed A-B-B-A speed proofs, exactness/math/code gates, needle-in-a-haystack tests, and links to our open upstream PRs.
-      </p>
-      <div class="win-grid">
-        <div class="win-card">
-          <div class="whead"><span class="wtitle">594B Inkling-2-Small (2x RTX PRO 6000 &amp; 2x DGX Spark)</span><span class="pill win">0087–0095 LIVE</span></div>
-          <div class="wjump">414.6 / 101.7 tok/s</div>
-          <div class="wdesc">2x PRO 6000 (1M 2.25b KV, -4.48 GiB, 300 W): 414.6 C3 · 525–565 JSON · 8,660 PF32k · 114.4 GB/s P2P. 2x Sparks (512K KV!): 101.7 C3 · 106.4 JSON · 72.7 GEO (+45.8%). Both 100% Code / 90% Math / 135k Needle PASS.</div>
-          <div class="exp-links" style="margin-top:8px;">
-            <a class="link-chip" href="https://github.com/ZReich/local-ai-lab/tree/main/patches" target="_blank" rel="noopener">Patches 0087–0095 ↗</a>
-            <a class="link-chip" href="https://github.com/ZReich/local-ai-lab/blob/main/writeups/dual_cluster_speed_climb_report.md" target="_blank" rel="noopener">Dual-Cluster Report ↗</a>
-            <a class="link-chip" href="https://github.com/ZReich/local-ai-lab/blob/main/recipes/inkling-2-small-2x-rtx-pro-6000.md" target="_blank" rel="noopener">Full Recipe ↗</a>
-            <a class="link-chip" href="https://github.com/MiaAI-Lab/Inkling-2-Small-DGX-Sparks/pull/11" target="_blank" rel="noopener">Mia PR #11 ↗</a>
-            <a class="link-chip" href="https://github.com/MiaAI-Lab/Inkling-2-Small-DGX-Sparks/pull/12" target="_blank" rel="noopener">Mia PR #12 ↗</a>
-          </div>
-        </div>
-        <div class="win-card">
-          <div class="whead"><span class="wtitle">Inkling-2-Mini (C4 NVFP4 · 1x &amp; 2x RTX PRO 6000)</span><span class="pill good">100% BIT-EXACT</span></div>
-          <div class="wjump cyan">768.8 / 1,028+ tok/s</div>
-          <div class="wdesc">1-GPU C1 332.2 · C2 616.7 · C3 768.8 · PF16k 20,940 tok/s (2-GPU aggregate 1,028.6+ tok/s). Beat default on 18/18 workloads, 6/6 + 1k-pad exact.py PASS, 200k Needle PASS.</div>
-          <div class="exp-links" style="margin-top:8px;">
-            <a class="link-chip" href="https://github.com/ZReich/local-ai-lab/blob/main/recipes/inkling-2-mini-rtx-pro-6000.md" target="_blank" rel="noopener">Full Recipe ↗</a>
-            <a class="link-chip" href="https://github.com/MiaAI-Lab/Inkling-2-Mini-RTX-PRO-6000-TensorFold/pull/1" target="_blank" rel="noopener">Mia PR #1 ↗</a>
-            <a class="link-chip" href="https://github.com/MiaAI-Lab/Inkling-2-Mini-RTX-PRO-6000-TensorFold/pull/2" target="_blank" rel="noopener">Mia PR #2 ↗</a>
-          </div>
-        </div>
-      </div>
-    </div>
-
+  <!-- TAB 2: RECEIPT LEDGER (DIRECTION C — ALL 194 RECEIPTS) -->
+  <section id="tab-ledger" class="panel">
     <div class="card">
       <div class="card-head">
-        <div>
-          <h2>Inkling-2-Mini Kept Wins Ledger (All 5 Verified 100% Bit-Exact)</h2>
-          <div class="meta">1M FP8 KV · PARALLEL=3 · 300 W cap · 4 other candidates tested &amp; honestly reverted</div>
-        </div>
+        <h2 id="ledger-heading">Complete Experiment Receipt Ledger</h2>
+        <span class="tag">CLICK ANY ROW TO EXPAND RECEIPT</span>
       </div>
-      <div class="table-wrap">
-        <table>
+      <div class="toolbar">
+        <div class="filters" id="ledger-filters">
+          <button class="fbtn active" data-cat="all">All</button>
+          <button class="fbtn" data-cat="live_win">Live Shipped</button>
+          <button class="fbtn" data-cat="win">Proven Wins</button>
+          <button class="fbtn" data-cat="kill">Honest Kills</button>
+          <button class="fbtn" data-cat="next">Ready Next</button>
+        </div>
+        <input class="search" id="ledger-search" type="search" placeholder="Filter ID, codename, result, wave..." />
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="ledger">
           <thead>
             <tr>
-              <th>Optimization</th>
-              <th>Measured Gain</th>
-              <th>Verification Gate</th>
-              <th>Why It Worked</th>
+              <th style="width:115px;">ID</th>
+              <th style="width:140px;">Status</th>
+              <th style="width:145px;">Wave</th>
+              <th>Experiment &amp; Verified Receipt Summary</th>
+              <th style="width:130px;">Transfers To</th>
             </tr>
           </thead>
-          <tbody>
-            <tr>
-              <td><strong>Patch 0051 (<code>sm_120</code> Cost Tables)</strong></td>
-              <td><span class="pill win">+2.6% to +26.4%</span></td>
-              <td>18/18 workloads won · Mia PR #1</td>
-              <td>Replaced GB10-tuned EMA schedule that collapsed on Blackwell <code>sm_120</code>.</td>
-            </tr>
-            <tr>
-              <td><strong><code>GLOBAL_ZCAP=128</code> (1M Context)</strong></td>
-              <td><span class="pill good">+1.2% to +1.6%</span></td>
-              <td>200k Needle @ 60% PASS</td>
-              <td>Cut 896 empty global-attention z-blocks at 1M ctx (C3 730 -&gt; 739, 64k decode 154.5 -&gt; 155.6).</td>
-            </tr>
-            <tr>
-              <td><strong><code>DFLASH2_CHANCES_SHARED=1</code></strong></td>
-              <td><span class="pill good">+0.9% to +3.7%</span></td>
-              <td>6/6 + 1k-pad <code>exact.py</code> PASS</td>
-              <td>Calibrated per-draft probabilities pay off cleanly once paired with <code>sm_120</code> cost tables.</td>
-            </tr>
-            <tr>
-              <td><strong>Patch 0052 (<code>cp.async D=2 + wg=256</code>)</strong></td>
-              <td><span class="pill good">+1.1% GEO · -7.3% MoE</span></td>
-              <td>Bit-exact · Mia PR #2</td>
-              <td>Halved NVFP4 static shared memory (34 -&gt; 17 KiB, 5 CTAs/SM); cut <code>softcap</code> -7.3% &amp; <code>down</code> -5.8%.</td>
-            </tr>
-            <tr>
-              <td><strong>Patch 0053 (Templated Loop/Mix Fusion)</strong></td>
-              <td><span class="pill win">+2.1% GEO · +5.3% C2</span></td>
-              <td>0 B spills · Mia PR #2</td>
-              <td>Templated <code>loopMixRowImpl&lt;NQ&gt;</code> (9 -&gt; 2 passes) + register-cached <code>mixRowsImpl&lt;NQ&gt;</code>: C3 768.8, PF16k 20,940.</td>
-            </tr>
-          </tbody>
+          <tbody id="ledger-body"></tbody>
         </table>
       </div>
     </div>
   </section>
 
-  <!-- ==================== TAB 3: EXPERIMENTS ==================== -->
-  <section class="mpanel" id="tab-experiments">
+  <!-- TAB 3: DEEP-DIVE CARDS -->
+  <section id="tab-deep" class="panel">
     <div class="card">
       <div class="card-head">
-        <div>
-          <h2>Every Experiment: 23 Proven GPU Wins, 14 Honest Kills, 17 Ready Next (221 Audited — 75/75 Wave-11 Done!)</h2>
-          <div class="meta">Tested on real weights and real GPUs before writing production C++ or CUDA. Browse all 75 completed Wave-11 rows in <a href="https://github.com/ZReich/local-ai-lab/blob/main/experiments/TESTING_QUEUE.md" target="_blank" rel="noopener">TESTING_QUEUE.md ↗</a>. Flip Plain English / Engineer Mode up top anytime.</div>
-        </div>
+        <h2 id="deep-heading">Featured Experiment Deep Dives</h2>
+        <span class="tag">PLAIN ENGLISH / ENGINEER MODE</span>
       </div>
-      <div class="controls-bar">
+      <div class="toolbar">
         <div class="filters" id="exp-filters">
-          <button class="fbtn active" data-cat="all">All (54)</button>
-          <button class="fbtn" data-cat="win">Proven GPU Wins (23)</button>
-          <button class="fbtn" data-cat="kill">Honest Kills &amp; Holds (14)</button>
-          <button class="fbtn" data-cat="next">Ready Next (17)</button>
+          <button class="fbtn active" data-cat="all">All</button>
+          <button class="fbtn" data-cat="win">Wins</button>
+          <button class="fbtn" data-cat="kill">Kills &amp; Holds</button>
+          <button class="fbtn" data-cat="next">Ready Next</button>
         </div>
-        <input class="search-input" id="exp-search" type="search" placeholder="Filter by keyword (e.g. Qwen4, GDN, H-Mend, CortexScrub, Spark)..." />
+        <input class="search" id="exp-search" type="search" placeholder="Search deep dives..." />
       </div>
       <div class="exp-grid" id="exp-grid"></div>
     </div>
   </section>
 
-  <!-- ==================== TAB 3: VISUAL CHARTS ==================== -->
-  <section class="mpanel" id="tab-charts">
-    <div class="chart-card">
+  <!-- TAB 4: PATCH STACK -->
+  <section id="tab-patches" class="panel">
+    <div class="card">
       <div class="card-head">
-        <div>
-          <h2>1. 594B Speed Climb: 2x RTX PRO 6000 vs 2x DGX Spark</h2>
-          <div class="meta">Up to 414.6 tok/s 3x code and 525–565 tok/s JSON on 2x RTX PRO 6000 (300 W cap, 8,660 PF32k), and 101.7 tok/s 3x code at 512K context on 2x DGX Sparks.</div>
-        </div>
-        <a class="btn" href="assets/chart_01_speed_climb.svg" target="_blank" rel="noopener">Open Full SVG ↗</a>
+        <h2>Unified Blackwell Patch Stack (Patches 0086–0099)</h2>
+        <a class="btn win-btn" href="https://github.com/ZReich/Inkling-2-Small-Blackwell-TensorFold" target="_blank" rel="noopener">Full Turnkey Deploy Repo ↗</a>
       </div>
-      <div class="chart-img-wrap">
-        <img src="assets/chart_01_speed_climb.svg" alt="594B Inkling-2-Small Speed Climb chart" loading="lazy" />
-      </div>
-    </div>
-
-    <div class="chart-card">
-      <div class="card-head">
-        <div>
-          <h2>2. Spending Extra Precision Only on the Top 2 Experts (EXP-034)</h2>
-          <div class="meta">36% to 43% lower error at the exact same memory speed, with zero new custom CUDA kernels.</div>
-        </div>
-        <a class="btn" href="assets/chart_02_residual_exl3_topk.svg" target="_blank" rel="noopener">Open Full SVG ↗</a>
-      </div>
-      <div class="chart-img-wrap">
-        <img src="assets/chart_02_residual_exl3_topk.svg" alt="EXP-034 Residual-EXL3 Top-2 Gate-Mass chart" loading="lazy" />
-      </div>
-    </div>
-
-    <div class="chart-card">
-      <div class="card-head">
-        <div>
-          <h2>3. Coding-Agent JSON Speedups &amp; Blackwell Silicon Wins (EXP-031, 032, 023, 030, 027)</h2>
-          <div class="meta">Fixing JSON escape splits for coding agents + hiding multi-GPU wait time and DDR5 offload stalls.</div>
-        </div>
-        <a class="btn" href="assets/chart_03_coding_and_silicon.svg" target="_blank" rel="noopener">Open Full SVG ↗</a>
-      </div>
-      <div class="chart-img-wrap">
-        <img src="assets/chart_03_coding_and_silicon.svg" alt="Coding agent JSON and Blackwell silicon wins chart" loading="lazy" />
-      </div>
-    </div>
-
-    <div class="chart-card">
-      <div class="card-head">
-        <div>
-          <h2>4. Honest Kill-Tests &amp; The 58-Second 4th Loop Fix (EXP-014, 022, 025, 026)</h2>
-          <div class="meta">Why 90.1% of looped Qwen3.8-27B's gain was plain LoRA, why FITQ/UBTree failed on real hardware, and the 1 MB patch that actually worked.</div>
-        </div>
-        <a class="btn" href="assets/chart_04_honest_kills.svg" target="_blank" rel="noopener">Open Full SVG ↗</a>
-      </div>
-      <div class="chart-img-wrap">
-        <img src="assets/chart_04_honest_kills.svg" alt="Honest kill-tests and 58-second K=4 fix chart" loading="lazy" />
-      </div>
-    </div>
-
-    <div class="chart-card">
-      <div class="card-head">
-        <div>
-          <h2>5. Wave-5 Frontier Proofs: Live-Router Trim &amp; Qwen4-35B Hybrids (EXP-047, 050, 054)</h2>
-          <div class="meta">2,000-round MoE Monte Carlo (+43.3% / +53.0% lossless), 4,096-step GDN Error-Feedback (38% -> 100% recall), Qwen4 1.65x Dense-Wall fix, and two clean Wave-5 kills.</div>
-        </div>
-        <a class="btn" href="assets/chart_05_wave5_frontiers.svg" target="_blank" rel="noopener">Open Full SVG ↗</a>
-      </div>
-      <div class="chart-img-wrap">
-        <img src="assets/chart_05_wave5_frontiers.svg" alt="Wave-5 Frontier Proofs chart" loading="lazy" />
-      </div>
-    </div>
-
-    <div class="chart-card">
-      <div class="card-head">
-        <div>
-          <h2>6. Waves 7–9 Breakthroughs: Bit-Exact Kernel Stack, Native INT8 GDN &amp; H-Mend</h2>
-          <div class="meta">Re-anchored to live 2x PRO 6000 (146.8 -> 182.8, 234.6 -> 280.8, 381.2 -> 440.8 tok/s), Chunk K=6 Native INT8 GDN (100% 4k recall, 2.07x better than BF16), and Tail-8 H-Mend.</div>
-        </div>
-        <a class="btn" href="assets/chart_06_overnight_breakthroughs.svg" target="_blank" rel="noopener">Open Full SVG ↗</a>
-      </div>
-      <div class="chart-img-wrap">
-        <img src="assets/chart_06_overnight_breakthroughs.svg" alt="Waves 7-9 Breakthroughs chart" loading="lazy" />
-      </div>
-    </div>
-
-    <div class="chart-card">
-      <div class="card-head">
-        <div>
-          <h2>7. Day-0 Real-Weights Blackwell Proofs: Anchor-Protected Prefill &amp; Qwen4-35B-A3B</h2>
-          <div class="meta">EXP-069 cuts prefill skip KL -54.7% (100% Needle) by protecting Global+AttnRes boundaries; Day-0 Qwen4-35B-A3B-FP8 proves 7.05x–9.03x live CUDA-Graph HC fusion, 99.06% Full-GDN NVFP4, and L0-FP32+29L INT8 beating BF16.</div>
-        </div>
-        <a class="btn" href="assets/chart_07_qwen4_and_anchor_prefill.svg" target="_blank" rel="noopener">Open Full SVG ↗</a>
-      </div>
-      <div class="chart-img-wrap">
-        <img src="assets/chart_07_qwen4_and_anchor_prefill.svg" alt="Day-0 Qwen4 and Anchor-Protected Prefill chart" loading="lazy" />
-      </div>
-    </div>
-
-    <div class="chart-card">
-      <div class="card-head">
-        <div>
-          <h2>8. 23-Idea Wild Inkling-2-Small Blitz: 13 Proven Real-GPU Wins &amp; 10 Honest Kills</h2>
-          <div class="meta">Bit-exact BUCKSTOP (+26.4%), SPLICE-GATE (88.8% SAM16 reject catch), PHOENIX (86.3% shift-salvage), TRUST-SPRINT (0% rollback), WHT32 RoCE 2.51x wire cut (100% Top-1), 1.688b 1M Spark KV, SwiGLU-SURE (-15.9% KL), Super-K, and Causal Expert-Gravity (-26.7% U8).</div>
-        </div>
-        <a class="btn" href="assets/chart_08_wild24_inkling2_blitz.svg" target="_blank" rel="noopener">Open Full SVG ↗</a>
-      </div>
-      <div class="chart-img-wrap">
-        <img src="assets/chart_08_wild24_inkling2_blitz.svg" alt="23-Idea Wild Inkling-2-Small Blitz chart" loading="lazy" />
-      </div>
-    </div>
-
-    <div class="chart-card">
-      <div class="card-head">
-        <div>
-          <h2>9. 50-Idea Real-GPU Blitz (EXP-097..146): 17 Proven Wins, 32 Honest Kills &amp; Cross-Model Transfer</h2>
-          <div class="meta">128 MB L2 Pinning (+70.9% hot GEMV, bit-exact), 300 W FP8 WattCurve-M (1.43x–2.02x rows/s/W), SCHEMA-CLONE (+70.6% JSON arrays), LAPR-AR (2.70x Spark RoCE cut, 100% Top-1), RoPE hi3/lo1.5 KV (2.48x Needle KL), Ghost-Router (94.7% Recall@16), and zero-BW 2b Router-Power (-13.6% KL).</div>
-        </div>
-        <a class="btn" href="assets/chart_09_50_idea_blitz.svg" target="_blank" rel="noopener">Open Full SVG ↗</a>
-      </div>
-      <div class="chart-img-wrap">
-        <img src="assets/chart_09_50_idea_blitz.svg" alt="50-Idea Real-GPU Blitz chart" loading="lazy" />
-      </div>
-    </div>
-
-    <div class="chart-card">
-      <div class="card-head">
-        <div>
-          <h2>10. Wave-11 75-Idea Real-GPU Blitz (EXP-147..221) &amp; Patch 0097 LIVE</h2>
-          <div class="meta">75 / 75 completed (221 total lab experiments): Patch 0097 LIVE (+14.7% 3x eval, GEO +2.18% A-B-B-A), JSSA 96.3% recall @ 5% KV, E8 2.00b lattice (-65.9% H-MSE), PolarRoPE 2.0b K, 4x SWA shrink, 1.75b Kill+Kill KV, and real 300 W CMOS-ZeroBoost (+14.4% TF) &amp; ClockSurge (+858 MHz).</div>
-        </div>
-        <a class="btn" href="assets/chart_10_wave11_75_idea_blitz.svg" target="_blank" rel="noopener">Open Full SVG ↗</a>
-      </div>
-      <div class="chart-img-wrap">
-        <img src="assets/chart_10_wave11_75_idea_blitz.svg" alt="Wave-11 75-Idea Real-GPU Blitz chart" loading="lazy" />
-      </div>
+      <p class="lead">Applies cleanly on top of upstream <code>TensorFold@29b5f9385</code> + MiaAI-Lab base patches <code>0001–0085</code>. All patches are pure-LF, sanitized, and verified with <code>0 B</code> register spills.</p>
+      <div class="patch-grid" id="patch-grid"></div>
     </div>
   </section>
 
-  <!-- ==================== TAB 4: CREDITS & UPSTREAM ==================== -->
-  <section class="mpanel" id="tab-credits">
-    <div class="card">
-      <div class="card-head">
-        <div>
-          <h2>Standing on Good Shoulders</h2>
-          <div class="meta">Local AI moves fast because builders share weights, kernels, bug reports, and honest numbers out in the open.</div>
-        </div>
-        <a class="btn primary" href="https://github.com/ZReich/local-ai-lab/blob/main/CREDITS.md" target="_blank" rel="noopener">Full CREDITS.md ↗</a>
-      </div>
-      <p style="color:var(--text-dim); font-size:14px; margin-top:0;">
-        Everything original in this lab is Apache-2.0. Whenever a finding fits cleanly into an upstream engine like <strong>TensorFold</strong> or <strong>MiaAI-Lab</strong>, we also submit narrow upstream PRs there. This lab page is where we publish the full plain-English stories, raw silicon logs, and honest dead ends so the whole community can skip the traps we already hit.
-      </p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Project / Builder</th>
-              <th>What They Built</th>
-              <th>How We Built On or Tested It</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><a href="https://github.com/ashhart/TensorFold" target="_blank" rel="noopener"><strong>TensorFold</strong></a> (<code>@ashxhart</code>)</td>
-              <td>Native Zig + CUDA inference engine</td>
-              <td>Base engine for our 594B Speed Climb patches (0087–0095-v2) and Blackwell P2P wins.</td>
-            </tr>
-            <tr>
-              <td><a href="https://github.com/MiaAI-Lab" target="_blank" rel="noopener"><strong>MiaAI-Lab</strong></a></td>
-              <td>Open Blackwell &amp; DGX Spark serving recipes and quant tooling</td>
-              <td>Our 2x DGX Spark oracle baselines and upstream PR target for Small &amp; Mini climbs.</td>
-            </tr>
-            <tr>
-              <td><strong>Thinking Machines Lab</strong></td>
-              <td><code>Inkling-2-Mini</code> &amp; <code>Inkling-2-Small</code> (Apache-2.0)</td>
-              <td>Open looped MoE architectures used across our speed climbs and GPU kill-tests.</td>
-            </tr>
-            <tr>
-              <td><strong>Jason Titus</strong> &amp; <strong>GaelicThunder</strong></td>
-              <td>Looped DeepSeek-V4.1 adapter &amp; Kalibrated-Loop for 2x Spark</td>
-              <td>Inspired our frozen-base loop experiments and dual-hardware comparisons.</td>
-            </tr>
-            <tr>
-              <td><code>sliderforthewin</code> &amp; <code>@Daniel00Higgins</code></td>
-              <td>Looped Qwen3.8-27B weights &amp; 4-arm control hypothesis</td>
-              <td>Directly tested in our 4-arm Colab L4 control (<code>EXP-014</code>).</td>
-            </tr>
-            <tr>
-              <td><strong>Hoonki Lee et al.</strong> (<code>Any-Rate</code>) &amp; <code>RTAQ</code></td>
-              <td>Nested bit-plane quantization &amp; <code>&lt;/think&gt;</code> expert sensitivity</td>
-              <td>Prior-art baseline we benchmarked against and beat by 43.3% KL in <code>EXP-034</code>.</td>
-            </tr>
-            <tr>
-              <td><code>@bebuu_ai</code>, <code>@Memoirs</code>, <code>@Morrowmake</code>, <code>@Bizuayeu</code></td>
-              <td>JSON suffix bug report, decoupled MoE pruning, FITQ, NVFP4 packs</td>
-              <td>Directly inspired and benchmarked in <code>EXP-031</code>, <code>EXP-030</code>, <code>EXP-025</code>, and <code>EXP-024</code>.</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
+  <!-- TAB 5: CHARTS -->
+  <section id="tab-charts" class="panel">
+    <div class="chart-list" id="chart-list"></div>
   </section>
 
   <footer>
-    <div>Built by Zach Reichert (<a href="https://github.com/ZReich/local-ai-lab" target="_blank" rel="noopener">github.com/ZReich/local-ai-lab</a>) · Apache-2.0 License</div>
-    <div>Measured on real local hardware · No synthetic hype, dead ends published in full</div>
+    <div>Zach Reichert · <a href="https://github.com/ZReich/local-ai-lab" target="_blank" rel="noopener">ZReich/local-ai-lab</a> · <a href="https://github.com/ZReich/Inkling-2-Small-Blackwell-TensorFold" target="_blank" rel="noopener">ZReich/Inkling-2-Small-Blackwell-TensorFold</a> · Apache-2.0</div>
+    <div>Single source of truth: <a href="data/experiments.json" target="_blank" rel="noopener">docs/data/experiments.json</a> · Zero synthetic hype; dead ends published in full</div>
   </footer>
 </div>
 
 <script>
 const REPO = "https://github.com/ZReich/local-ai-lab/blob/main/";
+const CHARTS = [
+  ["assets/chart_01_speed_climb.svg", "Chart 01 — 594B Inkling-2-Small Speed Climb (Patches 0086–0099 live on 2x PRO 6000 & 2x DGX Spark)"],
+  ["assets/chart_10_wave11_75_idea_blitz.svg", "Chart 10 — Wave-11 75-Idea Real-GPU Blitz & Zombie-Synergy Kill-Combos (32 Wins / 42 Kills)"],
+  ["assets/chart_09_50_idea_blitz.svg", "Chart 09 — Wave-10 50-Idea Real-GPU Blitz (17 Wins / 32 Kills; EXP-116 shipped as Patch 0097)"],
+  ["assets/chart_08_wild24_inkling2_blitz.svg", "Chart 08 — Wild 24-Idea Inkling-2 Blitz (RoCE, 1.69b KV, 300W Silicon & Honest Kills)"],
+  ["assets/chart_07_qwen4_and_anchor_prefill.svg", "Chart 07 — Qwen4-35B Day-0 Real-Weights Verification & Anchor-Protected Prefill Skip"],
+  ["assets/chart_06_overnight_breakthroughs.svg", "Chart 06 — Chunk-WY GDN INT8, Fused AttnRes & H-Mend Tail-6 EXL3 Repair"],
+  ["assets/chart_05_wave5_frontiers.svg", "Chart 05 — Wave-5 Live-Router Trim, Quest Post-RoPE & Tail Precision"],
+  ["assets/chart_03_coding_and_silicon.svg", "Chart 03 — Coding-Agent JSON-DUAL-SAM16 & sm_120 Silicon Roofline"],
+  ["assets/chart_02_residual_exl3_topk.svg", "Chart 02 — Residual-EXL3 Top-2 Gate-Mass Precision"],
+  ["assets/chart_04_honest_kills.svg", "Chart 04 — Honest Kill-Tests & Falsified Claims"]
+];
 
-let currentMode = "plain";
+let DATA = null;
+let currentMode = localStorage.getItem("local_ai_lab_mode") === "eng" ? "eng" : "plain";
 let currentSpeedView = "all";
-let currentExpCat = "all";
-let currentSearch = "";
+let ledgerCat = "all";
+let ledgerQuery = "";
+let deepCat = "all";
+let deepQuery = "";
 
-const SPEED_ROWS = [
-  { label: "1x JSON Tools (0094)", sub: "EXP-031 bit-exact live!", sparks: 106.4, base: 360.0, tuned: 545.0, mult: "5.12x", gain: "+51.0%" },
-  { label: "3x Code Batch (0091+95)", sub: "Sparks broke 100+ tok/s!", sparks: 101.7, base: 283.1, tuned: 414.6, mult: "4.08x", gain: "+46.5%" },
-  { label: "2x Code Batch", sub: "Sparks +107.3% vs stock!", sparks: 94.2, base: 294.2, tuned: 376.7, mult: "4.00x", gain: "+28.0%" },
-  { label: "Decode Geomean", sub: "Sparks +45.8% vs stock!", sparks: 72.7, base: 204.1, tuned: 267.1, mult: "3.67x", gain: "+30.9%" },
-  { label: "1x Code Stream", sub: "Single coding agent", sparks: 76.3, base: 206.9, tuned: 251.8, mult: "3.30x", gain: "+21.7%" },
-  { label: "1x Sampled (T=0.7)", sub: "Single chat stream", sparks: 44.7, base: 102.2, tuned: 150.0, mult: "3.36x", gain: "+46.8%" }
-];
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
 
-const PF_CURVE = [
-  { ctx: "16k Prompt", spd: "8,605 tok/s", notePlain: "Reads in ~1.9 sec (eval 8,375)", noteEng: "8,604.9 tok/s (Patch 0095) / 8,375 eval / 8,758 pk" },
-  { ctx: "32k Prompt", spd: "8,660 tok/s", notePlain: "+56.6% vs untuned (Sparks 2,460)", noteEng: "8,660.3 tok/s vs 5,530 base; 2x Sparks 2,459.6 tok/s" },
-  { ctx: "64k Prompt", spd: "8,273 tok/s", notePlain: "Needle PASS @ 137.9 tok/s", noteEng: "8,273.4 tok/s (+2.5% via 0095); 64k needle PASS" },
-  { ctx: "135k Prompt", spd: "7,573 tok/s", notePlain: "135k Needle PASS on BOTH rigs!", noteEng: "sm_120 7,573 tok/s PF; Sparks 512K ctx 135k PASS (~35+ dec)" },
-  { ctx: "205k Prompt", spd: "6,488 tok/s", notePlain: "Verbatim Needle PASS", noteEng: "205k verbatim needle PASS inside 1M KV (-4.48 GiB freed)" }
-];
-
-const PATCHES = [
-  {
-    id: "Patches 0087–0089",
-    badge: "100% Bit-Exact",
-    titlePlain: "Q4 Bugfix, Profiler & 188-SM Mix Fix",
-    bodyPlain: "Fixed a real Patch 0063 out-of-bounds crash on discrete GDDR7, ported TF_KPROF microsecond profiling, and lifted mix_cl_rows 12->32 (+11.2% C3).",
-    titleEng: "q4_tcf OOB Fix (0087) + TF_KPROF (0088) + mix_cl_rows=32 (0089)",
-    bodyEng: "Dedicated FP32-out INT4 kernels (0 B spills) fix non-RoCE reduced() OOB; mix_cl_rows 12->32 on >=96-SM GPUs removes 53.5->17.4 us cliff."
-  },
-  {
-    id: "Patches 0090 & 0092",
-    badge: "114.4 GB/s + DMA",
-    titlePlain: "Direct PCIe5 P2P + Hardware DMA Prefill",
-    bodyPlain: "Replaced NCCL with direct PCIe Gen5 GPU-to-GPU writes (92.3% of hardware speed) and offloaded prefill syncs to the Hardware DMA engine (13.6x faster P2P, 0 extra VRAM).",
-    titleEng: "TF_P2P=1 CUDA IPC (0090) + TF_P2P_DMA=1 Copy Engine (0092)",
-    bodyEng: "114.4 GB/s bidir (13.6 us/call decode, +4.85% GEO), cuMemcpyDtoDAsync on slots 2-3 cuts prefill P2P 609->44.8 ms (+2.4-2.7% PF, 100% bit-exact)."
-  },
-  {
-    id: "Patch 0091 (EXP-030)",
-    badge: "414.6 C3 · +45.8% Spk",
-    titlePlain: "Free-Ride MoE Pruning (Re-Scaling OFF)",
-    bodyPlain: "Keeps every expert already loaded for 2+ tokens in a batch and skips solo tail experts — turning off weight re-scaling rescued 100% Code & 135k Needle on both rigs.",
-    titleEng: "TF_INKLING2_FREE_RIDE=1 k2/p75 RENORM=0 (0 B Spills)",
-    bodyEng: "Default 0 bit-exact; RENORM=0 rescues k2/p75 to 100% Code / 90% Math / 135k Needle PASS: sm_120 C3 414.6 / GEO 267.1, Sparks GEO 72.7 / C3 101.7."
-  },
-  {
-    id: "Patch 0093 & 0094",
-    badge: "+51% JSON · Bit-Exact",
-    titlePlain: "Static MXFP8 Cache & JSON Agent Drafter",
-    bodyPlain: "Caches static dense weights once at load (+1.5% prefill) and fixes the JSON-escape tokenizer blind spot (+51% JSON / +69% refactor on PRO 6000, 106.4 tok/s on Sparks!).",
-    titleEng: "MXFP8_CACHE (0093) + JSON-DUAL-SAM16 (0094, 0 CUDA changes)",
-    bodyEng: "Eliminates 1,156 q8_to_mxfp8 calls/PF; dual raw+JSON suffix index lifts match 32.5%->99.6% (9/9 & 8/8 identical SHA256)."
-  },
-  {
-    id: "Patch 0095-v2 (EXP-009)",
-    badge: "512K Sparks · -4.48 GiB",
-    titlePlain: "2.25-Bit Sink-Protected Anchor KV Cache",
-    bodyPlain: "Keeps the first 64 anchor tokens lossless and packs page-anchored rotated residuals into 2 bits — freeing 4.48 GiB at 1M ctx and doubling 2x DGX Sparks to 512K context!",
-    titleEng: "TF_INKLING2_KV_ANCHOR2=1 (Causality-Fixed, 0 B Spills)",
-    bodyEng: "BF16 Page-0 sinks + 128-tok tail + FP8 page anchor + 2b Lloyd-Max WHT: -4.48 GiB @ 1M (PF32k 8,660), Sparks 262K->512K (+0.297 GiB), 135k PASS."
-  }
-];
-
-const EXPERIMENTS = [
-  {
-    id: "EXP-034", cat: "win", badge: "MAJOR WIN",
-    title: "Spending extra precision only on the top 2 experts",
-    metric: "-36% to -43% error · 0 new CUDA kernels",
-    plain: "Big Mixture-of-Experts models wake up 8 mini-networks per word, but the top 2 do most of the real work. Storing a fast 2-bit base plus a tiny residual layer that only turns on for the top 2 experts beat both static quantization and nested bit-planes by 36% to 43% at the exact same memory speed.",
-    eng: "Residual-EXL3 Top-2 Gate-Mass on Inkling-2-Mini BF16 (iso-active 2.50 bpw): -43.3% KL vs Any-Rate, -35.6% (Arm C0) to -39.5% (Arm C) KL & -41.7% MSE vs static 2.50b RHT, -54.6% Code KL, PPL 1.450 vs 1.453 BF16 oracle. Reuses existing EXL3 2bpw GEMV twice.",
-    links: [
-      { label: "Plain-English Write-up", path: "writeups/01-residual-exl3-topk.md" },
-      { label: "Python Script", path: "scripts/exp034_residual_exl3_topk.py" },
-      { label: "Raw Log", path: "results/exp034_inkling2_mini.log" }
-    ]
-  },
-  {
-    id: "EXP-023", cat: "win", badge: "PROVEN WIN",
-    title: "Hiding multi-GPU wait time at the 300 W cap",
-    metric: "78% to 91% P2P hidden · +33% to +50% net speedup",
-    plain: "On a 2-GPU rig, both cards usually sit idle waiting for each other to sync over PCIe during long prompts. Splitting chunks in half so one half computes while the other half talks hid up to 91% of that wait time on real Blackwell silicon — with 100% bit-exact results.",
-    eng: "2-Stream Ping-Pong P2P on 2x RTX PRO 6000 (sm_120, 300.00 W cap): 90.8% serial P2P hidden (+32.6% BF16), 77.5% serial / 95.5% iso hidden (+50.2% FP8). Bit-exact BF16 Ping-Pong (28.6 ms) actually beat MXFP8 Ping-Pong (30.1 ms).",
-    links: [
-      { label: "Plain-English Write-up", path: "writeups/05-sm120-pingpong-and-ddr5-engram.md" },
-      { label: "Raw Silicon Log", path: "results/server1_sm120_microbench_results.txt" }
-    ]
-  },
-  {
-    id: "EXP-030", cat: "win", badge: "PROVEN WIN",
-    title: "Fixing a tiny math bug that broke expert pruning",
-    metric: "PPL 33.0 -> 1.259 · -43.4% unique experts",
-    plain: "Dropping weak experts normally rescales the leftover weights to sum to 1. Turns out Inkling-2's router never sums to 1 in the first place, so rescaling blew up accuracy. Leaving the original scale alone fixed it instantly and also cut 30% of single-user MoE memory traffic.",
-    eng: "Decoupled k2 scaling (removing naive k1 renorm) for Inkling-2 un-normalized sigmoid router: k2/p75 KL 3.30 -> 0.0095, PPL 33.0 -> 1.259, 96.9% Needle, -43.4% unique experts. B=1 Adaptive-K (k_eff=5.58) cuts MoE bytes -30.3% at KL 0.0121.",
-    links: [
-      { label: "Plain-English Write-up", path: "writeups/02-freeride-decoupled-k2.md" },
-      { label: "Python Script", path: "scripts/exp030_freeride_k1k2_rscale.py" },
-      { label: "Raw Log", path: "results/exp030_inkling2_mini.log" }
-    ]
-  },
-  {
-    id: "EXP-031", cat: "win", badge: "PROVEN WIN",
-    title: "Fixing coding-agent speedups inside JSON tool calls",
-    metric: "+74.6% to +86.8% faster · 66% to 77% accept",
-    plain: "Coding agents edit files inside JSON tool calls, where escaped quotes and newlines break normal text-matching drafters. Indexing both raw text and JSON-escaped text, and capping draft bursts at 16 tokens so MoE doesn't thrash, nearly doubled coding-agent draft speed on the real 200K tokenizer.",
-    eng: "Dual Raw+JSON Suffix Automaton (B=16 cap) on real 200K Inkling-2 Rust BPE: 65.9% (write_file) / 77.0% (edit_file) accept (2.0x regex), +74.6% to +86.8% over Vanilla B=32 (projected 336–411 tok/s on 2x RTX PRO 6000, 69–84 tok/s on Sparks).",
-    links: [
-      { label: "Plain-English Write-up", path: "writeups/03-json-suffix-and-draft-head.md" },
-      { label: "Python Script", path: "scripts/exp031_032_json_sam16_and_shortlist.py" },
-      { label: "Raw JSON", path: "results/exp031_032_rust_tok_results.json" }
-    ]
-  },
-  {
-    id: "EXP-032", cat: "win", badge: "PROVEN WIN",
-    title: "Dynamic 28K+4K word shortlist for fast drafting",
-    metric: "-78.0% vocab misses (-92.2% on JSON edits)",
-    plain: "Big 200,000-word vocabularies slow down tiny draft models. Instead of a fixed 32K word list that misses your codebase's variable names, keeping 28K common words plus 4K words pulled live from your current prompt cut misses by 78% overall and 92% on JSON edits — 100% bit-exact.",
-    eng: "28K static + 4K session-dynamic draft head shortlist on real 200K Inkling-2 BPE: miss rate 37.38% -> 8.23% (-78.0% overall, -92.2% on JSON edits). Only 70.3 MB/GPU in FP8; zero lossy drift (100% bit-exact after verification).",
-    links: [
-      { label: "Plain-English Write-up", path: "writeups/03-json-suffix-and-draft-head.md" },
-      { label: "Python Script", path: "scripts/exp031_032_json_sam16_and_shortlist.py" },
-      { label: "Raw JSON", path: "results/exp031_032_rust_tok_results.json" }
-    ]
-  },
-  {
-    id: "EXP-027", cat: "win", badge: "PROVEN WIN",
-    title: "Streaming massive lookup tables from system RAM",
-    metric: "+1.66% decode stall · +0.04% prefill stall",
-    plain: "New architectures like DeepSeek-V4.1 ship giant 189 GB memory tables that don't fit in VRAM. We benchmarked streaming them from DDR5 over PCIe Gen5 and measured almost zero GPU stall. Bonus catch: pinning reads to 16 physical CPU cores ran 2.51x faster than 32 hyperthreads.",
-    eng: "16 GiB hugepage DDR5 gather + PCIe Gen5 H2D (56.09 GB/s) on Threadripper 9955WX + RTX PRO 6000: +1.66% (+1.25 us) decode stall, +0.04% (+0.005 ms) PF16k stall. 16 physical cores hit 43.51 GB/s vs 17.32 GB/s at 32T SMT (2.51x).",
-    links: [
-      { label: "Plain-English Write-up", path: "writeups/05-sm120-pingpong-and-ddr5-engram.md" },
-      { label: "Raw Silicon Log", path: "results/server1_sm120_microbench_results.txt" }
-    ]
-  },
-  {
-    id: "EXP-022-Arm3", cat: "win", badge: "PROVEN WIN",
-    title: "Stabilizing a 4th reasoning loop in 58 seconds",
-    metric: "1 MB patch · PPL 3.192 -> 2.081 (beats stock K=3)",
-    plain: "Asking a 3-loop model to run a 4th thinking pass normally makes it go off the rails (perplexity jumps from 2.10 to 3.19). Adding a tiny 1 MB damper at the loop boundary and training it for 58 seconds stabilized the 4th loop completely and beat the stock 3-loop model.",
-    eng: "1 MB Layer-17 gated residual damper on Inkling-2-Mini BF16: trained in 58s on 1x RTX PRO 6000; stabilized K=4 PPL from 3.192 -> 2.081 (beating stock K=3 2.101, solving the EXP-005 K=4 divergence).",
-    links: [
-      { label: "Plain-English Write-up", path: "writeups/04-looped-models-and-honest-kills.md" },
-      { label: "Python Script", path: "scripts/exp022_benice_and_k4_damper.py" },
-      { label: "Raw Log", path: "results/exp022_inkling2_mini.log" }
-    ]
-  },
-  {
-    id: "EXP-014-Ctrl", cat: "kill", badge: "HONEST HOLD",
-    title: "Looped Qwen3.8-27B 4-arm falsification control",
-    metric: "90.1% gain was plain LoRA · 9.9% from looping",
-    plain: "People on X argued whether a popular looped adapter's gains came from looping or just standard fine-tuning. We ran all 4 controls on Colab L4. 90.1% of the perplexity improvement came from the single-pass LoRA with zero looping; looping added 9.9% at a heavy speed tax.",
-    eng: "4-arm Colab L4 (4-bit) ablation on sliderforthewin/Looped-Qwen3.8-27B: Base vs Base+Loop vs T=1 LoRA vs T=2 LoRA+Loop. 90.1% of NLL reduction came from T=1 LoRA alone; true recurrence added 9.9% (+0.0056 nats, mostly final-answer accuracy) at ~2x compute.",
-    links: [
-      { label: "Plain-English Write-up", path: "writeups/04-looped-models-and-honest-kills.md" },
-      { label: "Python Script", path: "scripts/exp014_qwen38_27b_4arm_control.py" }
-    ]
-  },
-  {
-    id: "EXP-025", cat: "kill", badge: "HONEST KILL",
-    title: "Custom low-op unpack kernels on Blackwell (FITQ)",
-    metric: "Only 1.02x to 1.04x speedup on real sm_120",
-    plain: "Cutting weight-unpacking math by 5x looked awesome on paper. On a real 188-SM RTX PRO 6000, the GPU has so much spare math sitting behind memory bandwidth that the actual speedup was only 2% to 4%. Saved us weeks of writing custom PTX.",
-    eng: "Cold-L2 sm_120 SASS microbenchmark comparing 0.97 ops/wt (FITQ) vs 5.26 ops/wt (EXL3) unpack feeding FP8 Tensor Cores: M=4..16 measured 1.043x, M=64 measured 1.020x. Killed custom quant format rewrite.",
-    links: [
-      { label: "Plain-English Write-up", path: "writeups/05-sm120-pingpong-and-ddr5-engram.md" },
-      { label: "Raw Silicon Log", path: "results/server1_sm120_microbench_results.txt" }
-    ]
-  },
-  {
-    id: "EXP-026", cat: "kill", badge: "HONEST KILL",
-    title: "Tree speculative decoding on MoE (UBTree)",
-    metric: "-1.74% net bandwidth (wakes too many experts)",
-    plain: "Drafting a branching tree of 14 tokens instead of an 8-token chain got 16% more accepted tokens, but those branches woke up 21% more MoE experts — making total memory traffic slightly slower. Our JSON suffix drafter beat it cleanly.",
-    eng: "Inkling-2-Mini BF16 replay comparing UBTree (14-node tree) vs 8-token chain: E[tau] rose 1.161x while unique active MoE experts jumped +20.8%, yielding -1.74% net effective bandwidth.",
-    links: [
-      { label: "Plain-English Write-up", path: "writeups/04-looped-models-and-honest-kills.md" },
-      { label: "Python Script", path: "scripts/exp026_ubtree_replay.py" },
-      { label: "Raw Log", path: "results/exp026_inkling2_mini.log" }
-    ]
-  },
-  {
-    id: "EXP-022-KV", cat: "kill", badge: "NEAR-MISS KILL",
-    title: "Q/O LoRA loop KV-cache tying (BeNice!)",
-    metric: "KL 0.0459 · top-1 95.04% (missed strict gate)",
-    plain: "Sharing attention memory across reasoning loops cut KV cache size nicely, and a tiny Q/O adapter cut the error in half (0.087 to 0.046). Still just missed our strict quality bar, so we killed it instead of shipping degraded output.",
-    eng: "BeNice! Q/O LoRA adapter on Inkling-2-Mini BF16 for cross-loop KV tying: reduced KL 0.0874 -> 0.0459 and reached 95.04% top-1 agreement, missing our hard <=0.04 KL / >=96% top-1 gate.",
-    links: [
-      { label: "Plain-English Write-up", path: "writeups/04-looped-models-and-honest-kills.md" },
-      { label: "Python Script", path: "scripts/exp022_benice_and_k4_damper.py" },
-      { label: "Raw Log", path: "results/exp022_inkling2_mini.log" }
-    ]
-  },
-  {
-    id: "EXP-015 / 017", cat: "kill", badge: "HONEST KILL",
-    title: "Pass-1 early exit gate & hidden-state LoopCD",
-    metric: "AUROC 0.40–0.53 (coin flip) · -0.0026 nats",
-    plain: "Tried predicting whether a word needs another thinking loop just by peeking at Pass 1, and tried blending hidden states across loops. Neither beat a coin flip on real Inkling-2-Mini weights.",
-    eng: "Inkling-2-Mini BF16 verification: Pass-1 entropy/margin gating scored AUROC 0.40–0.53 (random); hidden-state LoopCD contrast produced -0.0026 nats delta. Cleanly killed.",
-    links: [
-      { label: "Plain-English Write-up", path: "writeups/04-looped-models-and-honest-kills.md" },
-      { label: "Raw Log", path: "results/exp015_017_018_inkling2_mini.log" }
-    ]
-  },
-  {
-    id: "EXP-018", cat: "kill", badge: "HONEST KILL",
-    title: "Static popularity-based expert bit tiers (Zipf)",
-    metric: "-161% worse MSE at equal memory speed",
-    plain: "Giving extra precision to the experts that fire most often sounded smart, until we tested it: rare experts still get high router votes on specialized code and math, so starving them made error 2.6x worse. That failure led directly to our winning Top-2 dynamic design (EXP-034)!",
-    eng: "Static Zipf frequency bit allocation on Inkling-2-Mini BF16 degraded iso-active MSE by -161% vs uniform quantization because rare high-gate-mass experts collapsed. Motivated EXP-034.",
-    links: [
-      { label: "Plain-English Write-up", path: "writeups/04-looped-models-and-honest-kills.md" },
-      { label: "Raw Log", path: "results/exp015_017_018_inkling2_mini.log" }
-    ]
-  },
-  {
-    id: "EXP-037", cat: "next", badge: "WAVE 4 NEXT",
-    title: "Racing 3 thinking streams on shared prompt memory",
-    metric: "Target: +6–12% math/code accuracy in same wall time",
-    plain: "Because batch-3 runs at 381 tok/s on our 2x RTX PRO 6000 rig, we can run 3 reasoning paths at once on the same shared prompt cache and stop early when they agree — boosting accuracy without feeling slower.",
-    eng: "Prefix-shared B=3 parallel reasoning race (DeepConf + ThinkMerge inspired) exploiting 2x sm_120 batch efficiency; physics script verified exit 0.",
-    links: [{ label: "Physics Model", path: "scripts/physics/wave4_intelligence_physics.py" }]
-  },
-  {
-    id: "EXP-038", cat: "kill", badge: "GPU KILL",
-    title: "SLOT Test-Time Prompt Delta (Zero Weight Edits)",
-    metric: "Only -0.0042 nats (4/6 regressed) · 11.12 ms adapt",
-    plain: "Tested optimizing a single per-prompt adjustment vector before the output head on real Inkling-2-Mini BF16 weights. Average gain was basically noise (-0.0042 nats, 4 of 6 prompts got worse) and it took 11.1 ms on a 200K vocabulary. Cleanly killed.",
-    eng: "Real Inkling-2-Mini BF16 GPU kill-test (5 Adam steps on prompt NLL before 200K lm_head): Base NLL 1.5507 -> SLOT 1.5465 (-0.0042 nats, 4/6 regressed), mean adapt=11.12 ms vs 0.09 ms paper claim.",
-    links: [
-      { label: "GPU Script", path: "scripts/exp063_038_042_inkling2_mini_gpu.py" },
-      { label: "Raw GPU Log", path: "results/exp063_038_042_inkling2_mini.log" }
-    ]
-  },
-  {
-    id: "EXP-039", cat: "next", badge: "WAVE 4 NEXT",
-    title: "Zero-weight-edit verification & confidence routing",
-    metric: "Target: Higher pass@1 on hard coding tasks",
-    plain: "Using cheap self-checks and confidence signals at decode time to spend extra compute only on the tricky 10% of prompts while cruising through the easy 90%.",
-    eng: "Confidence-gated test-time compute allocation modeled in wave4_intelligence_physics.py for both 2x RTX PRO 6000 and 2x DGX Spark.",
-    links: [{ label: "Physics Model", path: "scripts/physics/wave4_intelligence_physics.py" }]
-  },
-  {
-    id: "EXP-040", cat: "next", badge: "WAVE 4 NEXT",
-    title: "Reusing page anchors for 2x faster 1M prompt reads",
-    metric: "Target: ~2x prefill speed at 256k–1M context",
-    plain: "Instead of comparing every word against a million earlier words, reuse the page anchors we already compute to skip irrelevant blocks cleanly during attention.",
-    eng: "Anchor-guided block-sparse prefill reusing EXP-009 page anchors (XAttention / FlexPrefill inspired) modeled for 1M INT4 KV on 2x sm_120.",
-    links: [{ label: "Physics Model", path: "scripts/physics/wave4_longctx_physics.py" }]
-  },
-  {
-    id: "EXP-041", cat: "next", badge: "WAVE 4 NEXT",
-    title: "Attention-residual long-context stability probe",
-    metric: "Target: Hold 100% needle recall past 512k",
-    plain: "Testing lightweight cross-layer residual routing so facts buried deep inside a 500k+ token codebase don't wash out before the final answer.",
-    eng: "AttnRes-inspired cross-depth residual mixing evaluated against 1M context needle retention physics.",
-    links: [{ label: "Physics Model", path: "scripts/physics/wave4_longctx_physics.py" }]
-  },
-  {
-    id: "EXP-042", cat: "win", badge: "PROVEN GPU WIN",
-    title: "Input ||x||_2 Middle-Layer MoE Prefill Skip (Zero KV Holes)",
-    metric: "-67% to -70% KL vs random @ 30–40% skip (99.3%–99.5% top-1!)",
-    plain: "While complex heuristics failed, simply skipping middle-layer MoE work on the 30%–40% of prompt tokens with the smallest input norm ||x||_2 cut error by 70% vs random on real Inkling-2-Mini weights (actually beating the oracle at 40% skip!) with zero KV cache holes.",
-    eng: "Real Inkling-2-Mini BF16 GPU test across middle layers [8,10,12,14]: 30% skip ||x||_2 KL=0.00455 (99.51% top-1, -67.0% vs random 0.01378); 40% skip ||x||_2 KL=0.00625 (99.34% top-1, -69.9% vs random 0.02074, beating ||MoE(x)||_2 oracle 0.00683!).",
-    links: [
-      { label: "GPU Script", path: "scripts/exp063_038_042_inkling2_mini_gpu.py" },
-      { label: "Raw GPU Log", path: "results/exp063_038_042_inkling2_mini.log" }
-    ]
-  },
-  {
-    id: "EXP-047", cat: "win", badge: "PROVEN GPU WIN",
-    title: "Live-Router Causal MoE Trim (100% Top-1 Exact)",
-    metric: "-30.6% real MoE experts (100.0% top-1) · +43% / +53% MC",
-    plain: "Verified on real Inkling-2-Mini weights: trimming N=16 -> 8 draft tokens cut real unique experts from 40.0 to 27.8 (-30.6% MoE HBM) with 100.00% Top-1 survival, matching our 2,000-round Monte Carlo (+43.3% PRO 6000 / +53.0% Spark).",
-    eng: "Real Inkling-2-Mini BF16 GPU trace (N=16->8): 40.00->27.75 unique E/visit (-30.6% HBM), 100.00% Top-1 across all 69 surviving positions. 2,000-round MC at theta=0.10: +43.3% PRO6000 / +53.0% Spark (48L prototype max_abs_diff==0.0).",
-    links: [
-      { label: "GPU Log", path: "results/exp047_053_061a_sm120_gpu.log" },
-      { label: "Bit-Exact Prototype", path: "scripts/exp047_live_router_trim_prototype.py" },
-      { label: "GPU Script", path: "scripts/exp047_053_061a_sm120_gpu.py" }
-    ]
-  },
-  {
-    id: "EXP-050", cat: "next", badge: "WAVE 5 SIM PASS",
-    title: "HybridSeal-Q4: Error-Feedback GDN State + SealKV for Qwen4-35B",
-    metric: "100% recall @ INT6 (vs 38% naive) · 1M slot 20.4 -> 4.4 GiB",
-    plain: "Fixes day-one Qwen4-35B KV crashes on DGX Spark and stops 6-bit recurrent state compression from erasing early memory. First-order store-time error feedback kept 100.0% recall over 4,096 steps while shrinking 1M-context memory 4.6x.",
-    eng: "4,096-step exact GDN recurrence sim: Naive INT6 early recall crashed to 38% (79.2% all); EXP-050 1st-order EF-INT6 hit 100.0% recall (Rel L2 0.0243 = 11.8x < naive, 3.4x < BF16!). Paired w/ SealKV-3b: 1M slot 20.37->4.39 GiB (15–19 slots on 1x PRO6000/Spark).",
-    links: [
-      { label: "Plain-English Write-up", path: "writeups/06-qwen4-35b-and-hybrid-serving.md" },
-      { label: "CPU Sim Script", path: "scripts/physics/wave5_cpu_simulations.py" },
-      { label: "Raw Sim Log", path: "results/wave5_physics_and_sims.txt" }
-    ]
-  },
-  {
-    id: "EXP-054", cat: "next", badge: "WAVE 5 NEXT",
-    title: "Breaking Qwen4-35B's 89% BF16 Dense-Weight Bandwidth Wall",
-    metric: "1.65x less decode bytes (5.35 -> 3.24 GB/tok)",
-    plain: "Official Qwen4-35B FP8/NVFP4 checkpoints leave 70–89% of active memory traffic in heavy 16-bit dense weights. Moving large dense layers + sensitive down_proj to FP8 cuts decode bytes 1.65x (+55% to +61% raw B=1 decode) while improving accuracy.",
-    eng: "Exact 56.823B Qwen4-35B-A3B census: Tier-0 BF16 routers/indexer (0.12 GB), Tier-1 FP8 dense (2.26 GB), Tier-2 FP8 down_proj (0.34 GB), Tier-3 NVFP4 gate_up (0.38 GB) = 3.237 GB/tok (214->332 tok/s PRO6000, 35->56 Spark, +2.44 GB VRAM).",
-    links: [
-      { label: "Plain-English Write-up", path: "writeups/06-qwen4-35b-and-hybrid-serving.md" },
-      { label: "Physics Model", path: "scripts/physics/wave5_unified_physics.py" }
-    ]
-  },
-  {
-    id: "EXP-044", cat: "next", badge: "WAVE 5 NEXT",
-    title: "Surgical L40–47 Tail Precision Upgrade on 594B Inkling-2-Small",
-    metric: "L40–47 @ 2.75–3.00 bpw for only +1.2%..+1.7% latency",
-    plain: "Inkling-2-Small was trained natively at 8-bit on its last 8 layers (L40–47). Instead of uniformly bumping all 48 layers (which OOMs 192 GiB), reinvesting compressed KV headroom ONLY into L40–47 boosts quality with almost zero speed penalty.",
-    eng: "Uniform 2.45 bpw eats 178.44 GiB (OOM at C=2). Surgical L40–47 @ 2.75–3.00 bpw uses 164.9–167.8 GiB (+20–23 GiB free = 2.25–2.56x 1M INT4 slots) at +1.22%..+1.73% B=1 decode step.",
-    links: [
-      { label: "Plain-English Write-up", path: "writeups/07-wave5-live-router-trim-and-tail-precision.md" },
-      { label: "Physics Model", path: "scripts/physics/wave5_unified_physics.py" }
-    ]
-  },
-  {
-    id: "EXP-046", cat: "win", badge: "PROVEN GPU WIN",
-    title: "300 W Max-Q Phase Shaping & Chunked P+D MoE Piggybacking",
-    metric: "+0 extra experts (267/267) · 73.8%–76.9% decode hidden in PF",
-    plain: "Measured directly on real RTX PRO 6000 silicon: slipping a live chat token into a 128-token prompt chunk activated ZERO extra experts (267/267) and hid 74% to 77% of decode latency inside prefill!",
-    eng: "Real sm_120 GPU bench (384E top-8, H=4608, D_ff/2=1152): PF(128)=267E, Dec(1)=8E, Piggyback(128+1)=267E (+0 extra E); extra decode latency +0.119..+0.135 ms vs 0.517 ms solo (73.8%–76.9% hidden).",
-    links: [
-      { label: "GPU Script", path: "scripts/exp061_059_046_sm120_silicon_bench.py" },
-      { label: "Raw GPU Log", path: "results/exp061_059_046_sm120_silicon.log" }
-    ]
-  },
-  {
-    id: "EXP-048", cat: "next", badge: "WAVE 5 SPARK / TOP-2",
-    title: "Tail-8 Top-2 Residual-EXL3 Cascade (L40–47 2.15 -> 4.15 bpw)",
-    metric: "Native 207.2 GiB UMA fit on 2x Spark · Top-2 sparse on PRO 6000",
-    plain: "Our real 43.5 GB/s DDR5 silicon measurements killed streaming all 8 tail experts on 2x RTX PRO 6000 (-26% to -66% stall), leaving sparse Top-2 streaming (0.47 GiB/GPU buffer) as the PRO 6000 path — while 2x DGX Spark fits the entire 4.15 bpw tail in unified RAM with zero PCIe.",
-    eng: "Measured 43.51 GB/s DDR5-16T kills full 8E streaming (B=1 -25.8%, B=8 -66.3%). Mode A2 (Top-2 sparse, 0.51 GB DMA, 1.46 ms B=1) fits GPU 0's 2.31 GiB free; 2x Spark (207.2 GiB < 256 GB UMA) runs full 4.15 bpw tail natively.",
-    links: [
-      { label: "Plain-English Write-up", path: "writeups/07-wave5-live-router-trim-and-tail-precision.md" },
-      { label: "Physics Model", path: "scripts/physics/wave5_unified_physics.py" }
-    ]
-  },
-  {
-    id: "EXP-053", cat: "win", badge: "PROVEN GPU WIN",
-    title: "RoPE-Safe Quest FP8 Min/Max Sparse Index for 1M Context",
-    metric: "4.0x better needle capture (50.0% vs 12.5% mean-pool) @ 10x cut",
-    plain: "Tested on real Layer-23 post-RoPE attention weights of Inkling-2-Mini at a 10% page budget: naive post-RoPE mean-pooling collapsed needle capture to 12.5%, while Quest FP8 Min/Max envelopes jumped 4.0x to 50.0%!",
-    eng: "Real Inkling-2-Mini Layer-23 post-RoPE K/Q (T=3,347, 209 pages @ B=16, 10% budget): Naive Mean-Pool needle head capture=12.5% (RoPE phase cancellation) vs EXP-053 Quest FP8 Min/Max=50.0% (4.0x); 1M global-KV cut 8.3x–52x.",
-    links: [
-      { label: "GPU Log", path: "results/exp047_053_061a_sm120_gpu.log" },
-      { label: "GPU Script", path: "scripts/exp047_053_061a_sm120_gpu.py" }
-    ]
-  },
-  {
-    id: "EXP-043", cat: "kill", badge: "WAVE 5 KILL",
-    title: "Loop-Depth Self-Drafting (K=1 -> K=3) on Sparse MoE",
-    metric: "Unlooped on 594B Small · 0.98x slowdown (WFD) on looped Mini",
-    plain: "First, Inkling-2-Small turned out to be 48 distinct layers (not looped). Second, even on looped Inkling-2-Mini, checking 3 draft words wakes up 20.2 experts per layer (2.53x memory traffic), breaking dense-model speedup claims.",
-    eng: "Verified Inkling-2-Small is 48 physical layers (R=1, DSpark-5). On looped Inkling-2-Mini (128E top-8), U(3)=20.2E (2.53x) breaks dense 3x LoopSpec/WFD claim (WFD=0.98x slowdown). Killed cleanly in wave5_unified_physics.py.",
-    links: [
-      { label: "Plain-English Write-up", path: "writeups/07-wave5-live-router-trim-and-tail-precision.md" },
-      { label: "Physics Model", path: "scripts/physics/wave5_unified_physics.py" }
-    ]
-  },
-  {
-    id: "EXP-045", cat: "kill", badge: "WAVE 5 KILL",
-    title: "Pinning Hot 594B Experts in Blackwell's 128 MB L2 Cache",
-    metric: "1 token pass = 1,643.5 MB (12.84x L2) · 4.37% max Zipf hit",
-    plain: "Sounds great until you check expert size: on a 594B model across 2 GPUs, each expert is 4.28 MB, so a single word streams 13x more weight data than the entire L2 cache can hold and flushes everything out before reuse.",
-    eng: "Inkling-2-Small B=1 pass = 1,643.5 MB/GPU (12.84x PRO6000 128 MB L2, 81.2x Spark L2). Pinning 100% of L2 holds 29/18,432 layer-experts (0.60 E/L) -> 4.37% MC Zipf hit (0.00% LRU). Hard kill.",
-    links: [
-      { label: "Plain-English Write-up", path: "writeups/07-wave5-live-router-trim-and-tail-precision.md" },
-      { label: "Physics Model", path: "scripts/physics/wave5_unified_physics.py" }
-    ]
-  },
-  {
-    id: "EXP-058", cat: "next", badge: "WAVE 6 TIER-1",
-    title: "Async Dual-Role 2x DGX Spark + 2x RTX PRO 6000 Serving",
-    metric: "1.85x faster 10-turn agent (119.5s -> 64.6s) · +9.6 pp pass@1",
-    plain: "Puts both local boxes to work without slowing either down: DGX Spark node A holds the whole 1M-token repo warm in Qwen4-35B and sends tight 4k–8k context packs, while DGX Spark node B prefetches read-only tools and runs background shadow pytest + diff reviews.",
-    eng: "1-Spark replica of Qwen4-35B-A3B Q4 (31.9 GB + 10–20 GB 1M KV) fits inside 128 GB UMA w/ 75 GB free. Commit-only prefetch keyed by (git_head, dirty_hash) + cgroup 16G CoW sandbox cuts 10-turn agent 119.5s->64.6s (C1) / 151.1s->87.2s (C3), pass@1 65.0%->74.6%.",
-    links: [{ label: "Plain-English Write-up", path: "writeups/08-wave6-dual-rig-and-grammar-pruning.md" }]
-  },
-  {
-    id: "EXP-055", cat: "next", badge: "WAVE 6 TIER-1",
-    title: "Pre-Layer-0 Incremental FSM/Grammar Speculative Pruning",
-    metric: "+65% JSON/tool · +25.6% blended (381 -> ~479 tok/s @ C3)",
-    plain: "Runs a 50-microsecond CPU grammar check (llguidance) over draft tokens strictly BEFORE Layer 0, killing illegal JSON/syntax tokens before they touch a single MoE expert — 100% lossless at all temperatures.",
-    eng: "Stacks llguidance bitmasking + prefix truncation before Layer 0 on top of EXP-031 SAM16 & EXP-047 Live-Router Trim (forkable FSM state + rollback to accepted cursor, varlen C3 packing). Killing 2 dead tokens cuts MoE HBM ~30% (0 distribution shift vs GaaD).",
-    links: [{ label: "Plain-English Write-up", path: "writeups/08-wave6-dual-rig-and-grammar-pruning.md" }]
-  },
-  {
-    id: "EXP-056", cat: "next", badge: "WAVE 6 PROBE",
-    title: "Block-AttnRes Circular-Loop Detector & 1-Sentence Rewind",
-    metric: "324 B/tok telemetry (<1 us) · ~1,260 wasted tokens saved/loop",
-    plain: "Watches Inkling-2-Small's built-in Block-AttnRes depth weights (1,365x smaller than full hidden states) to spot circular overthinking early and cleanly rewind one sentence using a tiny W+64 sliding-window buffer.",
-    eng: "Sentence-level CUSUM autocorrelation + early-block mass decay on B5–B7 AttnRes weights (162 FP16 scalars = 324 B/tok) + W+64=1088 SWA ring buffer (31.5 MB @ C3) + opener ban + 16-tok T=0.6 kick.",
-    links: [{ label: "Plain-English Write-up", path: "writeups/08-wave6-dual-rig-and-grammar-pruning.md" }]
-  },
-  {
-    id: "EXP-057", cat: "kill", badge: "WAVE 6 KILL",
-    title: "Zero-Retrain 16-Channel Dynamic down_proj Skipping",
-    metric: "~0% real gain · Killed by 5 independent physical walls",
-    plain: "Skipping near-zero SwiGLU channels inside down_proj sounded great on paper, but EXL3's Hadamard rotation smears channels across 128 elements (2.9e-39 skip rate), NVFP4 p^16 collapses to 0.0015%, and spec-decode batching finishes it off.",
-    eng: "5-wall hard kill: (1) EXL3 WHT128 0.5^128=2.9e-39; (2) NVFP4 block-16 p^16=0.0015% (0.42% even w/ rho=0.7 clustering); (3) spec-decode m_e union collapse; (4) K=64 FP4 MMA + dense TP2 AllReduce; (5) rare syntax fragility.",
-    links: [{ label: "Plain-English Write-up", path: "writeups/08-wave6-dual-rig-and-grammar-pruning.md" }]
-  },
-  {
-    id: "EXP-059", cat: "win", badge: "PROVEN GPU WIN",
-    title: "Triton Fused Cached-inv_rms Block-AttnRes + PreNorm + 2-GPU P2P",
-    metric: "10.1x–10.4x faster (61.8 -> 5.9 us, 0.00000 diff, 8.4 us P2P)",
-    plain: "Measured directly on real 2x RTX PRO 6000 silicon: caching the immutable scale on completed 6-layer AttnRes blocks and fusing residual mixing + RMSNorm into one Triton kernel ran over 10x faster with exact 0.00000 parity.",
-    eng: "Real sm_120 Triton kernel (M=8, H=4608): B=1 61.8->6.1 us (10.14x, diff=0.00000); B=6 61.7->5.9 us (10.42x); B=18 61.0->5.9 us (10.31x); real 2-GPU PCIe5 P2P copy 8.4 us.",
-    links: [
-      { label: "GPU Script", path: "scripts/exp061_059_046_sm120_silicon_bench.py" },
-      { label: "Raw GPU Log", path: "results/exp061_059_046_sm120_silicon.log" }
-    ]
-  },
-  {
-    id: "EXP-060", cat: "next", badge: "WAVE 7 PR-2",
-    title: "3-Stage cp.async EXL3 MoE + Zero-SMEM Warp-H_128 Epilogue",
-    metric: "-0.47 to -2.29 ms/step on live 2x PRO 6000 (bit-exact)",
-    plain: "Killed TMA and register INT8 down_proj quant (SwiGLU is already tiny and L2-hot), pivoting to 3-stage async loads + running the 128-point Hadamard transform straight in warp registers to cut 144 launches/step.",
-    eng: "48 KiB SMEM 3-stage cp.async + 7-stage __shfl_xor_sync H_128 epilogue (0 SMEM). Stacked EXP-059+060+062 lifts live 2x PRO 6000 to 182.8 (1x Sampled) / 280.8 (1x Code) / 440.8 (3x Code) tok/s.",
-    links: [
-      { label: "Plain-English Write-up", path: "writeups/09-blackwell-kernels-and-hmend-repair.md" },
-      { label: "PR Blueprint", path: "recipes/pr-blueprints-and-master-roadmap.md" }
-    ]
-  },
-  {
-    id: "EXP-061", cat: "win", badge: "PROVEN GPU WIN",
-    title: "SMEM-Strict 80 KiB Chunk-WY GDN + 30L Cold-L2 Native INT8 Decode",
-    metric: "1.78x–1.93x faster on real sm_120 (1,456 GB/s) · 100% 4k recall",
-    plain: "Verified hardware max_smem_optin = 101,376 B directly on RTX PRO 6000 (proving Hopper FLA 147 KiB crashes!) and benchmarked real 30-layer cold-L2 Triton GDN decode: Native INT8 ran up to 1.93x faster (1,456 GB/s = 98.3% GDDR7 ceiling!) while beating BF16 accuracy 2.07x.",
-    eng: "Real sm_120 Triton 30L cold-L2 bench: B=16 0.651->0.366 ms (1.78x), B=32 1.336->0.708 ms (1.89x), B=64 2.713->1.405 ms (1.93x, 1,456 GB/s). Paired w/ Chunk K=6 4,096-step sim: 100% recall, Rel L2 0.0402 vs BF16 0.0832.",
-    links: [
-      { label: "GPU Script", path: "scripts/exp061_059_046_sm120_silicon_bench.py" },
-      { label: "Raw GPU Log", path: "results/exp061_059_046_sm120_silicon.log" },
-      { label: "4k Sim Log", path: "results/wave7_8_simulations.txt" }
-    ]
-  },
-  {
-    id: "EXP-062", cat: "next", badge: "WAVE 7 PR-3",
-    title: "6-Bucket Single-Graph L0..L47 Persistent Indirect Verification Pool",
-    metric: "0 D2H planRows syncs · -0.65 ms/step under dynamic trim",
-    plain: "Uses a fixed-grid GPU work queue so EXP-047 Live-Router Trim and EXP-055 FSM Pruning can dynamically skip 20–40% of experts inside ONE captured CUDA graph with zero CPU-GPU sync stalls.",
-    eng: "6 static buckets {1,2,4,6,12,18} + fixed-grid 188/48-CTA atomicAdd tile cursor; zero padded expert reads; TP=2 lockstep BAR1 / IBGDA graph capture.",
-    links: [{ label: "PR Blueprint", path: "recipes/pr-blueprints-and-master-roadmap.md" }]
-  },
-  {
-    id: "EXP-152/208/147/207", cat: "win", badge: "WAVE-11 KV BREAKTHROUGH",
-    title: "JSSA Spectral Sparse Attn (96.3% vs 41.8% Quest), PolarRoPE 2.0b, PageGauge INT3 & SVD-VPage",
-    metric: "96.3% recall @ 5% KV · PolarRoPE 2.0b beats WHT2b · PageGauge INT3 -45.6% KL",
-    plain: "Closed-form rank-16 spectral indexing (JSSA) beat Quest page-64 2.3x at 5% KV budget; complex-plane PolarRoPE 2.0b K beat both INT2 (51x) and WHT2b with 100% Needle; PageGauge INT3 beat WHT3b without Hadamard rotation; and 1.59b SVD-VPage beat BF16 PPL at 100% Needle!",
-    eng: "Real Inkling-2-Mini BF16: EXP-152 JSSA r=16 96.3% vs Quest-pg64 41.8% top-10 recall @ 5% KV; EXP-208 PolarRoPE 2.0b K KL=0.00141, 100% Top-1 & Needle (beats WHT2b 0.00182); EXP-147 PageGauge INT3 KL 0.00157->0.00085 (-45.6%, 100% Needle); EXP-207 SVD-VPage r=16 (1.59b) PPL 1.8591, 100% Top-1 & Needle; EXP-211 NVFP4/NVFP4 KL=0.00081 beats FP8/FP8 0.00111.",
-    links: [
-      { label: "Write-up 14", path: "writeups/14-wave11-75-idea-blitz-and-kill-combos.md" },
-      { label: "75/75 Queue", path: "experiments/TESTING_QUEUE.md" },
-      { label: "Raw GPU Log", path: "results/wave11_batches2_to_5_60.log" }
-    ]
-  },
-  {
-    id: "EXP-179/178/181/191", cat: "win", badge: "WAVE-11 2B LATTICE",
-    title: "E8 Gosset 2.00b Lattice (-65.9% H-MSE), Per-Tile SeedHunt (-14.1%, 0% Cost) & SphereByte-7L",
-    metric: "E8 +4.68 dB SQNR @ 2.00b · SeedHunt -14.1% (0% runtime!) · Impedance -10.8%",
-    plain: "Packing 8 post-WHT weights into an 8D E8 sphere lattice slashed real Hessian MSE 65.9% (+4.68 dB SQNR) at exact 2.00 bpw; mining best-of-64 PRNG sign seeds per 128-row tile cut MSE 14.1% for literally zero inference cost; and 4D SphereByte-7L (-11.8%) & Impedance Permutation (-10.8%) both delivered clean 2b wins!",
-    eng: "Real L23.o_proj Hessian lab (base 2.00b WHT128 H-MSE=0.001092, SQNR=7.32 dB): EXP-179 E8 2.00b -> 0.000372 (-65.93%, 12.00 dB = +4.68 dB); EXP-178 SeedHunt-64/tile -> 0.000939 (-14.07%, 0% runtime); EXP-181 SphereByte-7L 4D -> 0.000963 (-11.84%); EXP-191 Impedance-Perm -> 0.000975 (-10.76%); EXP-185 NVFP4-Stitch r=16 -> -14.0% E2E KL.",
-    links: [
-      { label: "Write-up 14", path: "writeups/14-wave11-75-idea-blitz-and-kill-combos.md" },
-      { label: "Batch 3 Script", path: "scripts/exp177_191_alien_quant_15_gpu.py" },
-      { label: "Batch 3 JSON", path: "results/wave11_batch3_15.json" }
-    ]
-  },
-  {
-    id: "EXP-215/217/213/193/205", cat: "win", badge: "300 W SILICON & SPEC",
-    title: "Real 300 W CMOS-ZeroBoost (+14.4% TF), ClockSurge (+858 MHz), StaleAR-SWA & DIFF-MIRROR",
-    metric: "+135-172 MHz @ 300W · 579.5 TF burst · DIFF-MIRROR +94%..+154% · B=4 @ 1.05x",
-    plain: "Exact IEEE +0.0 FP8 zeros cut CMOS toggle watts on RTX PRO 6000 (+172 MHz & +14.4% TFLOPS at 300 W), 2–15 ms duty bursts surged +858 MHz (579.5 TFLOPS), deferring 25% of SWA All-Reduces held 100% Needle, DIFF-MIRROR doubled file-edit drafting (+94%..+154% bit-exact), and B=4 parallel reasoning cost only 1.05x B=1!",
-    eng: "Real sm_120 300W: EXP-215 0%->70%->90% FP8 zeros: 487.7->545.2->558.1 TF (1365->1500->1537 MHz); EXP-217 2-5ms burst 523.3->579.5 TF (1497->2355 MHz); EXP-213 StaleAR-SWA g=1.5 KL=0.00199, 100% Needle; EXP-214 Interleaved KV +10.1%; EXP-193 DIFF-MIRROR +94.4% (Inkling tok) / +154.2% @ K<=16; EXP-194 HIVE-TRIE +39.5%/+170.9%; EXP-201/203/195 Shadow drafts 90.6%/98.3%/97.6%; EXP-205 B=4/B=1=1.05x.",
-    links: [
-      { label: "Write-up 14", path: "writeups/14-wave11-75-idea-blitz-and-kill-combos.md" },
-      { label: "75/75 Queue", path: "experiments/TESTING_QUEUE.md" },
-      { label: "Raw GPU Log", path: "results/wave11_batches2_to_5_60.log" }
-    ]
-  },
-  {
-    id: "EXP-148..221", cat: "kill", badge: "33 WAVE-11 KILLS",
-    title: "Wave-11 Batches 1, 3, 4 & 5 Honest Kills: CentroidDelta (0.8%), Guillotine (0.516) & rANS (3.14b)",
-    metric: "33 more dead ends killed cleanly on real silicon (42 total kills across 75 ideas)",
-    plain: "Testing 75 wild ideas fast means killing the misses cleanly: MoE experts are >99% orthogonal (0.8% shared R^2), WHT128 already Gaussianizes weights completely (skew -0.0003), early L/3 verify-guillotine was a coin flip (0.516 AUROC), GDDR7 hardware already beats coprime strides, and 4b KV entropy (3.14b) is too flat for rANS.",
-    eng: "33 clean kills across Batches 1, 3, 4, 5: EXP-148 (rho -0.32), 149 (QJL 2x worse than WHT3), 151 (AATC 0.00267), 153 (ResComp -654%), 154 (matrix GHA +0.2%), 155, 156 (+1.1%), 157 (+0.0), 158 (1.41), 161 (+5.3%), 177 (0.8% R^2), 180 (-42%), 182 (+0.1%), 183 (+0.7%), 184 (-57k%), 186 (0.1%), 187 (-1.9%), 188 (-25%), 189 (-95%), 190 (+0.0% vs LDLQ), 196, 199 (-0.07), 202 (76%), 204 (0.516), 206 (0.406), 209, 210, 212 (0.527), 216, 219 (47.6%), 220, 221 (3.144b).",
-    links: [
-      { label: "Write-up 14", path: "writeups/14-wave11-75-idea-blitz-and-kill-combos.md" },
-      { label: "75/75 Queue", path: "experiments/TESTING_QUEUE.md" },
-      { label: "Raw GPU Log", path: "results/wave11_batches2_to_5_60.log" }
-    ]
-  },
-  {
-    id: "EXP-162/165", cat: "win", badge: "ZOMBIE-SYNERGY WIN",
-    title: "4x Interior SWA Shrink (W=256+S64) & 1.75b Kill+Kill Needle-Triad Global KV",
-    metric: "4x SWA cut @ 100% Top-1 & Needle · 1.75b KV BEATS uniform 2.0b on every metric!",
-    plain: "Shrinking interior SWA windows 4x (1024 -> 256) with 64 sinks kept 100% Top-1 and 100% 2-hop Needle (even 8x W=128 held 100%!). And combining two previously killed KV ideas (EXP-132 V-Norm + EXP-134 Q-sharpen) split by head sensitivity literally beat uniform 2.0b KV on KL, Top-1, and Needle at 1.75 bpw — unlocking 1M context on 2x DGX Sparks!",
-    eng: "Real Inkling-2-Mini BF16: EXP-162 sanity W=16 KL=0.04997 (non-noop); W=256 S=64 KL=0.000627, 100.00% Top-1, 100% Needle (0.00899). EXP-165 Needle-Triad 1.75b (EXP-132 Low-LOHQ + EXP-134 b=+0.06 High-LOHQ + EXP-127 RoPE): KL=0.001789, 100.00% Top-1, 100% Needle (0.01622) vs uni-2.0b KL=0.001819, 99.65%, 95.0% Needle.",
-    links: [
-      { label: "Testing Queue", path: "experiments/TESTING_QUEUE.md" },
-      { label: "PR Blueprints", path: "recipes/wave11_tensorfold_pr_blueprints.md" },
-      { label: "Raw GPU Log", path: "results/wave11_zombie15.log" }
-    ]
-  },
-  {
-    id: "EXP-171/174", cat: "win", badge: "100% BIT-EXACT WIN",
-    title: "64-Bit Popcount Jaccard MoE Tile-Pack (-18.8% Experts) & Pure-CPU FSM-StackStem-SAM",
-    metric: "U_tile 28.54 -> 23.17 (-18.8%, vanilla routing!) · +10.0% pure-CPU SAM hits",
-    plain: "Rescued killed EXP-114 by replacing 1D sort with 64-bit Popcount Jaccard tile packing: cuts unique MoE experts per 8-token tile by 18.8% with zero output change and zero FREE_RIDE conflict! And gating killed EXP-123/124 strictly as pure-CPU copy_first fallbacks jumped close-tag precision from 4% -> 66.7% with 0 lost SAM hits.",
-    eng: "EXP-171 64-bit bitmask-popcount greedy M=8 tile-pack on vanilla routing (NO Gravity -> zero FREE_RIDE conflict): U_tile 28.54->23.17 (-18.8%, 100% bit-exact). EXP-174 pure-CPU copy_first fallback: 0 lost raw SAM hits (110 kept), STACK-CLOSE 4.0%->66.7%, +10.0% additive draft hits, 0 GPU sync.",
-    links: [
-      { label: "Testing Queue", path: "experiments/TESTING_QUEUE.md" },
-      { label: "PR Blueprints", path: "recipes/wave11_tensorfold_pr_blueprints.md" },
-      { label: "Raw GPU Log", path: "results/wave11_zombie15.log" }
-    ]
-  },
-  {
-    id: "EXP-168/169A", cat: "win", badge: "ZOMBIE-SYNERGY WIN",
-    title: "CodePulse-Escalate-V2 (82.6% 2b Errors @ 5%) & Margin-Gated Zero-Regression Delta",
-    metric: "82.6% 2b Top-1 errors caught @ 5% (95.7% @ 10%) · Regressions 38 -> 0",
-    plain: "Re-triggering killed EXP-144 with zero-FLOP p1-p2 margin caught 82.6% of all 2-bit Top-1 flips at just a 5% escalation budget (95.7% at 10%!), and margin-gating killed EXP-080 dropped regressions from 38 all the way down to zero.",
-    eng: "EXP-168 expanded 8-task 2b WHT128 eval: p1-p2 margin top-5% eliminates 82.6% Top-1 errors (vs 65.2% entropy; 95.7% @ 10%; 0-VRAM Super-K k=16 retry killed at -13%). EXP-169A margin-gated delta2 (<0.25, cnt>=2): regressions 38->0, rejections 39->37 (-5.1%).",
-    links: [
-      { label: "Testing Queue", path: "experiments/TESTING_QUEUE.md" },
-      { label: "Raw GPU Log", path: "results/wave11_zombie15.log" }
-    ]
-  },
-  {
-    id: "EXP-077/079/081/083", cat: "kill", badge: "LIVE TENSORFOLD KILL",
-    title: "Live sm_120 TensorFold Gate Kills: BUCKSTOP, SPLICE-GATE, PHOENIX & Expert-Gravity",
-    metric: "Live C++/Zig gate: -2.3% to -8.2% (DSpark sync + FREE_RIDE anti-synergy)",
-    plain: "Always test offline wins inside the real C++/Zig engine! Live sm_120 TensorFold proved DSpark is a 1-pass parallel 7-mask drafter, copy_first already skips DSpark on winning streaks, chances_on/held() adds a 0.4–0.7 ms CPU-GPU sync stall, and Gravity fights FREE_RIDE by keeping singletons alive.",
-    eng: "Live 594B TensorFold hardware gate (0 spills): EXP-079 BUCKSTOP (-2.7%..-3.7% JSON), EXP-081 SPLICE-GATE (-6.8%..-8.2%), EXP-083 PHOENIX (-2.3%..-4.1%, TreesNotBuilt + held() sync), EXP-077 Gravity (-2.9%..-6.3% DEC_GEO, S1 -15.6% due to FREE_RIDE anti-synergy). Filtered all future ideas strictly for zero-sync & FREE_RIDE safety.",
-    links: [{ label: "Experiment Archive", path: "experiments/README.md" }]
-  },
-  {
-    id: "EXP-163..176", cat: "kill", badge: "9 ZOMBIE KILLS",
-    title: "Zombie-Synergy Traps Caught: SURE + w^1.3 Double-Damping Collision & Held-Out Procrustes",
-    metric: "SURE + w^1.3 collided (+7.8% -> -2.1%!) · Procrustes R^2 fell 0.70 -> 0.315",
-    plain: "Testing combinations caught huge traps before writing CUDA: stacking SwiGLU-SURE (+7.8%) with Router-Power w^1.3 actually hurt (-2.1%) by over-damping the MoE branch (pick ONE, never both!), dynamic 54 MB L2 expert pinning was flat (-0.6%), and uniform 2.0b beat 2.25/1.75b splits cleanly.",
-    eng: "9 honest Zombie-Synergy kills: EXP-163 SURE+w^1.3 collision (+7.8% -> -2.1%); EXP-166 GhostPin-L2 -0.6% (L2-Pin is strictly for small static weights); EXP-164 lost Top-1 vs EXP-139; EXP-167 uni-2.0b beat 2.25/1.75b (-9.3%/-1.6%); EXP-175 held-out R^2 dropped 0.70->0.315; EXP-176 pure EXP-069 beat every alpha!=0; EXP-170/172/173 missed gates.",
-    links: [
-      { label: "Testing Queue", path: "experiments/TESTING_QUEUE.md" },
-      { label: "Raw GPU Log", path: "results/wave11_zombie15.log" }
-    ]
-  },
-  {
-    id: "EXP-141/142/139", cat: "win", badge: "50-BLITZ TIER-S WIN",
-    title: "128 MB L2 Persistence Pinning (+70.9%), 300 W FP8 WattCurve (2.02x) & LAPR-AR (2.70x Spark RoCE)",
-    metric: "+70.9% hot GEMV (bit-exact) · 2.02x rows/s/W · 2.70x RoCE cut (100% Top-1)",
-    plain: "Pinning ~50 MB of hot routers/norms in Blackwell's 128 MB L2 sped hot GEMV up +70.9% (2,065 GB/s) with just +0.04% cold penalty. Sweeping FP8 prefill rows proved M=4096/8192 delivers 1.43x–2.02x more work per watt than M=2048 at 300 W, and layer-adaptive LAPR-AR cut Spark RoCE traffic 2.70x at 100% Top-1 & Needle!",
-    eng: "Real sm_120 RTX PRO 6000: EXP-141 cudaStreamAttrAccessPolicyWindow 0.0416->0.0244 ms (+70.9%, 2065.1 GB/s, +0.04% cold); EXP-142 FP8 _scaled_mm M=2048 8,067 -> M=4096 11,510 (+42.7%) -> M=8192 16,304 rows/s/W (307.5 TF @ 160.6 W); EXP-139 LAPR-AR 5.93 bpe (2.70x wire cut), KL=0.00142, 100% Top-1 & 2-hop Needle.",
-    links: [
-      { label: "Write-up 13", path: "writeups/13-50-idea-real-gpu-blitz.md" },
-      { label: "Suite C Script", path: "scripts/exp137_146_systems_300w_moonshots_10_gpu.py" },
-      { label: "Suite C JSON", path: "results/blitz50_suiteC.json" }
-    ]
-  },
-  {
-    id: "EXP-122/120/126", cat: "win", badge: "100% BIT-EXACT WIN",
-    title: "SCHEMA-CLONE JSON Arrays (+70.6%), TYPED-SAM6 (100% Prec) & HORIZON-EMA (+3.02%)",
-    metric: "JSON arrays 2.86 -> 4.88 tok/step · 469 extra toks @ 100% prec · +3.02% over BUCKSTOP",
-    plain: "Auto-cloning repeated JSON object keys inside arrays lifted Patch 0094's JSON drafting +70.6% with zero output change, symbol-typed suffix matching fixed EXP-082 with 100% precision across 469 extra tokens, and EMA horizon smoothing stacked another +3.02% on top of BUCKSTOP — all universal across LLMs!",
-    eng: "Live 594B traces + Inkling-2-Mini: EXP-122 SCHEMA-CLONE 2.86->4.88 (+2.02 tok/step, +70.6%); EXP-120 TYPED-SAM6 +469 matched tokens @ 100.0% precision; EXP-126 HORIZON-EMA +3.02% stacked over EXP-079 BUCKSTOP. All 100% bit-exact.",
-    links: [
-      { label: "Write-up 13", path: "writeups/13-50-idea-real-gpu-blitz.md" },
-      { label: "Suite B Script", path: "scripts/exp117_136_spec_and_kv_20_gpu.py" },
-      { label: "Raw GPU Log", path: "results/blitz50_suiteA_and_B.log" }
-    ]
-  },
-  {
-    id: "EXP-127/136/107/111/113", cat: "win", badge: "50-BLITZ UNIVERSAL WIN",
-    title: "RoPE Freq-Band KV (2.48x Needle), Pre-RoPE (2.11x), Ghost-Router (94.7%) & Zero-BW 2b Repair",
-    metric: "2.48x lower Needle KL · 94.7% Recall@16 · -13.6% KL (w^1.3) & -12.2% P99 (0% BW)",
-    plain: "High-frequency RoPE dimensions carry the long-context needle signal (3b high / 1.5b low slashed Needle KL 2.48x), quantizing K pre-RoPE is 2.11x cleaner, 1-layer-ahead Ghost-Router predicts 94.7% of next-layer experts, and two zero-bandwidth 2b MoE math fixes cut KL -13.6% and worst-1% spikes -12.2%!",
-    eng: "Real Inkling-2-Mini GPU proofs: EXP-127 hi3.0_lo1.5 NeedleKL 0.01946->0.00785 (2.48x, 100%); EXP-136 Pre-RoPE KL 0.00392 vs 0.00826 (2.11x); EXP-107 Ghost-Router R@8=80.2%/R@12=91.1%/R@16=94.7%; EXP-111 2b w^1.3 -13.6% KL; EXP-113 Rogue Firewall c=3 -7.0% KL & -12.2% P99_KL; EXP-106 AttnGate-Cal -4.9% KL; EXP-146 CodePulse margin 0.9578 AUROC.",
-    links: [
-      { label: "Write-up 13", path: "writeups/13-50-idea-real-gpu-blitz.md" },
-      { label: "Suite A Script", path: "scripts/exp097_116_quant_and_moe_20_gpu.py" },
-      { label: "Raw GPU Log", path: "results/blitz50_suiteA_and_B.log" }
-    ]
-  },
-  {
-    id: "EXP-097..145", cat: "kill", badge: "32 HONEST GPU KILLS",
-    title: "50-Idea Blitz Honest Kills: Winsor (-308%), TriTilt, Twin-Folding (0.0027), Shallow-Hop & CoAct-EP",
-    metric: "32 dead ends killed fast on real weights (plus EXP-129 flagged Inconclusive)",
-    plain: "Testing 50 wild ideas means killing most of them fast! SwiGLU soft-capping blew error 4x (spikes are real signal), Inkling-2 has zero redundant twin experts (max cosine 0.0027!), early-exit drafting topped out at 61.8%, min_p wrecked T=0.7 KL 22x, and WHT128 beat WHT256/DCT/Haar cleanly.",
-    eng: "32 GPU kills across Suites A/B/C: Quant (EXP-097 TriTilt -32%, 098 Winsor -308%, 099 TempCal -0.8%, 100 RMSFloor -58%, 101 KurtRank -15%, 102 Dither -61%, 103 WHT256 -1.3%, 104 HardRestore, 105 ResClamp, 137 RichQuant -1077%, 138 TriLens 5x); MoE (108 TaperK, 109 Lexical 0.253, 110 Attn-Disp inverted beat test, 112 CosVel, 114 MicroSort, 115 Twin cos=0.0027, 145 CoAct-EP 4.9%); Spec/KV (117-119, 121, 123-125, 128, 132, 134, 135 Sink 0.2%, 140, 143, 144). EXP-129 flagged Inconclusive.",
-    links: [
-      { label: "Write-up 13", path: "writeups/13-50-idea-real-gpu-blitz.md" },
-      { label: "Log A+B", path: "results/blitz50_suiteA_and_B.log" },
-      { label: "Suite C JSON", path: "results/blitz50_suiteC.json" }
-    ]
-  },
-  {
-    id: "EXP-079..088", cat: "win", badge: "100% BIT-EXACT WIN",
-    title: "Wild Spec-Decode Stack: BUCKSTOP, SPLICE-GATE, PHOENIX-CACHE & TRUST-SPRINT",
-    metric: "+26.4% Spark / +26.2% PRO 6000 · 88.8% SAM16 catch · 0.0% rollback",
-    plain: "Tested on 2,114 live 594B code & JSON tokens: smart bucket stopping (+26.4%), 1-pass drafter audit over SAM16 spans (88.8% early rejects caught, 1.4% false veto), 86.3% rejection shift-salvage, and N=32 high-confidence sprints with 0% rollbacks — all 100% bit-exact!",
-    eng: "Real 594B traces + Inkling-2-Mini drafter (90.0% step-1): BUCKSTOP +26.2% sm_120 / +26.4% sm_121; SPLICE-GATE 88.8% catch / 1.4% false veto (819 events); PHOENIX 86.3% >=2-tok shift-salvage; TRUST-SPRINT 37.1% share, 14.5 len, 0.0% rollback @16+; GRACE-SHADOW 1.42x Spark ARM SAM16.",
-    links: [
-      { label: "Write-up 12", path: "writeups/12-23-wild-ideas-inkling2-blitz.md" },
-      { label: "Suite 2 Script", path: "scripts/exp079_092_spark_spec_longctx_gpu.py" },
-      { label: "Raw GPU Log", path: "results/suite2_spark_spec_longctx.log" }
-    ]
-  },
-  {
-    id: "EXP-085/086", cat: "win", badge: "PROVEN SPARK WIN",
-    title: "WHT32 No-EF 2.51x RoCE All-Reduce & 1.688b Head-Adaptive 1M Spark KV",
-    metric: "-132 ms/4k Spark chunk (100% Top-1) · 1.688b KV beats 2.0b 1.39x on Needle",
-    plain: "WHT32 2-step FP8/INT4 All-Reduce cuts 2x DGX Spark RoCE wire 2.51x with 100% Top-1 and 100% 2-hop Needle (while cross-layer Error-Feedback hurt 46x and was killed!). And because Global KV heads vary 111x in sensitivity, a 1.688b adaptive profile unlocks 1M context on Sparks while beating uniform 2.0b on 2-hop Needle!",
-    eng: "Exact 2-step RS+AG on Inkling-2-Mini: WHT32 FP8 KL=0.00063, Hybrid FP8/INT4 KL=0.00123 (100% Top-1 & 2-hop Needle; EF killed at 4.4x-46x worse). LOHQ 32 Global heads: 111.1x spread; 1.688b Profile A KL=0.00380, Top1=100%, 2-hop NeedleKL=0.01400 vs 0.01946 uniform 2.0b.",
-    links: [
-      { label: "Write-up 12", path: "writeups/12-23-wild-ideas-inkling2-blitz.md" },
-      { label: "Raw GPU Log", path: "results/suite2_spark_spec_longctx.log" }
-    ]
-  },
-  {
-    id: "EXP-074/076/077", cat: "win", badge: "PROVEN GPU WIN",
-    title: "SwiGLU-SURE (-15.9% KL), Spill-Budgeted Super-K & Causal Expert-Gravity",
-    metric: "0% BW 2b repair (-15.9% KL) · Faster Super-K · U(8) -26.7% w/ better PPL",
-    plain: "4 fused SwiGLU instructions kill dead-neuron 2-bit noise (-15.9% KL, 0% extra bytes); elastic k in {4,8,12} beats flat k=8 even when running faster (k=7.42, 97.44% Top-1); and causal router gravity cuts unique experts -26.7% while improving PPL!",
-    eng: "Real 2b WHT128 Inkling-2-Mini: SwiGLU-SURE c=0.05 KL 0.0456->0.0384 (-15.9%); Super-K iso-8.27 -14.2% KL, fast k=7.42 -5.6% KL & 97.44% Top-1; Causal Gravity gamma=0.15 U(4) 20.0->15.36 (-23.2%), U(8) 29.6->21.7 (-26.7%), PPL 2.0523->2.0506.",
-    links: [
-      { label: "Write-up 12", path: "writeups/12-23-wild-ideas-inkling2-blitz.md" },
-      { label: "Suite 1 Script", path: "scripts/exp073_078_093_095_wild_moe_quant_gpu.py" },
-      { label: "Raw GPU Log", path: "results/suite1_wild_moe_quant.log" }
-    ]
-  },
-  {
-    id: "EXP-069", cat: "win", badge: "PROVEN GPU WIN",
-    title: "Anchor-Protected Non-Uniform Prefill MoE Skip (Patch 0097 Candidate)",
-    metric: "-54.7% KL @ iso-35% · 24.8% model skip @ 100% Needle",
-    plain: "Uniform 40% prefill MoE skipping broke because every 6th layer is a Global-Attention + Block-AttnRes boundary (L17 spiked 8.7x KL). Keeping those boundary layers at 0% cut error in half and unlocked +41.7% more skipped work than Patch 0096 with 100% needle accuracy.",
-    eng: "Real Inkling-2-Mini BF16 GPU proof: L17 Global+AttnRes KL=0.01428 (8.7x SWA). Global-Prot iso-35% KL 0.12694->0.05748 (-54.7%), Top1 97.93%, Needle 100%; Tier-A expanded SWA skips 24.8% of full model (+41.7% vs P0096) at Top1 95.24% & 3.58x better Needle KL (0.01312). 069b peak guard honestly KILLED (Needle KL 12.6x worse).",
-    links: [
-      { label: "Write-up 11", path: "writeups/11-qwen4-day0-and-anchor-protected-prefill.md" },
-      { label: "GPU Script", path: "scripts/exp069_exp042v2_nonuniform_skip_gpu.py" },
-      { label: "Raw GPU Log", path: "results/exp069_nonuniform_skip.log" }
-    ]
-  },
-  {
-    id: "EXP-054/072a", cat: "win", badge: "PROVEN DAY-0 QWEN4",
-    title: "Real-Weights Qwen4-35B-A3B Dense-FP8 & Full-GDN NVFP4 (arXiv:2609.04098)",
-    metric: "-1.75 GB/tok @ 99.30% Top-1 · ALL 30 GDN NVFP4 @ 99.06%",
-    plain: "Official Qwen4-35B-A3B-FP8 leaves 412 dense projections (6.54 GB) in uncompressed BF16. Quantizing them to FP8 cuts 1.75 GB/tok with near-zero drift, and pushing all 30 GDN layers to 4-bit NVFP4 still holds 99.06% Top-1 while doubling Blackwell GDN Tensor Core peak.",
-    eng: "Real Qwen/Qwen4-35B-A3B-FP8 (2x PRO 6000, transformers 5.27): Arm A Dense-FP8 (lm_head BF16) PPL 1.33255 vs 1.33183 oracle, KL=0.00526, Top1=99.30%; Arm C EXP-072a (90 GDN projs = 1.007B -> NVFP4 E2M1 blk-16) KL=0.00708, Top1=99.06%, NeedleKL=0.01478.",
-    links: [
-      { label: "Write-up 11", path: "writeups/11-qwen4-day0-and-anchor-protected-prefill.md" },
-      { label: "GPU Script", path: "scripts/exp054_061_qwen4_35b_real_gpu.py" },
-      { label: "Raw GPU Log", path: "results/exp054_072a_061b_qwen4.log" }
-    ]
-  },
-  {
-    id: "EXP-072b/061b", cat: "win", badge: "PROVEN DAY-0 QWEN4",
-    title: "Qwen4 Live CUDA-Graph 4-Stream HC Fusion (7–9x) & Real 30L INT8 GDN State",
-    metric: "7.05x–9.03x in-graph (-1.97 ms/tok) · L0-FP32+29L INT8 beats BF16",
-    plain: "Unlike 8-layer Block-AttnRes (EXP-059, killed under live CUDA-Graph), Qwen4's 80 4-stream Hyper-Connection blocks burn 1.6–2.2 ms/tok even inside a captured graph — fusing them saves up to 1.97 ms/tok. On live 30-layer GDN states, keeping just Layer 0 in FP32 and 29 layers in INT8 beats BF16 at half the memory.",
-    eng: "Real sm_120 CUDA-Graph (80 HC blocks, D=2048): B=1 1605->227.8 us (7.05x, -1.377 ms), B=16 2209.5->244.7 us (9.03x, -1.965 ms). Real 30L Qwen4 DynamicCache GDN (32x128x128): L0-FP32+29L INT8 KL=0.00345 & NeedleKL=0.00824 (2.13x better than BF16 0.01750); Chunk K=6 INT8 KL=0.00338 (beats BF16 0.00351 & FP8 0.00386).",
-    links: [
-      { label: "Write-up 11", path: "writeups/11-qwen4-day0-and-anchor-protected-prefill.md" },
-      { label: "HC Graph Script", path: "scripts/exp072b_qwen4_hc_cudagraph_sm120.py" },
-      { label: "HC Graph Log", path: "results/exp072b_hc_cudagraph.log" }
-    ]
-  },
-  {
-    id: "EXP-063", cat: "win", badge: "PROVEN GPU WIN",
-    title: "H-Mend Tail-6/8: Activation-Weighted Cholesky-SVD EXL3 Repair",
-    metric: "-21.5% KL vs 2b Base · -14.8% vs Unweighted SVD (Real Weights!)",
-    plain: "Tested on real Inkling-2-Mini 2-bit WHT128 weights: adding a tiny FP8 rank-16 Cholesky-SVD repair patch strictly to the final 6 layers cut held-out error 2.6x more than unweighted SVD — and Tail-8 needs only 0.26 GiB/GPU.",
-    eng: "Real Inkling-2-Mini BF16 GPU test (L18-23, patched=500, cold_skipped=268): Base 2b KL=0.00195, Unweighted SVD KL=0.00179 (-8.2%), H-Mend FP8 r=16 KL=0.00153 (-21.5% vs Base, -14.8% vs USVD, PPL 1.2977). Tail-8 on 594B = 0.26 GiB/GPU.",
-    links: [
-      { label: "GPU Script", path: "scripts/exp063_038_042_inkling2_mini_gpu.py" },
-      { label: "Raw GPU Log", path: "results/exp063_038_042_inkling2_mini.log" }
-    ]
-  },
-  {
-    id: "EXP-064", cat: "next", badge: "WAVE 7 DUAL-RIG",
-    title: "ByteFork: Sparse Cross-Family UTF-8 Logit Fusion (Mode B Only)",
-    metric: "+4.1% Sampled / +7.8% Code overhead · 0 GB extra PRO 6000 VRAM",
-    plain: "Killed co-residency on 2x PRO 6000 (would OOM 1M context); in Dual-Rig Mode B, Qwen4-35B on DGX Spark only steps in on the 2.5% uncertain 2-bit fork tokens to break close math/code ties.",
-    eng: "UTF-8 Byte-Prefix Marginalization + SAFE sharpening gated on H_Ink>tau & H_Qwen<0.55*H_Ink; Mode A KILLED (201.5>192 GiB); Mode B (Qwen4 Q4 on Spark over 1 GbE) preserves 3x 1M INT4 KV.",
-    links: [{ label: "Plain-English Write-up", path: "writeups/10-cortexscrub-and-2026-architecture-map.md" }]
-  },
-  {
-    id: "EXP-065", cat: "next", badge: "WAVE 9 PROTOTYPE PASS",
-    title: "CortexScrub: DeltaNet State Rewind & SWA-1024-Safe Global KV Excision",
-    metric: "0.0 exact rewind · Fixes 40-layer SWA-1024 overwrite bug",
-    plain: "Erases verified dead-end branches so wrong math/code stops poisoning future turns — faster than baseline! Caught and fixed the subtle bug where a 2,000-token dead end overwrites all 40 SWA-1024 layers on Inkling-2-Small.",
-    eng: "Executable proof (0.069s): Qwen4 GDN rewind restores 0.9994 anchor recall (from -0.1020 poisoned, max_abs_diff==0.0); Inkling 40 MiB INT4 SWA-1024 DDR5 snapshot (0 GiB VRAM, 0.70 ms restore) fixes 0/500 global-only overwrite.",
-    links: [
-      { label: "Plain-English Write-up", path: "writeups/10-cortexscrub-and-2026-architecture-map.md" },
-      { label: "Runnable Prototype", path: "scripts/exp065_cortexscrub_and_pivotcheck.py" }
-    ]
-  },
-  {
-    id: "EXP-066", cat: "next", badge: "WAVE 9 PROTOTYPE PASS",
-    title: "PivotCheck: Mid-Trace Counterfactual Forking + Complementary Verification",
-    metric: "1.30x live avg wall-clock (vs 1.85x BoN-3) · Defeats sycophancy",
-    plain: "Replaces refuted 'Wait' budget forcing by forking two counterfactual branches from the single most uncertain reasoning boundary (sharing CortexScrub's checkpoint) and verifying both the answer and its logical opposite.",
-    eng: "Exact expansion_utility rejects 10/10 formatting traps; complementary scorer S(ans) vs ~S(ans) beats naive P(S) on sycophancy traps; live 2x PRO 6000 avg wall-clock 1.30x (45% trigger) vs 1.85x Parallel BoN-3.",
-    links: [
-      { label: "Plain-English Write-up", path: "writeups/10-cortexscrub-and-2026-architecture-map.md" },
-      { label: "Runnable Prototype", path: "scripts/exp065_cortexscrub_and_pivotcheck.py" }
-    ]
-  },
-  {
-    id: "EXP-067", cat: "next", badge: "WAVE 7 PR-Q3",
-    title: "DFlash2 Target-FP4-KV Decoupling + DFly2 Zero-KV Loader + HC-Safe Taps",
-    metric: "Restores 8 GiB 1M NVFP4 KV alongside 435+ tok/s DFlash2",
-    plain: "Fixes SGLang's bug where enabling DFlash2 kicks Qwen4-35B off compressed 4-bit KV back to bulky BF16, pairs with @winjw7's HC-tap fix (18% -> 55–73% accept), and wires DFly2 into EXP-047 Live-Router Trim.",
-    eng: "Splits DFlash2 (own draft K/V projections: decouple target nvfp4/SealKV from <1 GiB fp8/bf16 draft KV) from DFly2 (trained direct target-KV + sparse-index reader for DS-V4.1-Flash & GLM-5.3-Flash).",
-    links: [
-      { label: "Plain-English Write-up", path: "writeups/10-cortexscrub-and-2026-architecture-map.md" },
-      { label: "PR Blueprint", path: "recipes/pr-blueprints-and-master-roadmap.md" }
-    ]
-  }
-];
+function applyModeButtons() {
+  document.querySelectorAll(".mode-btn").forEach(b => {
+    b.classList.toggle("active", b.dataset.mode === currentMode);
+  });
+}
 
 function renderAll() {
-  // Lead & win card descriptions
-  const lead = document.getElementById("speed-lead");
-  lead.textContent = currentMode === "plain"
-    ? "Running a 594-billion-parameter model locally on two 300 W workstation GPUs and two DGX Sparks. With Patches 0087-0095-v2 live, 2x RTX PRO 6000 hits 414.6 tok/s on 3x coding, 525-565 tok/s on JSON tool calls (100% bit-exact), and 8,660 tok/s 32k prefill inside 1M context (-4.48 GiB VRAM freed), while 2x DGX Sparks doubled to 512K context and hit 101.7 tok/s C3 (100% Code / 90% Math on both)."
-    : "Live TensorFold serving state for 594B Inkling-2-Small (Patches 0087-0095-v2): 2x RTX PRO 6000 sm_120 (2.15 bpw EXL3, 182.3 GiB VRAM, 1M 2.25b Anchor2 KV, 300.00 W/GPU cap: C3 414.6, DEC_GEO 267.1, JSON 525-565, PF32k 8,660, 114.4 GB/s P2P+DMA) + 2x DGX Spark sm_121 (2.55 bpw, 512K KV, DEC_GEO 72.7, C3 101.7, JSON 106.4). Both 100% Code (5/5), 90% Math (9/10), 135k Needle PASS.";
+  if (!DATA) return;
+  const m = DATA.meta;
+  document.getElementById("hdr-counts").textContent =
+    `${m.indexed_catalog_count} receipts (${m.live_shipped_count} live · ${m.proven_win_count} wins · ${m.honest_kill_count} kills · ${m.ready_next_count} next)`;
+  document.getElementById("cnt-ledger").textContent = m.indexed_catalog_count;
+  document.getElementById("cnt-deep").textContent = m.featured_count;
+  document.getElementById("cnt-patches").textContent = DATA.patches.length;
 
-  document.querySelectorAll(".wdesc[data-plain]").forEach(el => {
-    el.textContent = currentMode === "plain" ? el.dataset.plain : el.dataset.eng;
-  });
+  const kpis = [
+    { cls: "win-top", lbl: "2x PRO 6000 Agentic GEO_ALL", val: "368.8 tok/s", sub: "Patch 0098 DIFF-MIRROR (+9.66% · diff_zig 372.5)" },
+    { cls: "win-top", lbl: "2x PRO 6000 JSON / 3x Batch", val: "545 / 414.6", sub: "9,335 PF16k · 1M KV · 100% Code · 90% Math" },
+    { cls: "", lbl: "2x DGX Spark (spark-r9)", val: "105.2 pk C3", sub: "109.4 GEO_JSON · 2,673 PF16k · 512K ctx (2x stock)" },
+    { cls: "kill-top", lbl: "Indexed Receipts / Honest Kills", val: `${m.indexed_catalog_count} / ${m.honest_kill_count}`, sub: `${m.live_shipped_count} shipped live · ${m.proven_win_count} wins · PR #6088 self-killed` }
+  ];
+  document.getElementById("kpi-strip").innerHTML = kpis.map(k => `
+    <div class="kpi ${k.cls}">
+      <div class="kpi-lbl">${esc(k.lbl)}</div>
+      <div class="kpi-val">${esc(k.val)}</div>
+      <div class="kpi-sub">${esc(k.sub)}</div>
+    </div>
+  `).join("");
+
+  document.getElementById("speed-lead").textContent = currentMode === "plain"
+    ? "Running 594B Inkling-2-Small locally on two 300 W RTX PRO 6000 GPUs (Patches 0001–0098) and two DGX Sparks (spark-r9). Patch 0098 DIFF-MIRROR lifted diff_patch +49.7% (338.0 avg, 372.5 Zig) and 8-task GEO_ALL to 368.8 tok/s with zero CUDA changes and lossless verification, while 2x DGX Sparks hit 109.4 GEO_JSON and 105.2 peak C3 at 512K context."
+    : "Live TensorFold clusters: 2x RTX PRO 6000 sm_120 (2.15 bpw EXL3, 1M 2.25b Anchor2 KV, 300 W/GPU, 98/98 patches): GEO_ALL 368.8 (+9.66%), GEO_RAW 360.0 (+21.4%), diff_patch 338.0 (+49.7%), JSON 525-565, C3 414.6, PF16k 9,335, PF32k 9,724. 2x DGX Spark sm_121 (2.55 bpw, 512K KV, spark-r9): DEC_GEO 71.15-72.7, C3 100.6/105.2 pk, GEO_JSON 109.4, PF16k 2,662/2,673 pk. Both 100% Code & 90% Math.";
 
   renderSpeedBars();
   renderPrefill();
+  renderLedger();
+  renderDeepDives();
   renderPatches();
-  renderExperiments();
 }
 
 function renderSpeedBars() {
-  const wrap = document.getElementById("speed-bars");
   const maxVal = 580;
-  wrap.innerHTML = SPEED_ROWS.map(r => {
+  const wrap = document.getElementById("speed-bars");
+  wrap.innerHTML = DATA.speed_rows.map(r => {
     const showSpk = currentSpeedView === "all" || currentSpeedView === "sparks";
     const showBase = currentSpeedView === "all" || currentSpeedView === "base";
-    const badgeText = currentSpeedView === "base" ? `${r.gain} vs base` : `${r.mult} Sparks`;
+    const badgeText = currentSpeedView === "base" ? `${r.gain} base` : `${r.mult} Sparks`;
     return `
       <div class="speed-row">
         <div>
-          <div class="speed-label">${r.label}</div>
-          <div class="speed-sub">${r.sub}</div>
+          <div class="speed-label">${esc(r.label)}</div>
+          <div class="speed-sub">${esc(r.sub)}</div>
         </div>
         <div class="bar-stack">
-          ${showSpk ? `
-            <div class="bar-line">
-              <div class="bar-track"><div class="bar-fill" style="width:${(r.sparks/maxVal*100).toFixed(1)}%; background:#64748b;"></div></div>
-              <div class="bar-val">${r.sparks.toFixed(1)}</div>
-            </div>` : ""}
-          ${showBase ? `
-            <div class="bar-line">
-              <div class="bar-track"><div class="bar-fill" style="width:${(r.base/maxVal*100).toFixed(1)}%; background:#3b82f6;"></div></div>
-              <div class="bar-val">${r.base.toFixed(1)}</div>
-            </div>` : ""}
-          <div class="bar-line">
-            <div class="bar-track"><div class="bar-fill" style="width:${(r.tuned/maxVal*100).toFixed(1)}%; background:linear-gradient(90deg,#10b981,#34d399);"></div></div>
-            <div class="bar-val tuned">${r.tuned.toFixed(1)}</div>
-          </div>
+          ${showSpk ? `<div class="bar-line"><div class="bar-track"><div class="bar-fill" style="width:${(r.sparks/maxVal*100).toFixed(1)}%;background:var(--neutral-lo);"></div></div><div class="bar-val">${r.sparks.toFixed(1)}</div></div>` : ""}
+          ${showBase ? `<div class="bar-line"><div class="bar-track"><div class="bar-fill" style="width:${(r.base/maxVal*100).toFixed(1)}%;background:var(--neutral-mid);"></div></div><div class="bar-val">${r.base.toFixed(1)}</div></div>` : ""}
+          <div class="bar-line"><div class="bar-track"><div class="bar-fill" style="width:${(r.tuned/maxVal*100).toFixed(1)}%;background:var(--win);"></div></div><div class="bar-val tuned">${r.tuned.toFixed(1)}</div></div>
         </div>
-        <div class="speed-badge">
-          <span class="pill win">${badgeText}</span>
-        </div>
+        <div style="text-align:right;"><span class="tag win">${esc(badgeText)}</span></div>
       </div>
     `;
   }).join("");
 }
 
 function renderPrefill() {
-  const grid = document.getElementById("pf-grid");
-  grid.innerHTML = PF_CURVE.map(p => `
+  document.getElementById("pf-grid").innerHTML = DATA.pf_curve.map(p => `
     <div class="pf-box">
-      <div class="pf-ctx">${p.ctx}</div>
-      <div class="pf-spd">${p.spd}</div>
-      <div class="pf-note">${currentMode === "plain" ? p.notePlain : p.noteEng}</div>
+      <div class="pf-ctx">${esc(p.ctx)}</div>
+      <div class="pf-spd">${esc(p.spd)}</div>
+      <div class="pf-note">${esc(currentMode === "plain" ? p.notePlain : p.noteEng)}</div>
     </div>
   `).join("");
   document.getElementById("pf-callout").textContent = currentMode === "plain"
-    ? "Patch 0095-v2 2.25-bit anchor KV freed 4.48 GiB at 1M context on 2x PRO 6000 (135k & 205k Needles PASS!) and doubled 2x DGX Sparks to 512K context (+0.297 GiB RAM, 78.5k & 135k Needles PASS at ~35+ tok/s decode!)."
-    : "Patch 0095-v2 (0 B spills sm_80..sm_121): -4.48 GiB @ 1M ctx on sm_120 (PF32k 8,660, 135k Needle PASS @ 7,573); 2x Sparks 262K->512K ctx (+0.297 GiB), 78.5k (2,320) & 135k (2,194) Needles PASS, 100% Code / 90% Math.";
+    ? "Patch 0095-v2 freed 4.48 GiB at 1M context on 2x PRO 6000 (170k & 205k Needles PASS) and doubled 2x DGX Sparks from 262K to 512K context (135k Needle PASS in 57.83s)."
+    : "Patch 0095-v2 (0 B spills sm_80..sm_121) + Patch 0096-v2 (Tier-A 0% Global skip): sm_120 PF16k 9,335 / PF32k 9,724 / 170k & 205k Needle PASS; 2x Sparks 512K ctx, PF16k 2,673 pk, 78.5k & 135k Needle PASS (<60s).";
 }
 
-function renderPatches() {
-  const grid = document.getElementById("patch-grid");
-  grid.innerHTML = PATCHES.map(p => `
-    <div class="patch-card">
-      <div class="patch-top">
-        <span class="patch-id">${p.id}</span>
-        <span class="pill good">${p.badge}</span>
-      </div>
-      <div class="patch-title">${currentMode === "plain" ? p.titlePlain : p.titleEng}</div>
-      <div class="patch-body">${currentMode === "plain" ? p.bodyPlain : p.bodyEng}</div>
-    </div>
-  `).join("");
-}
-
-function renderExperiments() {
-  const grid = document.getElementById("exp-grid");
-  const q = currentSearch.trim().toLowerCase();
-  const filtered = EXPERIMENTS.filter(e => {
-    if (currentExpCat !== "all" && e.cat !== currentExpCat) return false;
+function renderLedger() {
+  const q = ledgerQuery.trim().toLowerCase();
+  const rows = DATA.catalog.filter(r => {
+    if (ledgerCat !== "all" && r.cat !== ledgerCat) return false;
     if (!q) return true;
-    const hay = `${e.id} ${e.title} ${e.metric} ${e.plain} ${e.eng}`.toLowerCase();
-    return hay.includes(q);
+    return `${r.id} ${r.wave} ${r.name} ${r.status} ${r.result} ${r.transfers_to}`.toLowerCase().includes(q);
+  });
+  document.getElementById("ledger-heading").textContent = `Receipt Ledger — Showing ${rows.length} of ${DATA.catalog.length} Indexed Receipts`;
+
+  // Update filter button counts dynamically
+  const cAll = DATA.catalog.length;
+  const counts = { all: cAll, live_win: 0, win: 0, kill: 0, next: 0 };
+  DATA.catalog.forEach(r => { if (counts[r.cat] !== undefined) counts[r.cat]++; });
+  document.querySelectorAll("#ledger-filters .fbtn").forEach(b => {
+    const k = b.dataset.cat;
+    const lbl = { all: "All", live_win: "Live Shipped", win: "Proven Wins", kill: "Honest Kills", next: "Ready Next" }[k];
+    b.textContent = `${lbl} (${counts[k]})`;
   });
 
-  if (!filtered.length) {
-    grid.innerHTML = `<div style="color:var(--text-muted); padding:20px;">No experiments match "${q}".</div>`;
+  const tbody = document.getElementById("ledger-body");
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="5" style="color:var(--text-muted);padding:18px;">No receipts match "${esc(q)}".</td></tr>`;
     return;
   }
-
-  grid.innerHTML = filtered.map(e => {
-    const borderCls = e.cat === "win" ? "win-border" : (e.badge.includes("HOLD") ? "hold-border" : (e.cat === "next" ? "next-border" : "kill-border"));
-    const pillCls = e.cat === "win" ? "good" : (e.badge.includes("HOLD") ? "warn" : (e.cat === "next" ? "purple" : "bad"));
-    const metricCls = e.cat === "win" ? "" : (e.badge.includes("HOLD") ? "hold" : (e.cat === "next" ? "next" : "kill"));
-    const linksHtml = e.links.map(l => `<a class="link-chip" href="${REPO}${l.path}" target="_blank" rel="noopener">${l.label} ↗</a>`).join("");
+  tbody.innerHTML = rows.map((r, idx) => {
+    const tCls = (r.cat === "live_win" || r.cat === "win") ? "win" : (r.cat === "kill" ? "kill" : "");
     return `
-      <article class="exp-card ${borderCls}">
+      <tr class="row-main" data-idx="${idx}">
+        <td class="num" style="font-weight:700;">${esc(r.id)}</td>
+        <td><span class="tag ${tCls}">${esc(r.status)}</span></td>
+        <td style="color:var(--text-muted);font-size:12px;">${esc(r.wave)}</td>
+        <td><strong style="color:var(--text);">${esc(r.name)}</strong><div style="color:var(--text-dim);font-size:12px;margin-top:2px;">${esc(r.result)}</div></td>
+        <td style="color:var(--text-muted);font-size:12px;">${esc(r.transfers_to)}</td>
+      </tr>
+      <tr class="row-detail" id="det-${idx}">
+        <td colspan="5">
+          <div class="detail-box">
+            <div><strong>Verified Result:</strong> ${esc(r.result)}</div>
+            <div class="detail-meta">
+              <span>WAVE: ${esc(r.wave)}</span>
+              <span>TRANSFERS: ${esc(r.transfers_to)}</span>
+              <span>ARTIFACT: <a href="${REPO}${esc(r.artifact)}" target="_blank" rel="noopener">${esc(r.artifact)} ↗</a></span>
+              <span>WRITE-UP: <a href="${REPO}${esc(r.writeup)}" target="_blank" rel="noopener">${esc(r.writeup)} ↗</a></span>
+            </div>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join("");
+
+  tbody.querySelectorAll("tr.row-main").forEach(tr => {
+    tr.addEventListener("click", () => {
+      const det = document.getElementById("det-" + tr.dataset.idx);
+      if (det) det.classList.toggle("open");
+    });
+  });
+}
+
+function renderDeepDives() {
+  const q = deepQuery.trim().toLowerCase();
+  const list = DATA.featured_experiments;
+  const counts = { all: list.length, win: 0, kill: 0, next: 0 };
+  list.forEach(e => { if (counts[e.cat] !== undefined) counts[e.cat]++; });
+  document.querySelectorAll("#exp-filters .fbtn").forEach(b => {
+    const k = b.dataset.cat;
+    const lbl = { all: "All", win: "Wins", kill: "Kills & Holds", next: "Ready Next" }[k];
+    b.textContent = `${lbl} (${counts[k]})`;
+  });
+
+  const filtered = list.filter(e => {
+    if (deepCat !== "all" && e.cat !== deepCat) return false;
+    if (!q) return true;
+    return `${e.id} ${e.title} ${e.metric} ${e.plain} ${e.eng} ${e.hardware}`.toLowerCase().includes(q);
+  });
+  document.getElementById("deep-heading").textContent =
+    `Featured Experiment Deep Dives — ${filtered.length} of ${list.length} (${counts.win} Wins · ${counts.kill} Kills · ${counts.next} Ready Next)`;
+
+  const grid = document.getElementById("exp-grid");
+  if (!filtered.length) {
+    grid.innerHTML = `<div style="color:var(--text-muted);padding:16px;">No deep dives match "${esc(q)}".</div>`;
+    return;
+  }
+  grid.innerHTML = filtered.map(e => {
+    const bCls = e.cat === "win" ? "win-border" : (e.cat === "kill" ? "kill-border" : "");
+    const tCls = e.cat === "win" ? "win" : (e.cat === "kill" ? "kill" : "");
+    const mCls = e.cat === "win" ? "" : (e.cat === "kill" ? "kill" : "neutral");
+    const linksHtml = (e.links || []).map(l => `<a href="${REPO}${esc(l.path)}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`).join("");
+    return `
+      <article class="exp-card ${bCls}">
         <div class="exp-head">
-          <span class="exp-id">${e.id}</span>
-          <span class="pill ${pillCls}">${e.badge}</span>
+          <span class="exp-id">${esc(e.id)}</span>
+          <span class="tag ${tCls}">${esc(e.badge)}</span>
         </div>
-        <div class="exp-title">${e.title}</div>
-        <div class="exp-metric ${metricCls}">${e.metric}</div>
-        ${currentMode === "plain"
-          ? `<div class="exp-copy">${e.plain}</div>`
-          : `<div class="exp-tech">${e.eng}</div>`}
+        <div class="exp-title">${esc(e.title)}</div>
+        <div class="exp-metric ${mCls}">${esc(e.metric)}</div>
+        ${currentMode === "plain" ? `<div class="exp-copy">${esc(e.plain)}</div>` : `<div class="exp-tech">${esc(e.eng)}</div>`}
+        <details class="receipt-drawer">
+          <summary>Receipt metadata (${esc(e.date)} · ${esc(e.hardware)})</summary>
+          <div class="receipt-kv">
+            <div>CMD: ${esc(e.command)}</div>
+            <div>FILE: <a href="${REPO}${esc(e.result_file)}" target="_blank" rel="noopener">${esc(e.result_file)} ↗</a></div>
+          </div>
+        </details>
         <div class="exp-links">${linksHtml}</div>
       </article>
     `;
   }).join("");
 }
 
-// Event wiring
-document.querySelectorAll(".mtab").forEach(btn => {
+function renderPatches() {
+  document.getElementById("patch-grid").innerHTML = DATA.patches.map(p => `
+    <div class="patch-card">
+      <div class="patch-top">
+        <span class="num" style="font-weight:700;">${esc(p.id)}</span>
+        <div style="display:flex;gap:6px;">
+          <span class="tag">${esc(p.target)}</span>
+          <span class="tag win">${esc(p.badge)}</span>
+        </div>
+      </div>
+      <div class="patch-title">${esc(currentMode === "plain" ? p.titlePlain : p.titleEng)}</div>
+      <div class="patch-body">${esc(currentMode === "plain" ? p.bodyPlain : p.bodyEng)}</div>
+      <div style="margin-top:auto;padding-top:4px;font-size:12px;">
+        <a href="${REPO}${esc(p.file)}" target="_blank" rel="noopener">${esc(p.file)} ↗</a>
+      </div>
+    </div>
+  `).join("");
+}
+
+function renderCharts() {
+  document.getElementById("chart-list").innerHTML = CHARTS.map(([src, cap]) => `
+    <div class="chart-wrap">
+      <img src="${esc(src)}" alt="${esc(cap)}" loading="lazy" />
+      <div class="chart-cap">${esc(cap)}</div>
+    </div>
+  `).join("");
+}
+
+// Event Listeners
+document.querySelectorAll(".tab").forEach(btn => {
   btn.addEventListener("click", () => {
-    document.querySelectorAll(".mtab").forEach(b => b.classList.remove("active"));
-    document.querySelectorAll(".mpanel").forEach(p => p.classList.remove("active"));
+    document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
     btn.classList.add("active");
     document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
   });
@@ -1583,9 +649,9 @@ document.querySelectorAll(".mtab").forEach(btn => {
 
 document.querySelectorAll(".mode-btn").forEach(btn => {
   btn.addEventListener("click", () => {
-    document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
-    btn.classList.add("active");
     currentMode = btn.dataset.mode;
+    localStorage.setItem("local_ai_lab_mode", currentMode);
+    applyModeButtons();
     renderAll();
   });
 });
@@ -1599,21 +665,35 @@ document.querySelectorAll("#compare-filter .sub-tab").forEach(btn => {
   });
 });
 
+document.querySelectorAll("#ledger-filters .fbtn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#ledger-filters .fbtn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    ledgerCat = btn.dataset.cat;
+    renderLedger();
+  });
+});
+document.getElementById("ledger-search").addEventListener("input", e => { ledgerQuery = e.target.value; renderLedger(); });
+
 document.querySelectorAll("#exp-filters .fbtn").forEach(btn => {
   btn.addEventListener("click", () => {
     document.querySelectorAll("#exp-filters .fbtn").forEach(b => b.classList.remove("active"));
     btn.classList.add("active");
-    currentExpCat = btn.dataset.cat;
-    renderExperiments();
+    deepCat = btn.dataset.cat;
+    renderDeepDives();
   });
 });
+document.getElementById("exp-search").addEventListener("input", e => { deepQuery = e.target.value; renderDeepDives(); });
 
-document.getElementById("exp-search").addEventListener("input", e => {
-  currentSearch = e.target.value;
-  renderExperiments();
-});
+applyModeButtons();
+renderCharts();
 
-renderAll();
+fetch("data/experiments.json")
+  .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+  .then(j => { DATA = j; renderAll(); })
+  .catch(err => {
+    document.getElementById("hdr-counts").textContent = "Failed to load data/experiments.json (" + err.message + ") — serve over HTTP or GitHub Pages.";
+  });
 </script>
 </body>
 </html>

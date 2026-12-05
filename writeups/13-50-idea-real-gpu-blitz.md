@@ -1,6 +1,6 @@
 # Write-up 13: The 50-Idea Real-GPU Blitz (`EXP-097..EXP-146`) — 17 Proven Wins, 32 Honest Kills & Cross-Model Transfer
 
-![50-Idea Real-GPU Blitz: 17 Proven Wins & 32 Honest Kills](../assets/chart_09_50_idea_blitz.svg)
+![50-Idea Real-GPU Blitz: 17 Proven Wins & 32 Honest Kills](../docs/assets/chart_09_50_idea_blitz.svg)
 
 ## Plain-English Summary
 

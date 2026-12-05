@@ -1,6 +1,6 @@
 # Write-up 14: The Wave-11 75-Idea Real-GPU Blitz (`EXP-147..EXP-221`) — Kill+Kill Alchemy, Late-2026 Frontiers & `Patch 0097` Live
 
-![Wave-11 75-Idea Real-GPU Blitz: 32 Proven Wins, 42 Honest Kills & Patch 0097 LIVE](../assets/chart_10_wave11_75_idea_blitz.svg)
+![Wave-11 75-Idea Real-GPU Blitz: 32 Proven Wins, 42 Honest Kills & Patch 0097 LIVE](../docs/assets/chart_10_wave11_75_idea_blitz.svg)
 
 ## Plain-English Summary
 

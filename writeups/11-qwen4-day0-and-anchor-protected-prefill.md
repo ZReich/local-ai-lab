@@ -1,6 +1,6 @@
 # Day-0 Real-Weights `Qwen4-35B-A3B` & Anchor-Protected Prefill Skipping (`EXP-054`, `061b`, `069`, `072a/b`)
 
-![Day-0 Real-Weights Blackwell Proofs](../assets/chart_07_qwen4_and_anchor_prefill.svg)
+![Day-0 Real-Weights Blackwell Proofs](../docs/assets/chart_07_qwen4_and_anchor_prefill.svg)
 
 ## The Short Version (Plain English)
 

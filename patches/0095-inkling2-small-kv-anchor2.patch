@@ -1,22 +1,22 @@
-From 05cc4b26ae594b75b4bddd9ef1256e31b08f6de8 Mon Sep 17 00:00:00 2001
+From b372440dc3dc37a4d13fd46bec7d9cc45d082b74 Mon Sep 17 00:00:00 2001
 From: Zach Reichert <ZReich@users.noreply.github.com>
 Date: Fri, 4 Dec 2026 06:28:05 +0000
 Subject: [PATCH] 0095: inkling2-small: EXP-009 2.25-bit Sink-Protected Page-0
  Anchor-WHT global KV (TF_INKLING2_KV_ANCHOR2)
 
 ---
- zig/kernels/cuda/inkling2/attention.cu        | 444 ++++++++++++++++++
+ zig/kernels/cuda/inkling2/attention.cu        | 448 ++++++++++++++++++
  zig/kernels/cuda/inkling2/kv2.cuh             | 115 +++++
- zig/kernels/cuda/inkling2/prompt_attention.cu | 112 +++++
+ zig/kernels/cuda/inkling2/prompt_attention.cu | 111 +++++
  zig/src/families/inkling2/forward.zig         |  38 +-
  zig/src/families/inkling2/kept.zig            |  19 +-
  zig/src/families/inkling2/kernels.zig         |  66 ++-
  zig/src/platform/environment.zig              |   1 +
- 7 files changed, 784 insertions(+), 11 deletions(-)
+ 7 files changed, 787 insertions(+), 11 deletions(-)
  create mode 100644 zig/kernels/cuda/inkling2/kv2.cuh
 
 diff --git a/zig/kernels/cuda/inkling2/attention.cu b/zig/kernels/cuda/inkling2/attention.cu
-index 1b222de..fbd272a 100644
+index 1b222de..5da834e 100644
 --- a/zig/kernels/cuda/inkling2/attention.cu
 +++ b/zig/kernels/cuda/inkling2/attention.cu
 @@ -9,6 +9,7 @@
@@ -600,7 +600,7 @@ index 0000000..ecc21ef
 +
 +}  // namespace kv2
 diff --git a/zig/kernels/cuda/inkling2/prompt_attention.cu b/zig/kernels/cuda/inkling2/prompt_attention.cu
-index acedd75..54bf419 100644
+index acedd75..1246765 100644
 --- a/zig/kernels/cuda/inkling2/prompt_attention.cu
 +++ b/zig/kernels/cuda/inkling2/prompt_attention.cu
 @@ -5,6 +5,7 @@
@@ -611,13 +611,12 @@ index acedd75..54bf419 100644
  
  namespace ink2p {
  
-@@ -991,3 +992,114 @@ extern "C" __global__ void __launch_bounds__(ink2p::kThreads, 1)
+@@ -991,3 +992,113 @@ extern "C" __global__ void __launch_bounds__(ink2p::kThreads, 1)
      }
  #endif
  }
 +
-+// EXP-009 pre-expander: expands 16K anchor2 global KV chunk into the exact 16 MiB swizzled E4M3 slab
-+// consumed by tf_ink2_attn_prompt4_fp8_preexp (0 changes to the FP8 Tensor Core prompt attention kernel!).
++// EXP-009 pre-expander: expands 16K anchor2 global KV chunk into swizzled E4M3 slab for prompt4_fp8_preexp.
 +extern "C" __global__ void __launch_bounds__(ink2p::kThreads, 2)
 +    tf_ink2_expand_kv2_fp8(const uint8_t* __restrict__ kc, const uint8_t* __restrict__ vc,
 +                           const uint8_t* __restrict__ kmeta, const uint8_t* __restrict__ vmeta,

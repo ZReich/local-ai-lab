@@ -1,58 +1,62 @@
 #!/usr/bin/env python3
 """Generate 4 crisp dark-mode SVG charts for ZReich/local-ai-lab README & X posts."""
 from __future__ import annotations
+import json
 from pathlib import Path
 from html import escape
 
 OUT = Path(__file__).resolve().parent
+ROOT = OUT.parent
+DOCS_ASSETS = ROOT / "docs" / "assets"
+PAL = json.loads((ROOT / "docs" / "data" / "palette.json").read_text(encoding="utf-8"))
 
-FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif"
-MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+FONT = PAL["font_sans"]
+MONO = PAL["font_mono"]
 
-BG = "#0b0f17"
-CARD = "#111827"
-BORDER = "#1f2937"
-TEXT = "#f3f4f6"
-MUTED = "#9ca3af"
-DIM = "#6b7280"
-EMERALD = "#34d399"
-CYAN = "#38e2c9"
-VIOLET = "#a78bfa"
-BLUE = "#60a5fa"
-AMBER = "#fbbf24"
-CORAL = "#f87171"
-SLATE = "#334155"
+BG = PAL["bg"]
+CARD = PAL["bg_card"]
+BORDER = PAL["border"]
+TEXT = PAL["text"]
+MUTED = PAL["text_dim"]
+DIM = PAL["text_muted"]
+EMERALD = PAL["win"]
+CYAN = PAL["neutral_hi"]
+VIOLET = PAL["neutral_hi"]
+BLUE = PAL["neutral_mid"]
+AMBER = PAL["neutral_hi"]
+CORAL = PAL["kill"]
+SLATE = PAL["neutral_lo"]
 
 
 def svg_wrap(w: int, h: int, body: str) -> str:
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}">
   <defs>
     <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0b101b"/>
-      <stop offset="100%" stop-color="#0d1322"/>
+      <stop offset="0%" stop-color="{BG}"/>
+      <stop offset="100%" stop-color="{PAL['bg_elev']}"/>
     </linearGradient>
     <linearGradient id="emeraldGrad" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#10b981"/>
-      <stop offset="100%" stop-color="#34d399"/>
+      <stop offset="0%" stop-color="#1fb683"/>
+      <stop offset="100%" stop-color="{EMERALD}"/>
     </linearGradient>
     <linearGradient id="cyanGrad" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#06b6d4"/>
-      <stop offset="100%" stop-color="#38e2c9"/>
+      <stop offset="0%" stop-color="#94a3b8"/>
+      <stop offset="100%" stop-color="{CYAN}"/>
     </linearGradient>
     <linearGradient id="violetGrad" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#7c3aed"/>
-      <stop offset="100%" stop-color="#a78bfa"/>
+      <stop offset="0%" stop-color="#94a3b8"/>
+      <stop offset="100%" stop-color="{VIOLET}"/>
     </linearGradient>
     <linearGradient id="coralGrad" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#dc2626"/>
-      <stop offset="100%" stop-color="#f87171"/>
+      <stop offset="0%" stop-color="#c0555e"/>
+      <stop offset="100%" stop-color="{CORAL}"/>
     </linearGradient>
     <linearGradient id="amberGrad" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#d97706"/>
-      <stop offset="100%" stop-color="#fbbf24"/>
+      <stop offset="0%" stop-color="#94a3b8"/>
+      <stop offset="100%" stop-color="{AMBER}"/>
     </linearGradient>
   </defs>
-  <rect x="0" y="0" width="{w}" height="{h}" rx="16" fill="url(#bgGrad)" stroke="{BORDER}" stroke-width="1.5"/>
+  <rect x="0" y="0" width="{w}" height="{h}" rx="12" fill="url(#bgGrad)" stroke="{BORDER}" stroke-width="1"/>
 {body}
 </svg>
 """
@@ -60,64 +64,64 @@ def svg_wrap(w: int, h: int, body: str) -> str:
 
 def pill(x: int, y: int, w: int, text: str, fg: str, bg: str) -> str:
     return (
-        f'  <rect x="{x}" y="{y}" width="{w}" height="26" rx="13" fill="{bg}" stroke="{fg}" stroke-opacity="0.4"/>\n'
-        f'  <text x="{x + w/2:.1f}" y="{y + 17}" text-anchor="middle" font-family="{FONT}" font-size="11.5" font-weight="700" fill="{fg}">{escape(text)}</text>\n'
+        f'  <rect x="{x}" y="{y}" width="{w}" height="24" rx="4" fill="{bg}" stroke="{fg}" stroke-opacity="0.45"/>\n'
+        f'  <text x="{x + w/2:.1f}" y="{y + 16}" text-anchor="middle" font-family="{MONO}" font-size="11" font-weight="700" fill="{fg}">{escape(text)}</text>\n'
     )
 
 
 def make_chart_1_speed_climb() -> str:
-    """594B Inkling-2-Small Speed Climb: 2x RTX PRO 6000 (sm_120) vs 2x DGX Spark (sm_121)."""
+    """594B Inkling-2-Small Speed Climb: 2x RTX PRO 6000 (0001-0098) vs 2x DGX Spark (spark-r9)."""
     w, h = 960, 510
     p = []
     # Header
-    p.append(f'  <text x="32" y="42" font-family="{FONT}" font-size="22" font-weight="800" fill="{TEXT}">594B Inkling-2-Small Speed Climb: Patches 0087-0095-v2 Live</text>')
-    p.append(f'  <text x="32" y="65" font-family="{FONT}" font-size="13" fill="{MUTED}">Live 2x RTX PRO 6000 (300 W cap/GPU, 1M 2.25b KV, 100% Code / 90% Math) vs 2x DGX Spark (512K KV, 101.7 C3)</text>')
-    p.append(pill(720, 22, 208, "565 TOK/S JSON · 414.6 C3", EMERALD, "#064e3b"))
+    p.append(f'  <text x="32" y="42" font-family="{FONT}" font-size="21" font-weight="800" fill="{TEXT}">594B Inkling-2-Small Speed Climb: Patches 0086-0099 Live</text>')
+    p.append(f'  <text x="32" y="65" font-family="{FONT}" font-size="12.5" fill="{MUTED}">Live 2x RTX PRO 6000 (300 W/GPU, 1M KV, 0098 DIFF-MIRROR) vs 2x DGX Spark (spark-r9, 512K KV, 0099 NK128)</text>')
+    p.append(pill(694, 22, 234, "368.8 GEO_ALL · 372.5 DIFF_ZIG", EMERALD, PAL["win_bg"]))
 
     # Top KPI strip
     kpis = [
-        ("1x JSON Tool Calls", "525-565 tok/s", "+51.0% via Patch 0094 (9/9 SHA)", EMERALD),
-        ("3x Batch Code", "414.6 tok/s", "+46.5% vs untuned (Sparks 101.7)", CYAN),
-        ("32k Prompt Prefill", "8,660 tok/s", "+56.6% vs untuned (-4.48 GiB KV)", VIOLET),
-        ("Quality & Geomean", "267.1 tok/s GEO", "100% Code · 90% Math · 135k PASS", AMBER),
+        ("Agentic GEO_ALL (P0098)", "368.8 tok/s", "+9.66% A-B-B-A · diff_zig 372.5", EMERALD),
+        ("1x JSON / 3x Code", "545 / 414.6", "+51% JSON · +46.5% C3 (Bit-Exact)", EMERALD),
+        ("Prefill & 1M Context", "9,335 PF16k", "9,724 PF32k · 170k/205k PASS", TEXT),
+        ("2x DGX Spark (spark-r9)", "105.2 pk C3", "109.4 JSON · 2,673 PF16k · 512K", TEXT),
     ]
     for i, (lbl, val, sub, col) in enumerate(kpis):
         x = 32 + i * 228
-        p.append(f'  <rect x="{x}" y="84" width="214" height="76" rx="12" fill="{CARD}" stroke="{BORDER}"/>')
-        p.append(f'  <rect x="{x}" y="84" width="214" height="3" rx="1.5" fill="{col}"/>')
-        p.append(f'  <text x="{x+14}" y="106" font-family="{FONT}" font-size="11.5" font-weight="600" fill="{MUTED}">{escape(lbl)}</text>')
-        p.append(f'  <text x="{x+14}" y="131" font-family="{FONT}" font-size="18.5" font-weight="800" fill="{col}">{escape(val)}</text>')
+        p.append(f'  <rect x="{x}" y="84" width="214" height="76" rx="8" fill="{CARD}" stroke="{BORDER}"/>')
+        p.append(f'  <rect x="{x}" y="84" width="214" height="2" rx="1" fill="{col}"/>')
+        p.append(f'  <text x="{x+14}" y="106" font-family="{FONT}" font-size="11" font-weight="600" fill="{MUTED}">{escape(lbl)}</text>')
+        p.append(f'  <text x="{x+14}" y="131" font-family="{MONO}" font-size="18" font-weight="800" fill="{col}">{escape(val)}</text>')
         p.append(f'  <text x="{x+14}" y="149" font-family="{FONT}" font-size="10.2" fill="{DIM}">{escape(sub)}</text>')
 
     # Legend
-    p.append(f'  <rect x="32" y="182" width="12" height="12" rx="3" fill="{SLATE}"/>')
-    p.append(f'  <text x="50" y="192" font-family="{FONT}" font-size="12" fill="{MUTED}">2x DGX Spark (0095-v2 512K: 72.7 GEO / 101.7 C3)</text>')
-    p.append(f'  <rect x="366" y="182" width="12" height="12" rx="3" fill="#3b82f6"/>')
-    p.append(f'  <text x="384" y="192" font-family="{FONT}" font-size="12" fill="{MUTED}">2x PRO 6000 Untuned</text>')
-    p.append(f'  <rect x="528" y="182" width="12" height="12" rx="3" fill="{EMERALD}"/>')
-    p.append(f'  <text x="546" y="192" font-family="{FONT}" font-size="12" fill="{TEXT}" font-weight="600">2x RTX PRO 6000 Live (Patches 0087-0095-v2)</text>')
+    p.append(f'  <rect x="32" y="182" width="12" height="12" rx="2" fill="{SLATE}"/>')
+    p.append(f'  <text x="50" y="192" font-family="{FONT}" font-size="12" fill="{MUTED}">2x DGX Spark (spark-r9, 512K: 109.4 JSON / 105.2 pk C3)</text>')
+    p.append(f'  <rect x="386" y="182" width="12" height="12" rx="2" fill="{BLUE}"/>')
+    p.append(f'  <text x="404" y="192" font-family="{FONT}" font-size="12" fill="{MUTED}">2x PRO 6000 Baseline</text>')
+    p.append(f'  <rect x="548" y="182" width="12" height="12" rx="2" fill="{EMERALD}"/>')
+    p.append(f'  <text x="566" y="192" font-family="{FONT}" font-size="12" fill="{TEXT}" font-weight="600">2x RTX PRO 6000 Live (Patches 0001-0098)</text>')
 
     # Horizontal grouped bar chart
     rows = [
-        ("1x JSON Tools (0094)", 106.4, 360.0, 545.0, "+51%"),
-        ("3x Code Batch (0091+95)", 101.7, 283.1, 414.6, "+46%"),
-        ("2x Code Batch", 94.2, 294.2, 376.7, "+28%"),
-        ("Decode Geomean", 72.7, 204.1, 267.1, "+31%"),
-        ("1x Code Stream", 76.3, 206.9, 251.8, "+22%"),
-        ("1x Sampled (T=0.7)", 44.7, 102.2, 150.0, "+47%"),
+        ("1x JSON Tools (P0094)", 109.4, 360.0, 545.0, "+51%"),
+        ("3x Code Batch (P0091+95)", 105.2, 283.1, 414.6, "+47%"),
+        ("diff_patch Zig (P0098)", 97.0, 227.9, 372.5, "+64%"),
+        ("Agentic GEO_ALL (P0098)", 97.0, 295.0, 368.8, "+25%"),
+        ("diff_patch Avg (P0098)", 97.0, 225.8, 338.0, "+50%"),
+        ("Decode Geomean (DEC)", 72.7, 204.1, 267.1, "+31%"),
     ]
     max_v = 590.0
-    x0 = 180
-    bar_w = 620
+    x0 = 186
+    bar_w = 614
     for idx, (label, spk, base, curr, gain) in enumerate(rows):
         y = 212 + idx * 45
-        p.append(f'  <text x="{x0 - 14}" y="{y + 22}" text-anchor="end" font-family="{FONT}" font-size="12.5" font-weight="600" fill="{TEXT}">{escape(label)}</text>')
-        p.append(f'  <rect x="{x0}" y="{y+3}" width="{bar_w}" height="32" rx="6" fill="#0f172a" stroke="#1e293b" stroke-width="0.7"/>')
+        p.append(f'  <text x="{x0 - 14}" y="{y + 22}" text-anchor="end" font-family="{FONT}" font-size="12.2" font-weight="600" fill="{TEXT}">{escape(label)}</text>')
+        p.append(f'  <rect x="{x0}" y="{y+3}" width="{bar_w}" height="32" rx="4" fill="{PAL["bg_elev"]}" stroke="{BORDER}" stroke-width="0.7"/>')
         w_spk = (spk / max_v) * bar_w
         w_base = (base / max_v) * bar_w
         w_curr = (curr / max_v) * bar_w
-        p.append(f'  <rect x="{x0}" y="{y+5}" width="{w_spk:.1f}" height="7" rx="3" fill="#64748b"/>')
-        p.append(f'  <rect x="{x0}" y="{y+14}" width="{w_base:.1f}" height="8" rx="3" fill="#3b82f6" fill-opacity="0.85"/>')
+        p.append(f'  <rect x="{x0}" y="{y+5}" width="{w_spk:.1f}" height="7" rx="2" fill="{SLATE}"/>')
+        p.append(f'  <rect x="{x0}" y="{y+14}" width="{w_base:.1f}" height="8" rx="2" fill="{BLUE}"/>')
         p.append(f'  <rect x="{x0}" y="{y+24}" width="{w_curr:.1f}" height="9" rx="4" fill="url(#emeraldGrad)"/>')
         p.append(f'  <text x="{x0 + w_curr + 8:.1f}" y="{y + 32}" font-family="{MONO}" font-size="11.8" font-weight="700" fill="{EMERALD}">{curr:.1f}</text>')
         p.append(f'  <text x="{x0 + bar_w + 14}" y="{y + 24}" font-family="{MONO}" font-size="12" font-weight="700" fill="{CYAN}">{gain} vs base</text>')
@@ -403,8 +407,7 @@ def make_chart_6_overnight_breakthroughs() -> str:
 
 
 def main() -> None:
-    docs_assets = OUT.parent / "docs" / "assets"
-    docs_assets.mkdir(parents=True, exist_ok=True)
+    DOCS_ASSETS.mkdir(parents=True, exist_ok=True)
     charts = {
         "chart_01_speed_climb.svg": make_chart_1_speed_climb(),
         "chart_02_residual_exl3_topk.svg": make_chart_2_residual_exl3(),
@@ -414,10 +417,9 @@ def main() -> None:
         "chart_06_overnight_breakthroughs.svg": make_chart_6_overnight_breakthroughs(),
     }
     for name, content in charts.items():
-        path = OUT / name
+        path = DOCS_ASSETS / name
         path.write_text(content, encoding="utf-8")
-        (docs_assets / name).write_text(content, encoding="utf-8")
-        print(f"Wrote {path.name} ({path.stat().st_size:,} B) + docs/assets/")
+        print(f"Wrote docs/assets/{path.name} ({path.stat().st_size:,} B)")
 
 
 if __name__ == "__main__":

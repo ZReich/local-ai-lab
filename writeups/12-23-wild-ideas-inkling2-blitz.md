@@ -1,6 +1,6 @@
 # The 23-Idea Wild `Inkling-2-Small` Blitz (`EXP-073..EXP-096`): 13 Proven Real-GPU Wins & 10 Honest Kills
 
-![23-Idea Wild Inkling-2-Small Blitz](../assets/chart_08_wild24_inkling2_blitz.svg)
+![23-Idea Wild Inkling-2-Small Blitz](../docs/assets/chart_08_wild24_inkling2_blitz.svg)
 
 ## The Short Version (Plain English)
 
