@@ -1,111 +1,129 @@
 # Dual-Cluster Speed Climb & Research Kill-Test Report
 
-> **Open-hardware, pinned-seed A-B-B-A engineering report** on serving **Thinking Machines Lab's 594B Inkling-2-Small** across two contrasting Blackwell clusters: a **2× RTX PRO 6000 Blackwell Max-Q workstation (`sm_120`, 300 W/GPU cap, 192 GiB GDDR7)** and a **2× NVIDIA DGX Spark cluster (`sm_121`, 273 GB/s LPDDR5X, 200G RoCE)**.
+> **Open-hardware, pinned-seed A-B-B-A engineering report** on serving **Thinking Machines Lab's 594B Inkling-2-Small** at **full `1,048,576` (`1M`) context on BOTH clusters** — a **2× RTX PRO 6000 Blackwell Max-Q workstation (`sm_120`, 300.00 W/GPU cap, 192 GiB GDDR7, Patches `0086–0098`)** and a **2× NVIDIA DGX Spark cluster (`sm_121`, 273 GB/s LPDDR5X, 200 GbE RoCE, `spark-r11` + `0099` + `0100` + `0098`)**.
 >
-> Every single speedup below was tested with **mirrored A-B-B-A runs** (base → candidate → candidate → base, so thermal drift cannot fake a win), **exact token hash checks** wherever a change claims to be lossless, **Math + Code accuracy evals**, and **long-context Needle-in-a-Haystack recall tests**. Every idea that failed its test — including overnight re-quantization and residual-compression tests — is documented honestly alongside the winners.
+> Every single speedup below was tested with **mirrored A-B-B-A runs** (base → candidate → candidate → base, so thermal drift cannot fake a win), **exact token hash checks** wherever a change claims to be lossless, **Math + Code + Hard-20 accuracy evals**, and **long-context Needle-in-a-Haystack recall tests all the way to `~1M` tokens**. Every idea that failed its test — including Wave-7 300 W TDP roof kills, `sm_120` vs `sm_121` kernel trade-offs, and our self-closed upstream PR `#6088` — is documented honestly alongside the winners (and our upstream milestone: **`ashhart/TensorFold#6089` marked `READY to land`** by Synthena / `@ashhart`!).
 
 ---
 
 ## 1. Quick Glossary (Plain English)
 
-- **Bit-exact (100% lossless):** The optimized GPU code produces the *exact same sequence of token IDs* (verified by SHA-256 hash) as the unmodified engine.
+- **Bit-exact (100% lossless):** The optimized GPU or CPU code produces the *exact same sequence of token IDs* (verified by SHA-256 hash) as the unmodified engine.
 - **A-B-B-A benchmarking:** Running `Base → New → New → Base` on fixed prompts and random seeds. If `New` beats `Base` in both halves and exceeds base-to-base noise, the gain is real.
 - **`DEC_GEO`:** Geometric mean across 5 decode benchmarks — 1-stream, 2-stream, and 3-stream greedy code (`C1`, `C2`, `C3`) plus 1-stream and 2-stream sampled prose at temperature 0.7 (`S1`, `S2`).
 - **`PF16k` / `PF32k` / `PF64k` / `PF128k`:** Uncached prompt-reading ("prefill") speed in tokens per second on 16k to 128k-token prompts.
-- **KV cache (long-term conversation memory):** Key/Value vectors stored for every past token so the model does not have to re-read the whole prompt on every new word. Compressing the KV cache saves memory and doubles how long a conversation can get.
-- **Attention sinks (Page-0 tokens 0..63):** The very first tokens in a prompt that attention heads use as numerical anchors to keep their bearings — protecting them in full 16-bit precision prevents long-context collapse.
-- **Speculative drafting (`DSpark` & suffix copy):** A fast helper guesses the next several tokens, and the big 594B model verifies all of them in one parallel pass — giving multiple tokens per step with zero quality loss when verification is exact.
-- **Suffix lookup index (`SAM`):** A tiny CPU data structure that remembers phrases already in your prompt or code file so the model can instantly propose exact copies of unchanged code or JSON fields instead of guessing one token at a time.
-- **Weight re-scaling (`RENORM`):** When you drop minor MoE experts, "renorm" multiplies the surviving experts' weights back up so they sum to 100%. As `EXP-030` proved, doing that actually *hurts* quality!
+- **KV cache (long-term conversation memory):** Key/Value vectors stored for every past token so the model does not have to re-read the whole prompt on every new word. Compressing global KV cache saves gigabytes of memory and expands how long a conversation can get (up to **1,048,576 tokens on BOTH clusters**!).
+- **Attention sinks (Page-0 tokens 0..63):** The very first tokens in a prompt that attention heads use as numerical compass needles to keep their bearings — protecting them in full 16-bit precision prevents long-context collapse.
+- **Anchor layers vs. local SWA layers:** Inkling-2-Small alternates local Sliding-Window Attention (SWA) layers with 9 periodic Global-Attention / Block-AttnRes "anchor" layers (`layer % 6 == 5` plus Layer 0/47). Protecting anchor layers at full fidelity lets us safely accelerate the 39 interior SWA layers.
+- **Speculative drafting (`DSpark`, `JSON-DUAL-SAM16`, `DIFF-MIRROR`):** Fast CPU/small-model helpers guess the next several tokens (including unchanged code, JSON-escaped strings, and unified diffs), and the big 594B model verifies all of them in one parallel pass — giving huge speedups with zero quality loss.
+- **Weight re-scaling (`RENORM`):** When you drop minor MoE experts, "renorm" multiplies the surviving experts' weights back up so they sum to 100%. As `EXP-030` proved, turning that **OFF** (`RENORM=0`) actually preserves reasoning quality!
+- **Coalesced `LAPR-AR` (RoCE compression):** Compressing inter-node prefill tensors across the 200 GbE RoCE link using layer-appropriate precision (4-bit rotated codes on interior layers, 8-bit FP8 on global attention, exact 16-bit BF16 on first/last layers) so both Sparks spend less time waiting on the network.
 
 ---
 
-## 2. Cluster #1: 2× RTX PRO 6000 Blackwell Max-Q (`sm_120`, 300 W Cap, `2.15 bpw`, 1M KV)
+## 2. Cluster #1: 2× RTX PRO 6000 Blackwell Max-Q (`sm_120`, 300.00 W Cap, `2.15 bpw`, `1M` Context)
 
-### Headline Production Numbers (`Patches 0086–0095`)
+### Final Live Production Numbers (`98/98` Stack: `Patches 0001–0098`)
 
-| Metric | First Boot Baseline (`0086` only) | Current Production (`0086–0095`) | Gain | Exactness / Quality |
+| Metric | First Boot Baseline (`0086` only) | Final Live Champion (`0001–0098`, `300.00 W`) | Gain | Exactness / Quality |
 |---|---:|---:|---:|---|
-| **3-Stream Code Decode (`C3`)** | `283.1 tok/s` | **`414.6 tok/s`** (`406.4` ABBA mean) | **+46.5%** | Math `90%` / Code `100%` (5/5) |
-| **Decode Geometric Mean (`DEC_GEO`)** | `204.1 tok/s` | **`267.1 tok/s`** (`259.7` ABBA mean) | **+30.9%** | `135k` Needle PASS (`128.9 tok/s`) |
-| **Eval Suite 1× Decode (`eval 1×`)** | `150.6 tok/s` | **`232.1 tok/s`** | **+54.1%** | **9/9 bit-exact** (`Patch 0094`) |
-| **Eval Suite 3× Decode (`eval 3×`)** | `235.1 tok/s` | **`359.3 tok/s`** | **+52.8%** | Math `90%` / Code `100%` (5/5) |
-| **Uncached Prefill (`PF16k / PF32k / PF64k`)** | `5,530 / 5,544 / 5,358` | **`8,605 / 8,660 / 8,273 tok/s`** (`8,758` pk) | **+55.6%** | `eval PF16k 8,375` (`Patch 0095`) |
-| **Agentic JSON Tool Calls (`GEO_JSON`)** | `243.7 tok/s` | **`368.0 tok/s` (`525+ tok/s` 1× bursts!)** | **+51.0%** | **100% bit-exact** (`Patch 0094`) |
-| **Agentic Code Refactor (`code_refactor`)** | baseline | **`+69.2%`** | **+69.2%** | **100% bit-exact** (`Patch 0094`) |
-| **1M-Context VRAM Saved (`Patch 0095`)** | `186.7 GiB` (`int4` KV) | **`182.3 GiB` (`-4.48 GiB` freed, `7.86 GiB` free!)** | **-4.48 GiB** | `135k` Needle PASS (`7,573 tok/s` PF) |
+| **3-Stream Code Decode (`C3`)** | `283.1 tok/s` | **`422.5 tok/s`** | **+49.2%** | Math `90%` / Code `100%` (5/5) |
+| **Decode Geometric Mean (`DEC_GEO`)** | `204.1 tok/s` | **`256.7–261.0 tok/s` (`267.1` peak)** | **+27.9%–30.9%** | `Hard-20 = 17/20 (85.0%)` |
+| **8-Task Agentic Geomean (`GEO_ALL`)** | `227.7 tok/s` | **`370.5–375.6 tok/s`** | **+62.7%–65.0%** | **100% lossless** (`0094` + `0098`) |
+| **Agentic JSON Tool Calls (`GEO_JSON`)** | `243.7 tok/s` | **`384.2–384.9 tok/s` (`525–565` 1× bursts!)** | **+57.9%** | **100% bit-exact** (`Patch 0094`) |
+| **Unified Diff Edits (`diff_patch` / Zig)** | `225.8 / 227.9` | **`338–346` (`+49.7%`) / Zig `372.5` (`+63.5%`!)** | **+49.7% / +63.5%** | **100% lossless** (`Patch 0098`) |
+| **Uncached Prefill (`PF16k / PF32k`)** | `5,530 / 5,544` | **`9,758 / 9,760–9,792 tok/s` (`9,811+` peak!)** | **+76.5%–77.0%** | `Patch 0096-v2` (`EXP-069 TIERA=2`) |
+| **Long Prefill (`PF64k / PF128k`)** | `5,358 / —` | **`9,350–9,368 / 8,505 tok/s`** | **+74.8%** | `0 B` spills across `sm_80..sm_121` |
+| **`512K` Needle (`511,611` tok, `cached=0`)** | Untested | **PASS (`96.66s`, `5,293 tok/s` PF, `56.1 tok/s` decode AT `512K`!)** | **Full 512K** | Exact verbatim recall |
+| **`~1M` Needle (`989,368` tok, `cached=0`)** | Untested | **PASS (`296.00s`, `3,343 tok/s` PF, `35.7 tok/s` decode AT `~1M`!)** | **Full ~1M** | Exact verbatim recall |
+| **1M-Context VRAM Saved (`Patch 0095-v2`)** | `186.7 GiB` (`int4` KV) | **`182.3 GiB` (`-4.48 GiB` freed, `7.86 GiB` free!)** | **-4.48 GiB** | `100%` cached-vs-cold exact |
 | **PCIe Gen5 GPU-to-GPU Bandwidth** | `~45 GB/s` (NCCL) | **`114.4 GB/s` bidir (92.3% PCIe Gen5 SOL)** | **2.54×** | **100% bit-exact** (`Patch 0090`) |
-| **Quality & Long Context** | Math `90%`, Code `100%` | **Math `90%` (9/10) · Code `100%` (5/5)** | Parity | **`135k` & `205.2k` Needles PASS** |
+| **Quality Gate** | Math `90%`, Code `100%` | **Math `90.0%` (9/10) · Code `100.0%` (5/5) · Hard-20 `17/20` (85.0%)** | **Parity+** | **`512K` & `~1M` Needles PASS** |
 
-### Patch-by-Patch Climb (`Patches 0086–0095`)
+### Complete Patch-by-Patch Climb (`Patches 0086–0098` on `sm_120`)
 
 1. **`Patch 0086` — Admit `sm_120`:** Enabled RTX PRO 6000 Blackwell (`sm_120`) alongside GB10 (`sm_121`) in Inkling-2-Small's native CUDA backend.
-2. **`Patch 0087` — Fix Patch `0063` DSpark Q4 Out-of-Bounds Bug (100% bit-exact):** Patch `0063` quantized `l.o` and `l.down` to half-size INT4 (`q4`), but non-RoCE TP=2 `reduced()` still launched the FP8 kernel on those buffers, reading 2× past the allocation end (`CUDA_ERROR_ILLEGAL_ADDRESS` on discrete GDDR7). Added dedicated FP32-output INT4 kernels (`tf_ink2s_q4_tcf_m1`/`m2`, **0 B stack / 0 B register spills** across `sm_80..sm_121`).
-3. **`Patch 0088` — `TF_KPROF` Per-Kernel CUDA Event Profiler:** Lightweight kernel-by-kernel GPU microsecond timing profiler used to guide every single optimization below (zero guesses, only hardware receipts).
-4. **`Patch 0089` — Lift `mix_cl_rows 12 → 32` on `>=96`-SM GPUs (100% bit-exact):** Eliminated a 3× latency cliff (`17.4 → 53.5 µs`) in the attention-residual mix kernel on 188-SM `sm_120` cards while keeping GB10 at `12` → **`+11.2%` `C3`**, **`+1.7%` `DEC_GEO`**.
-5. **`Patch 0090` — Zero-NCCL Direct PCIe Gen5 CUDA IPC P2P (`TF_P2P=1`, 100% bit-exact):** Replaced NCCL on single-host 2-GPU workstations with direct GPU-to-GPU BAR1 memory writes (`cuIpcOpenMemHandle`) and a graph-capture-safe spin flag, using a fixed `rank0 + rank1` FP32 addition order so both GPUs stay bit-identical → **`114.4 GB/s` bidirectional (92% PCIe Gen5 hardware ceiling)**, `13.6 µs/call` decode, **`+4.85%` A-B-B-A `DEC_GEO`**, **`+5.7%` prefill** vs 8-channel NCCL.
-6. **48-Layer `shared_gu_in` Re-Quant (`post_ldlq_sv`):** Ensuring all 48 layers share byte-identical input Hadamard rotations (`suh`) between `gate` and `up` unlocked Blackwell `sm_120a` MXFP8 prompt kernels and direct BF16 fused down-projection into P2P → **`PF32k 5,931 → 8,028 tok/s` (`+35.4%`)**, `-7.0%` Layer 1 weight rounding error.
-7. **`Patch 0091` + `EXP-030` (`RENORM=0`) — Batch-Aware Free-Ride-MoE (`TF_INKLING2_FREE_RIDE=1`, opt-in, default `0` bit-exact):**
-   - During speculative verification (`rows >= 2`), `tf_ink2_free_ride` (`~6.7 µs/layer`, **0 B stack / 0 B spills**) keeps every "free-rider" expert already loaded for another token in the batch (`cnt[e] >= 2`, zero extra memory bandwidth) and prunes only low-mass singleton tail experts (`cnt[e] == 1`, rank `>= k_min`, cumulative mass `>= p_core`).
-   - **The 3-line `EXP-030` breakthrough (`RENORM=0`):** Re-scaling surviving weights back up to 100% caused a `128k` Needle failure and dropped Code accuracy to `80%` at `k2/p75`. Turning re-scaling **OFF** (`RENORM=0`, inspired by decoupled `k1/k2` & RScale prior art) immediately rescued `k2/p75` to **Math `90%` / Code `100%` (5/5) / True `135k` Needle PASS (`128.9 tok/s`)** while pushing strict A-B-B-A **`DEC_GEO 243.40 → 259.65 (+6.68%, peak 267.1)`**, **`C3 406.4 (peak 414.6)`**, and **`eval 3× 359.3 tok/s`**!
-8. **`Patch 0092` — Hardware DMA Copy Engine P2P Prefill (`TF_P2P_DMA=1`, 100% bit-exact):** Offloaded prefill GPU-to-GPU transfers to the dedicated PCIe Hardware DMA Copy Engine (`cuMemcpyDtoDAsync_v2`) on unused IPC slots 2–3, overlapped with boundary `mixPre` work → cut prefill P2P time **13.6× (`609 → 44.8 ms`)**, **`+2.4%–2.7%` A-B-B-A prefill** (`PF16k 8,758` peak, `0` extra VRAM, **0 B spills**).
-9. **`Patch 0093` — Static MXFP8 Dense Weight Cache (`TF_INKLING2_MXFP8_CACHE=1`, 100% bit-exact):** Pre-converted all 48 layers' static Q8 dense weights (`q`, `r`, `gate`, `o`; `2.04 GiB/GPU`) to MXFP8 once at startup, eliminating **1,156 redundant `tf_ink2_q8_to_mxfp8` conversions (`126.14 ms` = `5.3%` of 32k prefill)** right on the 300 W power ceiling → **`+1.08%–1.52%` A-B-B-A across `16k–128k`** (`PF32k 8,475`, `PF64k 8,074`, `eval PF16k 8,269`, **0 CUDA kernel changes**).
-10. **`Patch 0094` (`EXP-031`) — `JSON-DUAL-SAM16` Agentic & JSON Drafting (100% bit-exact):**
-    - Solved the JSON-escape BPE tokenization split bug (originally surfaced by `@bebuu_ai` in vLLM) by lifting CUDA verify `window_rows 8 → 16` (`+2 MiB` VRAM, **0 CUDA changes**) and adding a lazy dual raw + JSON-escaped prompt suffix lookup index (`TF_INKLING2_JSON_COPY=1`), lifting 8-gram match rate from **`32.5% → 99.6%`**.
-    - **Strict A-B-B-A (realistic 5k-token agentic suite, 9/9 bit-exact SHA-256 at `FREE_RIDE=0`):** `GEO_ALL 227.7 → 324.4 (+42.45%)`, **`GEO_JSON 243.7 → 368.0 (+51.02%, 525+ tok/s 1× bursts!)`** (vs stock `COPY_DRAFTS=1` `-0.4%`), **`code_refactor +69.15%`**, `edit_file_json +50.17%`, `write_file_json +51.82%`, `eval 1× 169.1 → 232.1 (+37.3%)`, `Math 90% / Code 100%`, `135k` Needle PASS.
-11. **`Patch 0095-v2` (`EXP-009`) — 2.25-Bit Sink-Protected Page-0 Anchor-WHT Global KV (`TF_INKLING2_KV_ANCHOR2=1`, opt-in, default `0` bit-exact):**
-    - Keeps the first 64 "attention sink" tokens (Page 0) plus a 128-token streaming tail in lossless 16-bit BF16, stores one shared 8-bit "page anchor" per 64-token page to subtract the common baseline, and packs the remaining rotated residuals into 2-bit Lloyd-Max codes (`~2.25 bits` per value — half the memory of 4-bit KV, **0 B stack / 0 B spills** across `sm_80..sm_121`).
-    - **On `2× RTX PRO 6000 sm_120` (1M ctx):** Freed **`-4.48 GiB` VRAM** (`7.86 GiB` free across both GPUs), hit **NEW ALL-TIME PREFILL RECORDS** (`PF16k 8,605`, `PF32k 8,660`, `PF64k 8,273`, `eval PF16k 8,375`), **`135k` Needle PASS at `7,573 tok/s`**, **`Math 90% / Code 100%`**, `Tok/Solve 518.4`.
+2. **`Patch 0087` — Fix Patch `0063` DSpark Q4 Out-of-Bounds Bug (100% bit-exact):** Added dedicated FP32-output INT4 kernels (`tf_ink2s_q4_tcf_m1`/`m2`, **0 B stack / 0 B spills** across `sm_80..sm_121`) fixing an out-of-bounds memory read on discrete GDDR7 in non-RoCE TP=2 mode.
+3. **`Patch 0088` — `TF_KPROF` Per-Kernel CUDA Event Profiler:** Lightweight kernel-by-kernel GPU microsecond timer backing every decision with hard silicon measurements.
+4. **`Patch 0089` — Lift `mix_cl_rows 12 → 32` on `>=96`-SM GPUs (100% bit-exact):** Eliminated a 3× latency cliff (`53.5 → 17.4 µs`) on 188-SM `sm_120` while leaving 20-SM GB10 at `12` (`+11.2%` `C3`).
+5. **`Patch 0090` — Zero-NCCL Direct PCIe Gen5 CUDA IPC P2P (`TF_P2P=1`, 100% bit-exact):** Direct BAR1 writes with graph-safe spin sync and fixed `rank0 + rank1` FP32 order → **`114.4 GB/s` bidirectional (92.3% PCIe Gen5 SOL)**, `13.6 µs/call` decode, `+4.85%` decode, `+5.7%` prefill.
+6. **48-Layer `shared_gu_in` Re-Quant (`post_ldlq_sv`):** Byte-identical input Hadamard rotations (`suh`) across all 48 layers unlocked Blackwell `sm_120a` MXFP8 prompt kernels + BF16 fused down-projection (`PF32k 5,931 → 8,028 tok/s`, `+35.4%`).
+7. **`Patch 0091` + `EXP-030` (`RENORM=0`) — Batch-Aware Free-Ride-MoE (opt-in, default `0` bit-exact):** Keeps every "free-rider" expert already loaded for 2+ tokens in a batch and prunes only low-mass singleton tail experts. Turning weight re-scaling **OFF** (`RENORM=0`) rescued `k2/p75` to `Math 90% / Code 100%` and lifted `C3` past `414+ tok/s`.
+8. **`Patch 0092` — Hardware DMA Copy Engine P2P Prefill (`TF_P2P_DMA=1`, 100% bit-exact):** Offloaded prefill GPU-to-GPU transfers to dedicated PCIe DMA Copy Engines overlapped with `mixPre`, cutting prefill P2P **13.6× (`609 → 44.8 ms`)** with `0` extra VRAM.
+9. **`Patch 0093` — Static MXFP8 Dense Weight Cache (`TF_INKLING2_MXFP8_CACHE=1`, 100% bit-exact):** Eliminated 1,156 redundant `q8_to_mxfp8` conversions per prefill (`2.04 GiB/GPU`, `0` CUDA kernel changes).
+10. **`Patch 0094` (`EXP-031`) — `JSON-DUAL-SAM16` Coding-Agent Drafter (100% bit-exact):** Fixed `@bebuu_ai`'s JSON-escape BPE split bug (`32.5% → 99.6%` match rate) with a dual raw + JSON-escaped suffix index and `window_rows=16` (`+2 MiB`, `0` CUDA changes) → **`GEO_JSON 384.2–384.9`** (`525–565 tok/s` 1× bursts!).
+11. **`Patch 0095-v2` (`EXP-009`, causality-fixed) — 2.25-Bit Sink-Protected Anchor KV (opt-in, default `0` bit-exact):** Keeps Page-0 attention sinks (`0..63`) and 128-token tail in lossless BF16 + 64-token FP8 page anchors + 2-bit rotated residuals → **`-4.48 GiB` VRAM freed** at `1M` context, passing **`512K` (`56.1 tok/s` decode!)** and **`~1M` (`35.7 tok/s` decode!)** Needles with `cached=0`!
+12. **`Patch 0096-v2` (`EXP-069 TIERA=2`) — Anchor-Protected Prefill MoE Skip (opt-in, default `0` bit-exact):** Protects all 9 Global-Attention & AttnRes anchor layers at `0%` skip while skipping low-norm tokens on interior SWA layers (`rows >= 256`, `0 B` spills) → pushed prefill to **`PF16k 9,758`, `PF32k 9,760–9,792` (peak `9,811+`), `PF64k 9,350–9,368`, `PF128k 8,505`**, while holding `Hard-20 17/20 (85.0%)`!
+13. **`Patch 0097` (`EXP-116`) — Dual-Threshold `FREE_RIDE` (pure Zig, opt-in):** Applies aggressive `k1/p65` on the 39 local SWA layers while protecting the 9 anchor layers at `k6/p90` (`renorm=0`) → strict A-B-B-A **`GEO_ALL +2.18%`**, `C3 422.5`, `Math 90%`, `Code 100%`, `Hard-20 17/20`, `512K` & `~1M` Needles PASS.
+14. **`Patch 0098` (`EXP-193`) — `DIFF-MIRROR` Edit-Cursor Drafter (pure Zig, 0 CUDA, 0 VRAM, 100% lossless):** Tracks a dual edit cursor inside TensorFold's CPU drafter for unified diffs and file edits → strict 4-leg fresh-restart A-B-B-A **`diff_patch 338–346 (+49.7%)`**, **`diff_patch_zig 372.5 (+63.5%!)`**, **`GEO_ALL 370.5–375.6`**!
 
 ---
 
-## 3. Cluster #2: 2× NVIDIA DGX Spark (`sm_121`, GB10, `2.55 bpw`, `200G RoCE`)
+## 3. Cluster #2: 2× NVIDIA DGX Spark (`sm_121`, GB10, `2.55 bpw`, `1,048,576` [`1M`] Context = `4.0×` Mia!)
 
-Because GB10 has **273 GB/s LPDDR5X** memory bandwidth per node (roughly `1/6th` of RTX PRO 6000's GDDR7), every single byte cut from MoE weights, static dense conversions, prompt copies, and global KV cache compounds dramatically — culminating in **doubling context from `262K → 512K` AND breaking `100+ tok/s` on 594B Inkling-2-Small!**
+On `2× DGX Spark` (`273 GB/s` LPDDR5X per node, `200 GbE RoCE`), every byte saved across MoE weights, custom `sm_121a` kernels, RoCE prefill transfers, suffix/diff drafting, and 2.25-bit Anchor KV compounded into **quadrupling stock context from `262K → 1,048,576 (1M)` (`4.0×` Mia!) while breaking `104–115 tok/s` decode and `2,900+ tok/s` prefill on 594B Inkling-2-Small!**
 
-### Complete 4-Round Progression on 2× DGX Sparks (`2.55 bpw`)
+### Complete End-of-Climb Progression on 2× DGX Sparks (`2.55 bpw`)
 
-| Round & Stack on 2× DGX Sparks (`sm_121`) | Context | `DEC_GEO` | `C1` | `C2` | `C3` | `S1 / S2` | `PF32k` | Math / Code | Tok/Solve | Needles |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| **Baseline** (`FREE_RIDE=0`, stock planner) | `262K` | `49.9` | `62.0` | `45.5` | `66.2` | `35.5 / 46.8` | `~2,365` | `90% / 100%` | `480.9` | `78.5k` PASS |
-| **R1:** `EXP-030` (`k2/p75 R0`) + Calibrated Planner (`GRANT=1`) | `262K` | `61.9` (`eval 72.9`) | `63.2` (eval 1×) | `—` | `84.1` (eval 3×) | `43.2 / 61.5` | `2,403` (16k) | `90% / 100%` | `496.9` | `78.5k` PASS |
-| **R2:** `+ 0093` MXFP8 Cache + `DSWAP/L2` (unlocked by `EXP-030`!) | `262K` | `65.5` (+31.4%) | `70.6` | `78.2` | `72.3` | `47.2 / 64.0` | `2,436` (16k) | `90% / 100%` | `498.5` | `78.5k` PASS (`2,321`) |
-| **R3:** `+ 0094` `JSON-DUAL-SAM16` (100% bit-exact, 8/8 SHA) | `262K` | `65.0` | **JSON `106.4` (+47.9%)** | **Refactor `106.4` (+58.5%)** | `GEO_ALL 94.1` (+37.4%) | — | `2,346` (16k) | `90% / 100%` | `486.9` | `78.5k` PASS |
-| **R4B CHAMPION:** `+ 0095-v2` Causality-Fixed 2.25b Anchor2 KV | **`512K` (2×!)** | **`72.7` (+45.8%!)** | **`76.3` (+23.1%)** | **`94.2` (+107.3%!)** | **`101.7` (+53.6% — 100+!)** | **`44.7 / 62.1`** | **`2,459.6`** | **`90% / 100%` (5/5)** | **`481.7`** | **`78.5k` & `135k` PASS!** |
+| Milestone Stack on 2× DGX Sparks (`sm_121`) | Context | `DEC_GEO` | `C1` | `C3` | `S2` | `GEO_JSON` | `PF16k / PF32k / PF64k` | Math / Code | Needles |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| **Baseline** (`FREE_RIDE=0`, stock Mia) | `262K` (`1×`) | `49.9` | `62.0` | `66.2` | `46.8` | `72.0` | `2,330 / ~2,365 / —` | `90% / 100%` | `78.5k` PASS |
+| **R1–R3:** `EXP-030` + `0093` MXFP8 + `0094` `JSON-DUAL-SAM16` | `262K` (`1×`) | `65.5` | `70.6` | `84.1` | `64.0` | `106.4` | `2,452 / — / —` | `90% / 100%` | `78.5k` PASS |
+| **R4B–R5:** `+ 0095-v2` Anchor2 KV + `0096` Prefill Skip | `512K` (`2×`) | `72.7` | `76.3` | `101.7` | `62.1` | `108.2` | `2,578 / 2,467 / 2,477` | `90% / 100%` | `78.5k, 135k` PASS |
+| **R9:** `+ 0099` (`EXP-045-V2` 128-col `sm_121a` EXL3 `down_proj`) | `512K` (`2×`) | `71.2` | `76.8` | `105.2` pk | `64.5` | `109.4` | `2,673 pk / 2,545 / 2,576` | `90% / 100%` | `78.5k, 135k` PASS |
+| **R10:** `+ 0100` (`EXP-139` Coalesced `LAPR-AR` `ROCE_COMP=2`) | `512K` (`2×`) | `72.4` | `78.9` | `105.4` | `64.9` | `109.4` | `2,903 / 2,886 pk / 2,873 pk` | `90% / 100%` | `78.5k` (`28.7s`), `135k` (`52.7s`) |
+| **FINAL CHAMPION (`spark-r11` + `1M` ctx + `0098` `DIFF-MIRROR`):** | **`1,048,576` (`4.0×` Mia!)** | **`72.2–72.7` (`+45.8%`)** | **`80.0–82.4` (`+29–33%`)** | **`104.1` avg / `114.8` pk (`+73%` pk!)** | **`65.6` (`+40.2%`)** | **`111.4–113.2` (`+57.2%`!)** | **`2,903` avg (`2,918` pk, `eval 2,929` `+25.7%`) / `2,901–2,924` / `2,827–2,873`** | **`90.0% (9/10) / 100.0% (5/5)` (`Tok/Solve 462.9`)** | **ALL `6/6` PASS up to `~1M`!** |
 
-### Key Sparks Overnight Highlights
+### Final `2× DGX Spark` `1M`-Context Needle Sweep (`6/6` PASS!)
 
-- **Round 2 (`0093` MXFP8 Cache + `L2_STAGE` / `L2_PREFETCH` / `EXL3_DEC_SWAP`):** On stock unpruned MoE, L2 prefetch/staging had regressed; once `EXP-030` shrank the active MoE working set by ~40%, `EXL3_DEC_SWAP=1` + `L2_STAGE=1` + `L2_PREFETCH=1` + `0093` MXFP8 Cache stacked cleanly (`DEC_GEO 61.70 → 65.5`, `S1 47.2` `+33.1%`, `S2 64.0` `+36.8%`, `PF16k +4.0%`, `100%` bit-exact vs `EXP-030` SHA).
-- **Round 3 (`Patch 0094` `JSON-DUAL-SAM16` on `sm_121`):** Strict A-B-B-A on the agentic suite delivered **`GEO_JSON 71.95 → 106.40 tok/s (+47.9%, peak 109.8)`**, **`code_refactor 67.10 → 106.35 tok/s (+58.5%, peak 109.2)`**, **`GEO_ALL 68.50 → 94.10 (+37.4%)`**, with **8/8 bit-exact SHA-256** and zero regression on non-copy decode (`64.90 → 65.00`).
-- **Round 4 → 4B (`Patch 0095-v2` 512K Context + Speculative Causality Fix):**
-  - **2× context for essentially free:** `262K` `int4` used `101.845 GiB/Spark` → `262K` `ANCHOR2` dropped to `101.297 GiB` (`-0.548 GiB/Spark`) → **`512K` (`524,288` ctx) `ANCHOR2` uses `102.142 GiB` (`+0.297 GiB` total for 2× context!)**.
-  - **The critical bug we caught and fixed (`v1 → v2`):** Round 4 (`v1`) hit `DEC_GEO 68.4` and passed `135k` Needle, but dropped Code to `80%` (Code 05/5 hit the token cap). Root-causing it exposed a subtle **speculative-decode causality leak** in `attention.cu` when a drafted batch straddled a 64-token page boundary. Fixing the tail mirror in `tf_ink2_pack_anchor2`, pre-writing committed pages in `tf_ink2_prep_conv2`, and clamping `full_end = s.p0 & ~63` in `tf_ink2_attn_db2` restored **100% bit-exactness across cached vs. uncached runs (`draft=False` SHA `c8e258e00164`)**, restored **`Code 100% (5/5)`** (`Tok/Solve 481.7`), jumped **`DEC_GEO 68.4 → 72.7 (+45.8% vs stock)`**, broke **`C3 = 101.7 tok/s`**, and ran **`135k`-depth cached decode at `~35+ tok/s` pure decode (`23.8 tok/s` end-to-end including uncached tail)!**
+Running full `1,048,576`-token context (`4.0×` stock Mia's `262K`) with zero rebuild via `Patch 0095-v2` Anchor2 Global KV + `Patch 0100` Coalesced `LAPR-AR` + `Patch 0099` `sm_121a` EXL3 `down_proj` + `Patch 0098` `DIFF-MIRROR` (`GEO_ALL = 108.3–110.1`, `AGG = 110.4`, `diff_patch = 102.9` `+49.8%`, `diff_patch_zig = 113.0` `+57.8%`), **all 6 long-context needles passed verbatim** with **`4.98 GiB` minimum `MemAvailable`** on the primary Spark node (steady `5.1 GiB`, secondary node `10.5 GiB`):
+
+| Needle Context Depth | Prompt Tokens | Wall Time | Effective Prefill Rate | Result |
+|---:|---:|---:|---:|---|
+| **`78.5k`** | `~78,500` | **`28.39 s`** *(sub-30s!)* | `2,764 tok/s` | **PASS** |
+| **`135k`** | `~135,000` | **`52.65 s`** *(sub-55s!)* | `2,562 tok/s` | **PASS** |
+| **`262k`** | `~262,000` | **`118.70 s`** | `2,208 tok/s` | **PASS** |
+| **`350k`** | `~350,000` | **`168.40 s`** | `2,080 tok/s` | **PASS** |
+| **`512K`** | **`511,135`** | **`280.05 s`** | **`1,825 tok/s`** | **PASS** |
+| **`~1M`** | **`981,321`** | **`763.82 s`** | **`1,285 tok/s`** | **PASS (`min MemAvail 4.98 GiB`)** |
+
+### Why Patches `0099` and `0100` Were So Big on `sm_121`
+
+- **`Patch 0099` (`EXP-045-V2`, `sm_121a` 128-Col L2-Cached EXL3 `down_proj`, 100% bit-exact):** Custom 4-N-warp zero-SMEM-epilogue decode kernel (`0 B` spills across `sm_80..sm_121a`) tailored for GB10's 20 SMs and 24 MiB L2, pushing `C3` past `104–114.8 tok/s` and `C1` to `80.0–82.4 tok/s`.
+- **`Patch 0100` (`EXP-139` Coalesced `LAPR-AR`, `TF_ROCE_COMP=2`, bit-identical across ranks):** Attacked the #1 Sparks prefill bottleneck (`roce_allreduce_bf16` at `18.92%` of prefill) using 256-block CTA-coalesced WHT32-INT4 (`3.56×` wire reduction) on SWA & MLP layers + 128-block FP8-E4M3 (`1.88×` reduction) on global attention + exact BF16 on L0/L47 (`grid=96`, `0 B` spills `sm_80..sm_121a`). Strict 4-leg A-B-B-A jumped **`PF16k +9.1%` (`2,903` avg / `2,918` pk, `eval PF16k 2,929`, `+25.7%` vs Mia `2,330`)**, **`PF32k +10.1%` (`2,901–2,924`)**, **`PF64k +9.8%` (`2,827–2,873`)**, and cut `78.5k` Needle to `28.39s`!
 
 ---
 
-## 4. Honest Kills & Overnight Scientific Verdicts (What Did NOT Win — and Why)
+## 4. Upstream Milestone & Honest Kill-Tests (What Survived vs. What Died on Real Silicon)
 
-Publishing negative and nuanced results is just as valuable as publishing records. Every hypothesis below was held to strict pre-registered gates:
+Publishing negative results and architecture-specific trade-offs is just as valuable as publishing speed records. Every hypothesis below was held to strict pre-registered gates:
 
-| Experiment | What We Tested | Verified Result | Plain-English Engineering Verdict |
+### Upstream Milestone (`ashhart/TensorFold`)
+
+- **✅ [`ashhart/TensorFold#6089`](https://github.com/ashhart/TensorFold/pull/6089) (`tf_ink2_mix_rows` templated row cache, `0 B` spills across `sm_80..sm_121`):** Marked **`READY to land`** by Synthena / `@ashhart` after fixing dynamic-row fallback and register pressure to `0 B` spills!
+- **🛑 Self-Closed [`ashhart/TensorFold#6088`](https://github.com/ashhart/TensorFold/pull/6088):** Our 2-stage `cp.async` ring on `sm_120` `nvfp4_experts` passed bit-exactness, but `tools/perf_receipt.py` measured **`172.47 → 160.01 tok/s (-7.22%)`** on `nvidia/Qwen3.6-35B-A3B-NVFP4`. We closed our own PR immediately rather than merge a regression.
+
+### Complete Honest Kill-Test Ledger
+
+| Experiment | What We Tested | Verified Silicon Result | Plain-English Engineering Verdict |
 |---|---|---|---|
-| **`EXP-009 Gate-1b`** (Pre-Kernel Proof) | Keeping Page-0 attention sinks (`0..63`) in BF16 + 64-tok FP8 Page-Anchor + 2-bit Lloyd-Max rotated residuals on `Inkling-2-Mini` | **DECISIVE PASS:** **`6/6` Needles**, `KL = 0.00730` (**`-57.1%`** lower next-word drift than vanilla 2-bit `0.01702`, **`-38.6%`** lower than vanilla 2-bit + Sink64) | Directly graduated into **`Patch 0095`**, freeing `4.48 GiB` on `sm_120` and doubling `2× DGX Sparks` to **`512K` context**. |
-| **`EXP-042` Zero-Shot Prefill MoE-Skip** | Skipping `30%–40%` of middle-layer (`L6..L17`) prefill MoE FFN tokens using attention-delta norm or router energy while keeping 100% Attention + KV writes intact | **CLEAN KILL on heuristics:** At 30% skip, `attn_delta` (`KL 0.0564`) and `router_energy` (`KL 0.0500`, missed 1 needle) failed to beat random skip (`KL 0.0506`). **Oracle silver lining:** true `||MLP(x)||_2` oracle **passed** (`KL 0.0189` at 30%, `-62.6%` vs random, `6/6` Needles; `KL 0.0298` at 40%, `6/6` Needles). | Redundancy genuinely exists in middle-layer prefill FFNs, **but** zero-shot heuristics cannot spot it — unlocking it will require a tiny learned `||MLP(x)||_2` magnitude predictor. |
-| **`EXP-034` Real `exllamav3` 24-Layer Proof** | Full 24-layer `Inkling-2-Mini` build using the real `exllamav3` (`mcg`) quantizer comparing Two-Piece Residual EXL3 vs. Single-Piece sensitivity-weighted EXL3 at `2.25–2.50 bpw` | Two-piece `exp034_2.25_top2` cut KL **`-25.4%`** (`0.0523 → 0.0390`, `Code 4/4`, `6/6` Needles) for `+3.1%` decode bytes. **HOWEVER**, single-piece `exllamav3` beat it at the same stored budget: `single_2.25_hot25` (`KL 0.0330`, **18% lower**) and `single_2.50_hot50` (`KL 0.0238`, **62% lower** than `exp034_2.50_top2`'s `0.0386`)! | Saved a 5-hour 594B re-quant: layer-wise single-piece EXL3 preserves `100%` TensorFold MXFP8 `promptable()` with lower drift and zero custom kernels. Keep `EXP-034` specifically for VRAM-starved `<= 2.25 bpw` regimes locked to a uniform `2.00b` base. |
-| **`EXP-043` Surgical `2.15 → 2.22 bpw` Upgrade** | Investing Patch 0095's freed `4.48 GiB` VRAM into upgrading the 9 highest-sensitivity `down_proj` layers (`[12,17..22,28,45]`) from 2-bit → 3-bit (`+4.27 GiB` disk, built in `27.6 min`) | Cut layer rounding error **`4.04×–4.44×`** on upgraded layers, preserved `48/48` `shared_gu_in` + `promptable`, passed `135k` Needle (`7,412 tok/s`) & `90%/100%` eval — **BUT** dipped `17/20 → 16/20` on the 20-task hard suite and cost **`-4.5%` decode** (`DEC_GEO 255.7 → 244.2`) | Proves our `2.15 bpw shared_gu_in` allocation is **already at the optimal quality/speed sweet spot** on `192 GiB` VRAM — keeping the freed `4.48 GiB` as clean KV/cache headroom wins! |
-| **`EXP-032A` Draft Temperature Scaling** (`arXiv:2611.33111`) | Scaling drafter temperature (`T_d = 0.55..1.20`) to boost sampled decode (`S1`/`S2`) | **`T_d = 1.00` strictly won** (`39.56%` accept, `S1=150.7`, `S2=235.3`); both sharper (`-5.6%..-13.5%`) and flatter (`-5.7%..-8.0%`) regressed | Under TensorFold Patch `0079`'s **seed-coupled Gumbel-max racing** (shared random noise), `T_d = 1.00` is the unique variance-matched optimum. |
-| **`EXP-029` P2P-Shadow L2 Prefetch** | Using idle warps during the `13–18 µs` PCIe P2P wait to pre-load next-layer weights into L2 | Standalone microbench won **`-18.2%` (`-4.93 µs`)**, **100% bit-exact**, yet full E2E A-B-B-A **regressed `-0.74%` GEO (`C3 -1.6%`)** | On a **300.00 W power-capped** GPU, speculative L2 prefetches burned power budget and **evicted hot shared MoE weights** already sitting in L2. |
-| **`EXP-025` FITQ 3-Bit Unpack on `sm_120`** (`Morrowmake/fitq`) | Comparing FITQ's `0.97 ops/wt` unpack vs. EXL3's `5.26 ops/wt` Hadamard unpack at identical 3.0 bpw GDDR7 traffic | Won **`1.24×`** at `M=1` SIMT (`104 vs 129 µs`), shrunk to **`1.043×`** at `M=4..16` and **`1.020–1.022×`** at `M=32..64` on Blackwell FP8 Tensor Cores | Once batching reaches `M >= 4..32`, Blackwell Tensor Cores hide EXL3's extra unpack math almost completely (`1.02×` delta), leaving EXL3's accuracy advantage decisive. |
-| **`EXP-026` UBTree Speculative Branching** (`arXiv:2609.39972`) | Replacing an 8-token draft chain with a 12–14 node branching tree on `Inkling-2-Mini` (`T=0.7`) | Accepted tokens grew **`1.161×`** (missed `>=1.25×` gate) while unique loaded MoE experts grew **`+20.8%`** → **net `-1.74%` BW-modeled speedup** | On 128–384 expert MoEs, sibling branches only share `51.3%` of experts — extra tree nodes trigger too many extra weight loads. |
-| **`EXP-037` GEAR-RACE-C3-MERGE** | 3 parallel streaming requests (`T=0.6`) with instant socket abort on first passing unit test (Code) or 2-of-3 consensus (Math) | **1.22× faster**, **`-41.7%` fewer tokens**, **1.29× higher solved/sec** vs naive Best-of-3 (`85%` early cancels, `17/20`), **but** fast `C1` greedy solved `17/20` in `43.6s` vs `79.9s` | Huge win over naive Best-of-N — best used **router-gated for hard/uncertain tasks**, not unconditionally over fast single-stream greedy. |
-| **Earlier Clean Kills (`EXP-005`, `006`, `008`, `011`, `012`, `013`, `032-DOWN-BAND`, `033`, `034-FRFUSE`)** | Krylov/Anderson extra looping, Cross-Expert SVD basis, 1b/2b sparse KV radar, Pass-1 Spec-Shear, Loop-Delta MoE/KV reuse, `DOWN_BAND`, P2P reg-cache + `vec4` router, fused `free_ride_plan` & `rowdot3` | All failed pre-registered accuracy or E2E A-B-B-A gates and were cleanly reverted (zero dead code left in the patch stack!) | MoE experts are nearly orthogonal (`r=1` `<1%` variance); global attention layers are diffuse; 32k prefill is pinned at `300.00 W`; CUDA Graphs + PDL already hide 1-CTA launches. |
+| **Wave-7 `sm_120` 300 W Roof Kills** (`GU-C32`, `GU-SK2`, `ROWDOT-VEC`, `MXFP8-KV`, `EXL3-MXFP8-S4`) | 5 deep CUDA optimizations targeting #1 `TF_KPROF` kernels (`exl3_mxfp8.cu` 57.9% of PF32k, 32-col decode tiles, Split-K=2, vectorized `rowdot`/`route`, cached MXFP8 `k/v`) | `EXL3-MXFP8-S4` removed runtime divisions, modulos, 2nd `cp16z` loop & software `tanhf` (bit-exact!), yet `PF32k` was absorbed by the **300.00 W TDP cap**; `GU-C32` lost (`cols=64` is exact `sm_120` Pareto optimum); `GU-SK2` flipped tie-break SHA; `ROWDOT-VEC` was flat under CUDA Graphs; `MXFP8-KV` serialized side-stream overlap (`-2.5%` PF) | Proves our live `98/98` `2× RTX PRO 6000` stack is **firmly pinned on the 300.00 W hardware energy-per-token ceiling** — micro-ALU cleanups are absorbed by power throttling, so zero dead code was kept. |
+| **`EXP-045-V2` on `sm_120` vs `sm_121`** | Porting `Patch 0099` (`128`-col EXL3 `down_proj`) from 20-SM DGX Spark (`sm_121`) to 188-SM RTX PRO 6000 (`sm_120`) | **WIN on `sm_121`** (`C3 104.1` avg / `114.8` pk); **CLEAN KILL on `sm_120`** (`-3.19%` `DEC_GEO`, `-2.81%` `GEO_ALL`) | Architecture-specific physics: 20-SM GB10 wants wider `128`-col CTAs for L2 reuse; 188-SM PRO 6000 needs `64`-col CTAs to fill all 188 SMs! |
+| **`EXP-116` Dual-FR on Sparks** | Porting `Patch 0097` (`k1/p65` SWA + `k6/p90` Anchor) from `sm_120` to `2× DGX Sparks` | **WIN on `sm_120`** (`GEO_ALL +2.18%`, `Hard-20 17/20`); **REVERTED on `sm_121`** where uniform `k2/p75` stayed faster & cleaner | Each cluster runs its own proven Pareto winner (`k1/p65+anchor` on `sm_120`, `k2/p75 R0` on `sm_121`). |
+| **`EXP-214` Interleaved Anchor2 KV** | `[K_32B, V_32B]` 128B-aligned Anchor2 KV layout + LUT `deq8` on `sm_120` | **CLEAN KILL:** Existing strided layout already saturated bandwidth cleanly with zero overhead | Reverted cleanly. |
+| **`EXP-223` NOWAIT & `EXP-229` Router-Pow** | Hesitation-token logit bias (`-4.0`/`-2.5`) and zero-BW router sharpening (`w^1.20`, `w^1.30`) on live 594B `sm_120` | **CLEAN KILL on both:** Both failed mandatory Hard-20 gate (`17/20 → 16/20`, code `6 → 5`) and regressed `DEC_GEO` (`-1.7%` to `-4.4%`) | Always validate zero-training logit/router tweaks on the live 594B Hard-20 gate — offline proxy gains did not survive on clean `2.15 bpw` + `Patch 0097`. |
+| **`EXP-226B` DSpark-Fork-WideK** | Widening MoE `k=10` only on the rejected speculative fork row | **CAUSALLY INCOMPATIBLE:** Single-pass CUDA-graphed DSpark verify runs all 48 layers before the LM head learns which row rejected (`~2×` latency to rerun) | Audited before writing a line of CUDA; skipped cleanly. |
+| **`EXP-R12-COSTS-SPARK`** | Re-calibrating `TF_INKLING2_LONE_COSTS` / `SHARED_COSTS` from live `spark-r11` `VERIFY_TRACE` medians | **REVERTED (4-leg A-B-B-A):** Stock calibrated table beat recalibrated (`DEC_GEO 71.9 vs 71.4`, `GEO_ALL 110.1 vs 109.2`, 4/4 identical SHA) | Kept the faster existing `spark-r11` cost table. |
+| **`EXP-034` Real `exllamav3` 24L Proof & `EXP-043` `2.15 → 2.22 bpw`** | Two-piece Residual EXL3 vs single-piece `exllamav3` (`24L` Mini), plus investing freed `4.48 GiB` into top-9 `down_proj` layers on 594B | Single-piece beat two-piece KL by **18–62%** at `2.25–2.50 bpw`; `EXP-043` cut layer MSE `4.4×` but dipped Hard-20 `17/20 → 16/20` & `-4.5%` decode | Saved 5+ hours of re-quant and proved `2.15 bpw shared_gu_in` is the optimal `192 GiB` sweet spot. |
+| **Earlier Clean Kills (`EXP-025`, `026`, `029`, `032A`, `037`, `059`)** | `FITQ` unpack, `UBTree` MoE trees, P2P-Shadow L2 prefetch, Draft Temp `T_d != 1.0`, `GEAR-RACE`, fused 8L Block-AttnRes under CUDA Graphs | All failed pre-registered E2E A-B-B-A or accuracy gates and were cleanly reverted (zero dead code in `0086–0100`!) | Tensor Cores hide unpack math (`1.02×` at `M=64`); `T_d=1.00` is the Gumbel-max optimum; CUDA Graphs + PDL already hide 1-CTA launches. |
 
 ---
 
 ## 5. Credits & Attribution
 
-- **`@MiaAI_lab` (`MiaAI-Lab`):** Open Blackwell & DGX Spark Inkling-2 serving recipes, `exl3-fast-quant`, and v1.0–v1.2 patch stacks.
-- **`@ashhart` / `@ashxhart` (`ashhart/TensorFold`):** Native Zig + CUDA inference engine and bit-exact verification discipline.
+- **`@MiaAI_lab` (`MiaAI-Lab`):** Open Blackwell & DGX Spark Inkling-2 serving recipes, `exl3-fast-quant`, and v1.0–v1.2 base patch stacks (`0001–0085`).
+- **`@ashhart` / `@ashxhart` (`ashhart/TensorFold`):** Native Zig + CUDA inference engine, bit-exact `tools/perf_receipt.py` verification discipline, and reviewing/approving `PR #6089`.
 - **`@bebuu_ai`:** Identified the JSON-escape BPE tokenization split bug that inspired `Patch 0094` (`EXP-031`).
+- **`@Drain29` (Zach Reichert):** Hardware lab engineering, dual-cluster speed climb (`Patches 0086–0100`), and open kill-test ledger.
 - **Thinking Machines Lab:** Open Apache-2.0 `Inkling-2-Mini` and `Inkling-2-Small` weights.
-- **Equitz & Cover (1991), `@Memoirs`, `@arnaudmercier`, `@Morrowmake`, Liang et al., Hoonki Lee et al., and all cited researchers** (full table in `CREDITS.md`).
+- **Equitz & Cover (1991), `@Memoirs`, `@arnaudmercier`, `@Morrowmake`, Liang et al., Hoonki Lee et al., and all cited researchers** (full attribution table in [`../CREDITS.md`](../CREDITS.md)).

@@ -1,129 +1,114 @@
 # Readable X Posts & Threads (`@Drain29`)
 
-> Plain-English, hardware-first posts ready for review before publishing to `github.com/ZReich/local-ai-lab`. Every technical concept is explained in everyday language, every number comes from mirrored A-B-B-A runs, and every external idea is explicitly credited.
+> Plain-English, hardware-first posts ready for review on `github.com/ZReich/local-ai-lab`. Every technical concept is explained in everyday language, every number comes from mirrored A-B-B-A runs, and every external idea is explicitly credited.
 
 ---
 
-## Post 1 — `Patch 0094` / `EXP-031`: Fixing the JSON-Escape Bug (+51% JSON Tool Calls / +69% Code Refactors, 100% Bit-Exact)
+## Post 1 — Full `1,048,576` (`1M`) Context on **2× NVIDIA DGX Sparks** (`4.0×` Stock!) + `6/6` Needles PASS & `114.8 tok/s` Peak
 
 ### Main Post (Thread Opener)
-We just made a **594-billion-parameter local model** write JSON tool calls **+51% faster (hitting 525+ tok/s single-stream!)** and refactor code **+69% faster** — with **100% bit-identical output** (zero quality change, literally the exact same token hashes).
+We just ran **594-billion-parameter Inkling-2-Small** at **full `1,048,576` (`1M`) context (`4.0×` stock!)** on **2× NVIDIA DGX Sparks** — passing **ALL `6/6` Needle-in-a-Haystack tests all the way to `981,321` tokens** with `4.98 GiB` of free RAM to spare!
 
-Even on **2× NVIDIA DGX Sparks**, it pushed JSON tool calls to **`106.4 tok/s (+47.9%)`** and code refactors to **`106.4 tok/s (+58.5%)`** — 8/8 bit-exact!
+And it didn't just fit — it flew:
+- **`104.1 tok/s` avg / `114.8 tok/s` peak** 3-stream code (`+73%` peak vs stock `66.2`!)
+- **`111.4–113.2 tok/s`** JSON tool calls (**`+57.2%`**) & **`113.0 tok/s`** Zig code diffs (**`+57.8%`**, lossless!)
+- **`2,903 tok/s`** prompt prefill (**`eval 2,929`**, **`+25.7%`** vs stock `2,330`)
+- **`Math 90% (9/10)` · `Code 100% (5/5)`** (`Tok/Solve 462.9`)
 
-All it took was fixing a sneaky tokenizer blind spot first flagged by `@bebuu_ai`. 🧵👇
+Built on `@ashhart`'s TensorFold + `@MiaAI_lab`'s open Spark recipe. Here's how we did it in plain English 🧵👇
 
-### Reply 2 (The Plain-English Bug)
-When a local coding agent edits a file, the original code sits in your prompt as normal text.
+### Reply 2 (How `Patches 0095-v2`, `0098`, `0099` & `0100` Stacked on Sparks)
+Four clean patches unlocked `1M` context AND record speed at the same time (all **0 register spills** across `sm_80..sm_121`):
+1. **2.25-Bit Sink-Protected Anchor KV (`Patch 0095-v2`):** Long conversations eat memory storing past tokens ("KV cache"). Keeping the first 64 "compass-needle" sink tokens + 128-token tail in lossless 16-bit BF16, storing one 8-bit page anchor per 64 tokens, and packing rotated leftovers into 2-bit codes cut global KV memory in half — unlocking **`4×` context (`262K → 1M`)** with **0 quality loss**!
+2. **Coalesced RoCE Prefill Compression (`Patch 0100`):** Across the 200 GbE link between the two Sparks, prefill communication was the #1 bottleneck (`18.9%`). Compressing interior layers to rotated 4-bit codes (`3.56×` less wire data), global attention to 8-bit FP8, and keeping layers 0 & 47 exact 16-bit jumped prefill **`+25.7%`** (`PF16k 2,903`, `PF32k 2,901–2,924`, `PF64k 2,827–2,873`)!
+3. **`sm_121a` 128-Col EXL3 `down_proj` (`Patch 0099`):** Custom 4-warp L2-cached decode kernel tuned for GB10's 20 SMs (`C1 80.0–82.4`, `C3 104.1 / 114.8 pk`, `DEC_GEO 72.2–72.7`, `+45.8%`).
+4. **Lossless `JSON-DUAL-SAM16` + `DIFF-MIRROR` (`Patches 0094 + 0098`):** Pure-CPU drafters for JSON strings (fixing `@bebuu_ai`'s escape-split bug) and unified code diffs (`GEO_JSON 111.4–113.2`, `diff_patch 102.9`, `diff_patch_zig 113.0`, **100% lossless**!).
 
-Fast engines use a **prompt-copy trick** (a tiny lookup index of phrases already in your prompt) to guess long chunks of unchanged code and verify 16 tokens in one GPU pass.
+### Reply 3 (Every Single `1M` Needle Receipt on 2× DGX Sparks)
+All **6/6** uncached Needle-in-a-Haystack tests passed verbatim on the live `1M` `spark-r11` stack:
+- **`78.5k`:** PASS in **`28.39s`** (`2,764 tok/s`)
+- **`135k`:** PASS in **`52.65s`** (`2,562 tok/s`)
+- **`262k`:** PASS in **`118.70s`** (`2,208 tok/s`)
+- **`350k`:** PASS in **`168.40s`** (`2,080 tok/s`)
+- **`512K` (`511,135` tok):** PASS in **`280.05s`** (`1,825 tok/s`)
+- **`~1M` (`981,321` tok):** PASS in **`763.82s`** (`1,285 tok/s`, min `MemAvailable = 4.98 GiB`!)
 
-The catch: tool calls wrap your code inside a **JSON string** — turning quotes into `\"` and newlines into `\n`.
-
-That escaping slices words into completely different token IDs. The copy-drafter goes blind: match rate collapses to **32.5%**, and stock prompt-copy actually ran **-0.4% slower** on JSON tool calls!
-
-### Reply 3 (The Fix + Dual-Cluster Receipts)
-Our fix (`Patch 0094` on `@ashxhart`'s TensorFold + `@MiaAI_lab`'s Inkling-2-Small stack):
-1. Build a lightweight **dual lookup index** on the CPU — indexing both the raw prompt AND its JSON-escaped twin (`32.5% → 99.6%` match rate!).
-2. Widen the verify window from **8 → 16 tokens** (`+2 MiB` VRAM, **zero CUDA kernel changes**).
-
-Verified A-B-B-A on **594B Inkling-2-Small** (100% bit-exact SHA-256!):
-- **2× RTX PRO 6000 (300 W cap):** JSON tool calls **`+51.0%` (`368.0` geo, `525+ tok/s` 1× bursts)** · code refactor **`+69.2%`** · standard 1× eval **`169.1 → 232.1 tok/s (+37.3%)`** · `Math 90%` / `Code 100%` / `135k` Needle PASS.
-- **2× DGX Sparks (200G RoCE):** JSON tool calls **`+47.9%` (`106.4 tok/s`, pk `109.8`)** · code refactor **`+58.5%` (`106.4 tok/s`)** · `Math 90%` / `Code 100%`.
-
-Full patch + receipts: `github.com/ZReich/local-ai-lab`
+All 15 patches (`0086–0100`) & receipts: `github.com/ZReich/local-ai-lab`
 
 ---
 
-## Post 2 — `EXP-030`: Deleting 1 Line of Weight Re-Scaling Unlocked `414.6 tok/s` on 2× RTX PRO 6000 & `+45.8%` on 2× DGX Sparks
+## Post 2 — **2× RTX PRO 6000 (`300 W` Cap):** `9,811 tok/s` Prefill, `422.5 tok/s` Code, `372.5 tok/s` Zig Diffs & `35.7 tok/s` Decode **AT `~1M` Context!**
 
 ### Main Post (Thread Opener)
-Sometimes the biggest local AI speedup comes from *not* doing what every textbook tells you to do.
+Our **2× RTX PRO 6000 Blackwell Max-Q workstation** (strictly capped at **300.00 W per GPU**, `2.15 bpw`) just wrapped its end-of-climb sweep on **594B Inkling-2-Small** — and it is hitting numbers that feel unreal on a desktop:
+- **Prefill:** **`9,758` (`PF16k`) · `9,760–9,792` (`PF32k`, peak `9,811+`!) · `9,368` (`PF64k`) · `8,505` (`PF128k`)**
+- **Decode:** **`422.5 tok/s`** 3-stream code · **`384.9`** `GEO_JSON` (**`525–565 tok/s`** 1× bursts!) · **`372.5 tok/s`** Zig code diffs (**`+63.5%` lossless!**) · **`370.5–375.6`** 8-task `GEO_ALL`
+- **True `512K` Needle (`511,611` tok, cold):** PASS in **`96.66s`** (`5,293 tok/s` PF, **`56.1 tok/s` decode AT `512K`!**)
+- **True `~1M` Needle (`989,368` tok, cold):** PASS in **`296.00s`** (`3,343 tok/s` PF, **`35.7 tok/s` decode AT `~1M`!**)
+- **Quality:** **`Math 90% (9/10)` · `Code 100% (5/5)` · `Hard-20 17/20 (85.0%)`**
 
-By **turning OFF weight re-scaling** inside our batch-aware MoE expert pruner (`EXP-030`, a 3-line toggle), we pushed **594B Inkling-2-Small** to:
-- **`414.6 tok/s`** (3-stream code) on **2× RTX PRO 6000 (300 W cap)**
-- **`101.7 tok/s`** (3-stream code) & **`+45.8%` overall decode** (`DEC_GEO 49.9 → 72.7`) on **2× NVIDIA DGX Sparks** (stacked with our new 512K KV cache!)
+Here's what actually moved the needle — and the 5 Wave-7 optimizations we honestly killed when we hit the `300 W` physics ceiling 🧵👇
 
-While keeping **100% Code pass rate** and passing **135k-token Needle-in-a-Haystack** recall on BOTH clusters. 🧵👇
+### Reply 2 (The Plain-English Stack Behind `98/98`)
+1. **Direct PCIe Gen5 GPU-to-GPU Highway + Hardware DMA (`Patches 0090 + 0092`, 100% bit-exact):** Replaced NCCL with direct BAR1 memory writes (`114.4 GB/s` = `92.3%` PCIe Gen5 ceiling) and dedicated DMA Copy Engines (cutting prefill GPU-to-GPU time **13.6×: `609 → 44.8 ms`**).
+2. **Anchor-Protected Prefill Skip + Dual Free-Ride (`Patches 0096-v2 + 0097`):** Inkling-2-Small has 9 periodic "anchor" layers (Global Attention & Block-AttnRes) and 39 local sliding-window layers. Protecting the 9 anchor layers while pruning/skipping the 39 interior layers pushed prefill to **`9,811+ tok/s`** and `C3` to **`422.5 tok/s`** at `Hard-20 17/20`!
+3. **Lossless `JSON-DUAL-SAM16` + `DIFF-MIRROR` (`Patches 0094 + 0098`):** Pure-CPU suffix & dual edit-cursor drafters (0 CUDA changes, 0 extra VRAM) lifted JSON tool calls **`+57.9%`** (`525–565 tok/s` bursts) and unified code diffs **`+49.7%`** (`338–346`, Zig **`372.5` `+63.5%`**) with **100% lossless verification**.
+4. **2.25-Bit Sink-Protected Anchor KV (`Patch 0095-v2`):** Freed **`-4.48 GiB` VRAM** at `1M` context (`7.86 GiB` free!) while passing cold `512K` & `~1M` Needles.
 
-### Reply 2 (How Free-Ride-MoE Works in Plain English)
-Inkling-2-Small has **384 specialist sub-networks ("experts")** per layer and activates **8 per word**.
+### Reply 3 (Why We Stopped — Hitting the True `300.00 W` Wall)
+In Wave 7 we wrote 5 deep CUDA optimizations targeting our #1 prefill & decode kernels — including eliminating runtime divisions, modulos, extra `cp.async` loops, and software `tanhf` inside `exl3_mxfp8.cu` (100% bit-exact!).
 
-During speculative decoding or multi-stream serving, different tokens pick different minor experts — forcing the GPU to haul dozens of extra gigabytes of weights across memory.
+Result? **Flat on `300.00 W` silicon.** At `300 W`, the GPU is strictly **energy-per-token limited**, so extra ALU headroom just gets absorbed by power throttling. We also verified that `Patch 0099`'s 128-col kernel wins big on 20-SM DGX Spark (`sm_121`) but loses `-3.2%` on 188-SM RTX PRO 6000 (`sm_120`, where 64-col is the exact Pareto optimum).
 
-Our `tf_ink2_free_ride` kernel (`~6.7 µs/layer`, **0 register spills**):
-- **Always keeps every "free-rider"** expert already needed by another token in the batch (zero extra memory reads!).
-- Only skips tiny **solo tail experts** (used by just 1 token, outside the top 2, after the main experts already cover 75% of the vote).
-
-### Reply 3 (Why Turning Re-Scaling OFF Rescued Quality)
-At first, when we skipped a solo tail expert, we re-scaled the surviving experts' weights back up to sum to 100% — standard practice.
-
-That broke aggressive pruning (`k2/p75`): Code dropped to `80%` and `128k` Needle leaked reasoning text.
-
-Why? The skipped tail expert wasn't pointing in the same direction as the top experts — scaling the top experts up artificially inflated layer energy across 48 layers (echoing decoupled renorm / RScale insights from `@Memoirs` & `@arnaudmercier`).
-
-Flipping **re-scaling OFF (`RENORM=0`)** fixed everything overnight:
-- **2× RTX PRO 6000:** `DEC_GEO 267.1` · `C3 414.6` · `eval 3× 359.3` · `Math 90%` · **`Code 100% (5/5)`** · **`135k` Needle PASS**
-- **2× DGX Sparks:** `eval 1× 63.2 (+26.9%)` · `eval 3× 84.1 (+35.6%)` · `Math 90%` · **`Code 100%`** · **`78.5k` & `135k` Needles PASS**
-- Engine default stays `0` (**100% bit-exact** unless you opt in).
-
-Code & receipts: `github.com/ZReich/local-ai-lab`
+We reverted every non-win cleanly — zero dead code left in the stack! Full report: `github.com/ZReich/local-ai-lab`
 
 ---
 
-## Post 3 — Full Dual-Cluster Release (`Patches 0087–0095`) + Honest Kills & Real `exllamav3` Lessons
+## Post 3 — `Patch 0094` + `Patch 0098`: Making Local Coding Agents Write JSON **+57%** Faster & Code Diffs **+63%** Faster — **100% Lossless!**
 
 ### Main Post (Thread Opener)
-Everything from our **2× RTX PRO 6000 (300 W)** + **2× NVIDIA DGX Spark** overnight sweep on **594B Inkling-2-Small** is staged for `github.com/ZReich/local-ai-lab` — **9 clean patches (`0087–0095`)**, full A-B-B-A receipts, AND every experiment we killed along the way.
+Most local AI speedups force a speed-vs-quality trade-off. These two pure-CPU drafters give **ZERO quality loss** (100% mathematically verified by the 594B model every step) and **ZERO extra CUDA code**:
 
-Built on `@ashxhart`'s TensorFold + `@MiaAI_lab`'s open recipes. Here's what survived — and what died under real testing 🧵👇
+- **2× RTX PRO 6000 (`300 W`):**
+  - JSON tool calls: **`384.9 tok/s` geo (`525–565 tok/s` 1× bursts!)** (`Patch 0094`)
+  - Unified code diffs: **`338–346 tok/s (+49.7%)`**, Zig diffs **`372.5 tok/s (+63.5%!)`** (`Patch 0098`)
+  - 8-task Agentic `GEO_ALL`: **`370.5–375.6 tok/s`**
+- **2× DGX Sparks (`1M` ctx!):**
+  - JSON tool calls: **`111.4–113.2 tok/s (+57.2%!)`**
+  - Unified code diffs: **`102.9 tok/s (+49.8%)`**, Zig diffs **`113.0 tok/s (+57.8%!)`**
+  - 8-task Agentic `GEO_ALL`: **`108.3–110.1 tok/s`**
 
-### Reply 2 (What Shipped — `Patches 0087–0095`, 0 Register Spills Across `sm_80..sm_121`)
-- **Bugfix (`0087`):** Fixes a real out-of-bounds GPU read on discrete GDDR7 when running Q4 DSpark weights.
-- **Zero-NCCL PCIe Gen5 P2P + Hardware DMA (`0090`, `0092`):** **`114.4 GB/s` bidirectional (92% PCIe Gen5 ceiling)**, cutting prefill GPU-to-GPU time **13.6× (`609 → 44.8 ms`)**, zero extra VRAM (**100% bit-exact**).
-- **Static MXFP8 Dense Cache (`0093`):** Eliminates 1,156 redundant conversions/prefill (**`eval PF16k 8,269 → 8,375`** w/ `0095`, **100% bit-exact**).
-- **Free-Ride-MoE (`0091` + `EXP-030`):** Opt-in batch-aware pruning (`414.6 tok/s` `C3` on RTX PRO 6000; `72.7` `DEC_GEO` on Sparks).
-- **JSON-Dual-SAM16 (`0094`):** **`+51%` JSON / `+69%` code refactor** on `sm_120`, **`+48%` JSON / `+58.5%` refactor (`106.4 tok/s`)** on Sparks (**100% bit-exact**).
-- **2.25-Bit Sink-Protected Anchor KV (`0095-v2`):** Frees **`-4.48 GiB`** at 1M ctx on `sm_120` & **doubles 2× DGX Sparks to `512K` context** (`101.7 tok/s` `C3`!).
+Here's why coding agents leave half their speed on the table — and how we fixed both blind spots 🧵👇
 
-### Reply 3 (Honest Kills — Because Negative Results Save Everyone Weeks!)
-We publish our kills right next to our wins:
-- **Two-piece Residual EXL3 (`EXP-034`, inspired by Equitz & Cover 1991):** Cut rounding error `-42%` in 6-layer RHT tests, **but** in a full 24-layer real `exllamav3` (`mcg`) build on `Inkling-2-Mini`, layer-wise single-piece EXL3 beat two-piece by **18–62% lower drift** at `2.25–2.50 bpw` while keeping `100%` TensorFold MXFP8 prefill intact! (Two-piece still shines at ultra-tight `<= 2.25 bpw` locked to a `2.0b` base.)
-- **Surgical `2.15 → 2.22 bpw` top-9 layer upgrade (`EXP-043`):** Built in 27.6 min (`4.4×` lower layer error), but dipped `17/20 → 16/20` hard suite & `-4.5%` speed — proving our `2.15 bpw` build is already at the sweet spot!
-- **Zero-shot Prefill MoE-Skip (`EXP-042`):** Heuristics failed (`KL 0.050–0.069`), though a true magnitude oracle passed (`KL 0.019`, `-62.6%` vs random, `6/6` Needles) — needs a tiny learned predictor.
-- **Draft Temp (`EXP-032A`), P2P L2 Prefetch (`EXP-029`), FITQ (`EXP-025`), UBTree (`EXP-026`):** All cleanly killed with receipts.
+### Reply 2 (Blind Spot #1: JSON Escapes — Credit `@bebuu_ai`)
+When a coding agent edits a file via a JSON tool call, your original code sits in the prompt as raw text, while the model's output wraps it in JSON — turning quotes into `\"` and newlines into `\n`.
 
-Full patches, recipes & report: `github.com/ZReich/local-ai-lab`
+That escaping slices words into totally different token IDs. Stock prompt-copy drafters go blind (`32.5%` match rate — actually `-0.4%` slower than OFF!).
+
+**`Patch 0094` (`JSON-DUAL-SAM16`):** Builds a lightweight dual lookup index on the CPU (raw prompt + JSON-escaped twin) and widens the verify window from `8 → 16` tokens (`+2 MiB` VRAM) → match rate jumps **`32.5% → 99.6%`**, 100% bit-exact SHA-256!
+
+### Reply 3 (Blind Spot #2: Unified Diffs & Code Edits)
+Even with raw text, diff patches prefix lines with `' '` (context) or `'-'` (deleted) and skip around changed hunks, breaking plain suffix matchers.
+
+**`Patch 0098` (`DIFF-MIRROR`):** Tracks a dual edit cursor directly inside TensorFold's CPU drafter (`0` CUDA changes, `0` VRAM), instantly proposing unchanged context and deleted lines for the 594B model to verify in parallel → **`+49.7%` to `+63.5%`** on BOTH `sm_120` and `sm_121`!
+
+Both patches live now in `github.com/ZReich/local-ai-lab` (built on `@ashhart`'s TensorFold + `@MiaAI_lab`'s Inkling-2-Small stack).
 
 ---
 
-## Post 4 (Bonus!) — `Patch 0095`: Doubling 2× DGX Sparks to `512K` Context + Breaking `101.7 tok/s` on 594B Inkling-2-Small
+## Post 4 — Open Lab Transparency: `ashhart/TensorFold#6089` **`READY to land`**, Self-Closing `#6088`, and Every Honest Kill
 
 ### Main Post (Thread Opener)
-We just **doubled the context window of 594B Inkling-2-Small on 2× NVIDIA DGX Sparks from `262K → 512K` (`524,288` tokens!)** for just **`+0.30 GiB` of RAM** — AND broke **`101.7 tok/s`** (`C3`) and **`106.4 tok/s`** on JSON tool calls!
+Half the value of an open hardware lab is killing bad ideas fast — and publishing the receipts right next to the records.
 
-All powered by **`Patch 0095`**: our **2.25-bit Sink-Protected Page-0 Anchor KV Cache** (0 register spills across `sm_80..sm_121`).
+Quick upstream + open-science update from our **2× RTX PRO 6000** + **2× DGX Spark** lab (`github.com/ZReich/local-ai-lab`):
+- **✅ Upstream win:** Our **`ashhart/TensorFold#6089`** PR (`tf_ink2_mix_rows` templated row cache, `0 B` spills across `sm_80..sm_121`) was just marked **`READY to land`** by Synthena / `@ashhart`!
+- **🛑 Honest self-close:** We closed our own **`TensorFold#6088`** PR immediately after `tools/perf_receipt.py` measured **`-7.22%`** on `Qwen3.6-35B-A3B-NVFP4` (even though it was 100% bit-exact). No regressions merged!
+- **🧪 Clean kills published in full:** Wave-7 300 W TDP roof tests (`EXL3-MXFP8-S4`, `GU-C32`, `GU-SK2`, `ROWDOT-VEC`, `MXFP8-KV`), `EXP-223` NOWAIT & `EXP-229` Router-Pow (both failed live 594B Hard-20 `17/20 → 16/20`), `EXP-043` `2.15 → 2.22 bpw` (`-4.5%` speed & `16/20`), and `EXP-034` real 24L `exllamav3` proof.
 
-Here's how it works in plain English + the subtle causality bug we caught along the way 🧵👇
+### Reply 2 (The Lesson That Paid Off Most)
+Different Blackwell silicon wants different kernels — never assume a win on one chip transfers blindly:
+- **20-SM DGX Spark (`sm_121`):** `128`-col EXL3 `down_proj` (`Patch 0099`) and Coalesced `LAPR-AR` RoCE compression (`Patch 0100`) are massive wins (`114.8` pk `C3`, `2,929` eval `PF16k`, **`1M` context `6/6` Needles**).
+- **188-SM RTX PRO 6000 (`sm_120`, `300 W`):** `64`-col stays the exact Pareto optimum (`128`-col regressed `-3.2%`), while direct PCIe Gen5 P2P/DMA (`0090`/`0092`) + Dual-FR (`0097`) hit **`9,811+` `PF32k`**, **`422.5` `C3`**, and **`35.7 tok/s` decode AT `~1M` context**.
 
-### Reply 2 (How 2.25-Bit Sink-Protected Anchor KV Works)
-Long-context AI models keep a giant memory bank ("KV cache") of every past token. Normally it takes 4 bits per number (`int4`).
-
-If you blindly crush it to 2 bits, long-context recall breaks — because the **first 64 tokens ("attention sinks")** act like numerical compass needles for the whole conversation.
-
-`Patch 0095` (`TF_INKLING2_KV_ANCHOR2=1`) fixes that cleanly:
-1. Keep the **first 64 sink tokens** (and a 128-token live tail) in **lossless 16-bit BF16**.
-2. Store one shared **8-bit "page anchor"** per 64-token page to subtract the common baseline.
-3. Pack the tiny rotated leftovers into **2-bit codes** (`~2.25 bits/value` total — cutting next-word drift **`-57.1%`** vs vanilla 2-bit and passing **6/6 Needles**!).
-
-### Reply 3 (The Bug We Caught + Verified Numbers on Both Clusters)
-First run on Sparks hit `68.4` decode & passed `135k` Needle, but dipped Code to `80%` — tracing it exposed a subtle **speculative-decode causality leak** when a verified batch straddled a 64-token page edge!
-
-Fixing the tail mirror & page boundary clamp (`Patch 0095-v2`) locked down **100% bit-exactness (`draft=False` cached vs uncached)**, restored **`Code 100% (5/5)`**, and set records on BOTH clusters:
-- **2× DGX Sparks (`512K` ctx, `+0.297 GiB` RAM for 2× context!):**
-  - **`DEC_GEO 72.7 (+45.8% vs stock!)`** · **`C3 101.7 (+53.6%)`** · **`C2 94.2 (+107.3%!)`** · **`C1 76.3 (+23.1%)`** · `PF32k 2,459.6`
-  - **BOTH `78.5k` & `135k` Needles PASS** (`~35+ tok/s` pure decode at 135k depth!) · `Math 90%` · **`Code 100%`** · `Tok/Solve 481.7`
-- **2× RTX PRO 6000 (1M ctx, 300 W cap):**
-  - Freed **`-4.48 GiB` VRAM** (`7.86 GiB` free!) · NEW prefill records **`PF16k 8,605` / `PF32k 8,660` / `PF64k 8,273`** (`eval PF16k 8,375`) · **`135k` Needle PASS at `7,573 tok/s`** · `Math 90%` · **`Code 100%`**.
-
-Built on `@ashxhart`'s TensorFold + `@MiaAI_lab`'s recipe. Full `Patch 0095` & receipts: `github.com/ZReich/local-ai-lab`
+Massive credit to `@MiaAI_lab`, `@ashhart`, `@bebuu_ai`, Thinking Machines Lab, and everyone sharing real benchmarks. All **15 clean patches (`0086–0100`)**, dual-cluster report, and 200+ indexed receipts: `github.com/ZReich/local-ai-lab`

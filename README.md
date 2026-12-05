@@ -4,7 +4,7 @@
 
 **Blackwell (`sm_120` / `sm_121`) inference recipes, installable TensorFold patches, and silicon-verified GPU experiments**
 
-[Quick Start](#quick-start) | [Turnkey Inkling-2-Small Repo](https://github.com/ZReich/Inkling-2-Small-Blackwell-TensorFold) | [Patches 0086–0099](patches/README.md) | [Receipt Index (194)](experiments/README.md) | [Live Dashboard](https://zreich.github.io/local-ai-lab/) | [Credits](CREDITS.md)
+[Quick Start](#quick-start) | [Turnkey Inkling-2-Small Repo](https://github.com/ZReich/Inkling-2-Small-Blackwell-TensorFold) | [Patches 0086–0100](patches/README.md) | [Receipt Index (203)](experiments/README.md) | [Live Dashboard](https://zreich.github.io/local-ai-lab/) | [Credits](CREDITS.md)
 
 </div>
 
@@ -16,7 +16,7 @@ This repo is my open R&D lab and single-source receipt ledger (`docs/data/experi
 
 > **Interactive Dashboard:** Browse the live Honest Instrument Panel & clickable Receipt Ledger at **[zreich.github.io/local-ai-lab](https://zreich.github.io/local-ai-lab/)** (with a persisted **Plain English / Engineer Mode** toggle).
 >
-> **Just want to run 594B `Inkling-2-Small` on `2x RTX PRO 6000` or `2x DGX Spark`?** Use the slim turnkey deployment repo: **[ZReich/Inkling-2-Small-Blackwell-TensorFold](https://github.com/ZReich/Inkling-2-Small-Blackwell-TensorFold)** (Dockerfile + `start-sm120.sh` + `2x DGX Spark` launcher + unified `0001..0099` patch stack).
+> **Just want to run 594B `Inkling-2-Small` on `2x RTX PRO 6000` or `2x DGX Spark`?** Use the slim turnkey deployment repo: **[ZReich/Inkling-2-Small-Blackwell-TensorFold](https://github.com/ZReich/Inkling-2-Small-Blackwell-TensorFold)** (Dockerfile + `start-sm120.sh` + `2x DGX Spark` launcher + unified `0001..0100` patch stack).
 
 ## Lab Hardware
 
@@ -35,7 +35,7 @@ Speed numbers only count if you can actually run them on real models and verify 
 
 | Model & Hardware | Live Tuned Throughput | Quality & Exactness Gate | Recipe & Patches |
 |---|---|---|---|
-| **594B `Inkling-2-Small`** (`2.15 bpw` EXL3 on 2x RTX PRO 6000, 300 W · `2.55 bpw` on 2x DGX Spark) | **PRO 6000 (`0001–0098`, 1M KV):** **`368.8 tok/s` `GEO_ALL`** (`diff_patch_zig 372.5`, `+63.5%` via `0098`) · `525–565` JSON · `414.6` 3x code · `9,335` PF16k · `9,724` PF32k<br>**DGX Sparks (`spark-r9`, 512K KV):** **`105.2 pk` (`100.6` avg) 3x code** · **`109.4` `GEO_JSON`** · **`2,673 pk` PF16k** · `72.7` decode geomean (`+45.8%`) | **100% Code (5/5) · 90% Math (9/10)** · `17/20` hard suite PASS · `78.5k` / `135k` (`57.8s` Sparks) / `170k` / `205k` Needles PASS · `0094`/`0098` lossless | **[Turnkey Blackwell Repo](https://github.com/ZReich/Inkling-2-Small-Blackwell-TensorFold)** · [Patches 0086–0099](patches/README.md) · [Recipe](recipes/inkling-2-small-2x-rtx-pro-6000.md) · [Mia PR #11](https://github.com/MiaAI-Lab/Inkling-2-Small-DGX-Sparks/pull/11) · [PR #12](https://github.com/MiaAI-Lab/Inkling-2-Small-DGX-Sparks/pull/12) |
+| **594B `Inkling-2-Small`** (`2.15 bpw` EXL3 on 2x RTX PRO 6000, 300 W · `2.55 bpw` on 2x DGX Spark) | **PRO 6000 (`0001–0098`, `1M` KV):** **`370.5–375.6 tok/s` `GEO_ALL`** (`diff_patch_zig 372.5`, `+63.5%` via `0098`) · **`384.9` `GEO_JSON`** (`525–565` 1x bursts) · **`422.5`** 3x code · **`9,758` PF16k · `9,760–9,792` (`9,811+` pk) PF32k · `8,505` PF128k**<br>**DGX Sparks (`spark-r11`, `1M` KV = `4.0x` Mia!):** **`104.1` avg / `114.8` pk 3x code** · **`111.4–113.2` `GEO_JSON`** (`+57.2%`) · **`113.0` Zig diffs** (`+57.8%`) · **`2,903` (`2,918` pk, `eval 2,929` `+25.7%`) PF16k** · **`72.2–72.7`** decode geomean (`+45.8%`) | **100% Code (5/5) · 90% Math (9/10)** · `17/20` Hard-20 PASS · **PRO 6000 `512K` (`56.1 tok/s` dec) & `~1M` (`35.7 tok/s` dec) Needles PASS** · **Sparks `6/6` Needles PASS up to `~1M` (`981k` tok, `4.98 GiB` min free RAM)** · Upstream [`TensorFold#6089`](https://github.com/ashhart/TensorFold/pull/6089) **READY to land**! | **[Turnkey Blackwell Repo](https://github.com/ZReich/Inkling-2-Small-Blackwell-TensorFold)** · [Patches 0086–0100](patches/README.md) · [Dual-Cluster Report](writeups/dual_cluster_speed_climb_report.md) · [Recipe](recipes/inkling-2-small-2x-rtx-pro-6000.md) · [Mia PR #11](https://github.com/MiaAI-Lab/Inkling-2-Small-DGX-Sparks/pull/11) · [PR #12](https://github.com/MiaAI-Lab/Inkling-2-Small-DGX-Sparks/pull/12) |
 | **`Inkling-2-Mini`** (`C4 NVFP4`, 1x & 2x RTX PRO 6000, 300 W, 1M FP8 KV) | **1-GPU:** `768.8 tok/s` 3x code · `332.2` 1x code · `20,940` 16k prefill · `155.6` 64k decode<br>**2-GPU (2x 1M pools):** `1,028.6+ tok/s` aggregate | **100% Bit-Exact (`6/6` + `1k-pad` `exact.py` PASS)** · `200k` Needle @ 60% PASS · Beat default on 18/18 workloads | [Recipe](recipes/inkling-2-mini-rtx-pro-6000.md) · [Mia PR #1](https://github.com/MiaAI-Lab/Inkling-2-Mini-RTX-PRO-6000-TensorFold/pull/1) · [PR #2](https://github.com/MiaAI-Lab/Inkling-2-Mini-RTX-PRO-6000-TensorFold/pull/2) |
 
 ---
@@ -57,13 +57,13 @@ python scripts/verify_endpoint.py --self-test
 python scripts/verify_endpoint.py --base-url http://127.0.0.1:8000/v1 --concurrency 1,2,3
 ```
 
-### 2. Apply Patches `0086`–`0099` onto TensorFold
+### 2. Apply Patches `0086`–`0100` onto TensorFold
 
-On a `TensorFold@29b5f9385` tree with [`MiaAI-Lab/Inkling-2-Small-DGX-Sparks`](https://github.com/MiaAI-Lab/Inkling-2-Small-DGX-Sparks) base patches (`0001`–`0085`) applied (or clone the turnkey **[ZReich/Inkling-2-Small-Blackwell-TensorFold](https://github.com/ZReich/Inkling-2-Small-Blackwell-TensorFold)** repo with all `0001`–`0099` patches pre-assembled):
+On a `TensorFold@29b5f9385` tree with [`MiaAI-Lab/Inkling-2-Small-DGX-Sparks`](https://github.com/MiaAI-Lab/Inkling-2-Small-DGX-Sparks) base patches (`0001`–`0085`) applied (or clone the turnkey **[ZReich/Inkling-2-Small-Blackwell-TensorFold](https://github.com/ZReich/Inkling-2-Small-Blackwell-TensorFold)** repo with all patches pre-assembled):
 
 ```bash
 cd /path/to/your/TensorFold
-for p in /path/to/local-ai-lab/patches/008[6-9]-*.patch /path/to/local-ai-lab/patches/009[0-9]-*.patch; do
+for p in /path/to/local-ai-lab/patches/008[6-9]-*.patch /path/to/local-ai-lab/patches/009[0-9]-*.patch /path/to/local-ai-lab/patches/0100-*.patch; do
   git apply --check "$p" && git apply "$p"
 done
 
@@ -78,27 +78,28 @@ For full runtime environment flags, VRAM budgets, and launch walkthroughs, jump 
 
 ---
 
-## Live 594B Speed Climb (`Patches 0086–0099`)
+## Live 594B Speed Climb (`Patches 0086–0100`)
 
-After shipping **14 original Blackwell patches** ([`patches/README.md`](patches/README.md)) on top of MiaAI-Lab's `0001–0085` base, `2x RTX PRO 6000` (`0001–0098`) hits **`368.8 tok/s` `GEO_ALL`** and **`372.5 tok/s` `diff_patch_zig`** at `300 W/card` with `1M` context, while `2x DGX Sparks` (`spark-r9`, `Patch 0099`) **doubled context `262K -> 512K`** and hit **`105.2 pk` C3** and **`109.4` `GEO_JSON`**.
+After shipping **15 original Blackwell patches** ([`patches/README.md`](patches/README.md)) on top of MiaAI-Lab's `0001–0085` base, **BOTH clusters now run full `1,048,576` (`1M`) context**: `2x RTX PRO 6000` (`0001–0098`, `300.00 W/card`) hits **`370.5–375.6 tok/s` `GEO_ALL`**, **`422.5` 3x code**, **`9,760–9,792` (`9,811+` pk) `PF32k`**, and **`35.7 tok/s` decode AT `~1M` context**, while `2x DGX Sparks` (`spark-r11`, `0098` + `0099` + `0100`) **quadrupled context `262K -> 1M (4.0x Mia)`** with **`6/6` Needles PASS up to `981k`**, **`104.1` avg / `114.8` pk C3**, **`111.4–113.2` `GEO_JSON`**, and **`2,903` (`eval 2,929` `+25.7%`) `PF16k`**!
 
-![594B Inkling-2-Small Speed Climb: Patches 0086-0099 Live](docs/assets/chart_01_speed_climb.svg)
+![594B Inkling-2-Small Speed Climb: Patches 0086-0100 Live](docs/assets/chart_01_speed_climb.svg)
 
-| Benchmark | 2x DGX Spark (`spark-r9`, **512K**) | 2x RTX PRO 6000 Baseline | 2x RTX PRO 6000 (`0001–0098`, **1M**) | Gain vs Baseline |
+| Benchmark | 2x DGX Spark (`spark-r11`, **`1M` = `4x` Mia!**) | 2x RTX PRO 6000 Baseline | 2x RTX PRO 6000 (`0001–0098`, **`1M`**) | Gain vs Baseline |
 | :--- | :---: | :---: | :---: | :---: |
-| **1x JSON Tool Calls (`Patch 0094`)** | **109.4 tok/s** *(+51.9% vs Mia 72.0)* | ~360 tok/s | **525–565 tok/s** *(9/9 SHA-256 exact)* | **+51.4% (Bit-Exact)** |
-| **3x Code Batch (`Patch 0091 + 0095 + 0099`)** | **100.6 avg / 105.2 pk** *(+58.9% pk)* | 283.1 tok/s | **414.6 tok/s** *(eval 3x 342.0 on P0097)* | **+46.5%** |
-| **`diff_patch` Zig / Avg (`Patch 0098`)** | Queued right behind R10 | 227.9 / 225.8 | **372.5 Zig / 338.0 avg** *(+63.5% / +49.7%)* | **+49.7% (Lossless)** |
-| **8-Task Agentic `GEO_ALL` (`Patch 0098`)** | **97.0 tok/s** | 295.0 / 336.3 | **368.8 tok/s** *(GEO_RAW 360.0, +21.4%)* | **+9.66% over P0097** |
-| **Decode Geomean (`DEC_GEO`)** | **71.15 avg / 72.7 pk** *(+45.8%)* | 204.1 tok/s | **267.1 tok/s** | **+30.9%** |
-| **16k / 32k Prompt Prefill (`Patch 0096-v2`)** | **2,662 avg / 2,673 pk** *(+14.7% pk)* | 5,530 tok/s | **9,335 PF16k · 9,213–9,724 PF32k** | **+66.6%..+75.8%** |
-| **Long Context & Quality** | **512K ctx · 78.5k & 135k PASS (57.8s)** | 1M INT4 KV | **100% Code (5/5) · 90% Math (9/10)** | **170k & 205k Needles PASS** |
+| **JSON Tool Calls (`Patch 0094`)** | **111.4–113.2 tok/s** *(+57.2% vs Mia 72.0)* | ~243.7 geo | **384.2–384.9 geo · 525–565 1x bursts** | **+57.9% (Bit-Exact)** |
+| **3x Code Batch (`0091 + 0095 + 0097/0099`)** | **104.1 avg / 114.8 pk** *(+73% pk vs 66.2!)* | 283.1 tok/s | **422.5 tok/s** | **+49.2%** |
+| **`diff_patch` Zig / Avg (`Patch 0098`)** | **113.0 Zig (+57.8%) / 102.9 avg (+49.8%)** | 227.9 / 225.8 | **372.5 Zig (+63.5%) / 338–346 avg (+49.7%)** | **+49.7%..+63.5% (Lossless)** |
+| **8-Task Agentic `GEO_ALL` (`Patch 0098`)** | **108.3–110.1 tok/s** *(AGG 110.4)* | 227.7 tok/s | **370.5–375.6 tok/s** | **+62.7%..+65.0%** |
+| **Decode Geomean (`DEC_GEO`)** | **72.2–72.7 tok/s** *(+45.8% vs Mia 49.9)* | 204.1 tok/s | **256.7–261.0 (267.1 pk)** | **+27.9%..+30.9%** |
+| **16k / 32k / 64k Prefill (`0096-v2` + `0100`)** | **2,903 (2,918 pk, eval 2,929 +25.7%) / 2,901–2,924 / 2,827–2,873** | 5,530 / 5,544 / 5,358 | **9,758 / 9,760–9,792 (9,811+ pk) / 9,368 · PF128k 8,505** | **+76.5%..+77.0%** |
+| **Long Context & Quality** | **`1M` ctx · `6/6` Needles PASS (`78.5k..981k`, `4.98 GiB` min free RAM!) · Math `90%` / Code `100%` (`Tok/Solve 462.9`)** | `1M` INT4 KV | **Math `90%` (9/10) · Code `100%` (5/5) · Hard-20 `17/20` (85%)** | **`512K` (`56.1` dec) & `~1M` (`35.7` dec) Needles PASS** |
 
 ### What Actually Drove Those Numbers
-1. **Pure-Zig `DIFF-MIRROR` Edit-Cursor Drafter (`Patch 0098`, `EXP-193`, 100% lossless):** Tracks a dual edit cursor inside TensorFold's CPU drafter (`0` CUDA changes, `0` VRAM, mathematically target-verified lossless). Strict 4-leg fresh-restart A-B-B-A lifted `diff_patch` `+49.7%` (`225.8 -> 338.0 tok/s`, Zig edits `+63.5%` to `372.5 tok/s`), `GEO_RAW` `+21.4%` (`360.0`), and `GEO_ALL` `+9.66%` (`368.8 tok/s`).
-2. **Anchor-Protected Dual `FREE_RIDE` (`Patch 0097`, `EXP-116`) & Prefill Skip (`Patch 0096-v2`, `EXP-069`):** Leaves the 9 Global-Attention & AttnRes anchor layers protected while pruning/skipping the 39 local SWA layers (`eval 3x 342.0`, `PF32k 9,724`, `170k` Needle PASS, `17/20` Hard-20).
-3. **`sm_121a` 128-Col L2-Cached EXL3 Kernel (`Patch 0099`, `EXP-045-V2`, `0 B` spills):** Custom `down_proj` decode kernel driving `2x DGX Sparks` live champion `spark-r9` to **`105.2 pk` C3**, **`109.4` `GEO_JSON`**, **`2,673 pk` PF16k**, and sub-60s `135k` Needle PASS.
-4. **2.25-bit Anchor KV (`Patch 0095-v2`), JSON Drafter (`Patch 0094`), Free-Ride (`Patch 0091`) & PCIe5 P2P/DMA (`0086–0093`):** Freed `-4.48 GiB` at `1M` on `sm_120`, doubled `2x DGX Sparks` `262K -> 512K`, hit `114.4 GB/s` direct PCIe5 P2P (`13.6x` faster prefill P2P via DMA), and lifted JSON tool calls `+51%` (`525–565 tok/s`, bit-exact).
+1. **Pure-Zig `DIFF-MIRROR` Edit-Cursor Drafter (`Patch 0098`, `EXP-193`, 100% lossless, live BOTH clusters):** Tracks a dual edit cursor inside TensorFold's CPU drafter (`0` CUDA changes, `0` VRAM, mathematically target-verified lossless) — lifting `diff_patch` `+49.7%` (`338–346`, Zig `372.5` `+63.5%`) on `sm_120` and `+49.8%` (`102.9`, Zig `113.0` `+57.8%`) on `2x DGX Sparks`.
+2. **Coalesced `LAPR-AR` RoCE Prefill Compression (`Patch 0100`, `EXP-139`, `0 B` spills `sm_80..sm_121a`):** Cuts 200 GbE RoCE wire traffic `3.56x` on SWA/MLP and `1.88x` on global attention while keeping L0/L47 exact BF16 — jumping `2x DGX Sparks` prefill to **`2,903` avg / `2,918` pk (`eval PF16k 2,929`, `+25.7%` vs Mia)** and cutting `78.5k` Needle to `28.39s`!
+3. **`sm_121a` 128-Col L2-Cached EXL3 Kernel (`Patch 0099`, `EXP-045-V2`, `0 B` spills):** Custom `down_proj` decode kernel driving `2x DGX Sparks` `spark-r11` to **`104.1` avg / `114.8` pk C3** and **`80.0–82.4` C1** *(kept off on 188-SM `sm_120`, where 64-col is optimal)*.
+4. **Anchor-Protected Prefill Skip (`Patch 0096-v2`, `EXP-069 TIERA=2`) & Dual `FREE_RIDE` (`Patch 0097`, `EXP-116`):** Leaves the 9 Global-Attention & AttnRes anchor layers protected while pruning/skipping the 39 local SWA layers (`PF32k 9,760–9,792`, `9,811+` pk, `C3 422.5`, `Hard-20 17/20`).
+5. **2.25-bit Anchor KV (`Patch 0095-v2`), JSON Drafter (`Patch 0094`), Free-Ride (`Patch 0091`) & PCIe5 P2P/DMA (`0086–0093`):** Freed `-4.48 GiB` at `1M` on `sm_120` (`512K` & `~1M` Needles PASS), **quadrupled `2x DGX Sparks` `262K -> 1M` (`6/6` Needles PASS up to `981k`!)**, hit `114.4 GB/s` direct PCIe5 P2P (`13.6x` faster prefill P2P via DMA), and lifted JSON tool calls `+57%` on BOTH clusters. *(Plus upstream [`ashhart/TensorFold#6089`](https://github.com/ashhart/TensorFold/pull/6089) marked **`READY to land`**!)*
 
 Full patch-by-patch progression and Spark breakdown: [`writeups/dual_cluster_speed_climb_report.md`](writeups/dual_cluster_speed_climb_report.md).
 
@@ -154,7 +155,7 @@ README.md                  Hub overview, Quick Start, live recipes, and dual-clu
 docs/data/experiments.json Single source of truth powering both the live dashboard and experiments/README.md
 experiments/README.md      Auto-generated index of all 194 receipts (verified in CI by sync_lab_views.py)
 recipes/                   Runnable model recipes (Inkling-2-Small, Inkling-2-Mini, EXP-034) + PR blueprints
-patches/                   14 clean LF TensorFold patches (0086-0099, 0 B register spills sm_80..sm_121)
+patches/                   15 clean LF TensorFold patches (0086-0100, 0 B register spills sm_80..sm_121)
 scripts/                   verify_endpoint.py, sync_lab_views.py, prototypes, GPU benchmarks & scripts/physics/
 results/                   Verbatim GPU logs and JSON receipts
 writeups/                  Plain-English stories + math/repro commands (01-14 + dual-cluster report)
