@@ -1,0 +1,473 @@
+{
+  "timestamp": "2026-12-08T22:11:13+0000",
+  "model": "Inkling-2-Small-EXL3-2.15bpw-sharedgu (594B total / 32B active, 256 experts, k=8)",
+  "hardware": "2x NVIDIA RTX PRO 6000 Blackwell Workstation Edition (96 GB GDDR7 each, sm_120, TP=2)",
+  "flags": "--context 65536 --parallel 4 --kv-cache int4 (TF_INKLING2_KV_ANCHOR2=1) --no-thinking --no-drafts",
+  "runs": [
+    {
+      "name": "Ink2_Base_k8",
+      "env": {
+        "TF_INKLING2_FREE_RIDE": "0",
+        "TF_INKLING2_MINDGIT": "0"
+      },
+      "c1_med_tps": 82.9,
+      "c1_runs_tps": [
+        82.9,
+        82.86,
+        82.92
+      ],
+      "ms_per_tok": 12.063,
+      "quality_pass": 5,
+      "quality_total": 5,
+      "quality_details": {
+        "math_train": true,
+        "math_sum": true,
+        "code_merge": true,
+        "code_pow2": true,
+        "json_k8s": true
+      },
+      "exact_q_matches": null,
+      "mindgit_stats": {},
+      "mindgit_log_tail": [],
+      "delta_vs_base_pct": 0.0
+    },
+    {
+      "name": "Ink2_k4_ceil",
+      "env": {
+        "TF_INKLING2_FREE_RIDE": "1",
+        "TF_INKLING2_FREE_RIDE_B1": "1",
+        "TF_INKLING2_FREE_RIDE_KMIN": "4",
+        "TF_INKLING2_FREE_RIDE_PCORE": "1",
+        "TF_INKLING2_FREE_RIDE_GKMIN": "4",
+        "TF_INKLING2_FREE_RIDE_GPCORE": "1",
+        "TF_INKLING2_FREE_RIDE_RENORM": "0",
+        "TF_INKLING2_MINDGIT": "0"
+      },
+      "c1_med_tps": 87.46,
+      "c1_runs_tps": [
+        87.35,
+        87.49,
+        87.46
+      ],
+      "ms_per_tok": 11.434,
+      "quality_pass": 5,
+      "quality_total": 5,
+      "quality_details": {
+        "math_train": true,
+        "math_sum": true,
+        "code_merge": true,
+        "code_pow2": true,
+        "json_k8s": true
+      },
+      "exact_q_matches": 2,
+      "mindgit_stats": {},
+      "mindgit_log_tail": [],
+      "delta_vs_base_pct": 5.5
+    },
+    {
+      "name": "Ink2_MG_k4_t1.0_GC",
+      "env": {
+        "TF_INKLING2_FREE_RIDE": "1",
+        "TF_INKLING2_FREE_RIDE_B1": "1",
+        "TF_INKLING2_FREE_RIDE_KMIN": "4",
+        "TF_INKLING2_FREE_RIDE_PCORE": "1",
+        "TF_INKLING2_FREE_RIDE_GKMIN": "4",
+        "TF_INKLING2_FREE_RIDE_GPCORE": "1",
+        "TF_INKLING2_FREE_RIDE_RENORM": "0",
+        "TF_INKLING2_MINDGIT": "1",
+        "TF_INKLING2_MINDGIT_TAU": "1.0",
+        "TF_INKLING2_MINDGIT_GREENCTX": "1"
+      },
+      "c1_med_tps": 77.06,
+      "c1_runs_tps": [
+        77.06,
+        76.79,
+        79.73
+      ],
+      "ms_per_tok": 12.977,
+      "quality_pass": 5,
+      "quality_total": 5,
+      "quality_details": {
+        "math_train": true,
+        "math_sum": true,
+        "code_merge": true,
+        "code_pow2": true,
+        "json_k8s": true
+      },
+      "exact_q_matches": 3,
+      "mindgit_stats": {},
+      "mindgit_log_tail": [],
+      "delta_vs_base_pct": -7.04
+    },
+    {
+      "name": "Ink2_MG_k4_t1.5_GC",
+      "env": {
+        "TF_INKLING2_FREE_RIDE": "1",
+        "TF_INKLING2_FREE_RIDE_B1": "1",
+        "TF_INKLING2_FREE_RIDE_KMIN": "4",
+        "TF_INKLING2_FREE_RIDE_PCORE": "1",
+        "TF_INKLING2_FREE_RIDE_GKMIN": "4",
+        "TF_INKLING2_FREE_RIDE_GPCORE": "1",
+        "TF_INKLING2_FREE_RIDE_RENORM": "0",
+        "TF_INKLING2_MINDGIT": "1",
+        "TF_INKLING2_MINDGIT_TAU": "1.5",
+        "TF_INKLING2_MINDGIT_GREENCTX": "1"
+      },
+      "c1_med_tps": 75.2,
+      "c1_runs_tps": [
+        75.2,
+        75.84,
+        74.85
+      ],
+      "ms_per_tok": 13.298,
+      "quality_pass": 5,
+      "quality_total": 5,
+      "quality_details": {
+        "math_train": true,
+        "math_sum": true,
+        "code_merge": true,
+        "code_pow2": true,
+        "json_k8s": true
+      },
+      "exact_q_matches": 3,
+      "mindgit_stats": {},
+      "mindgit_log_tail": [],
+      "delta_vs_base_pct": -9.29
+    },
+    {
+      "name": "Ink2_MG_k4_t2.0_GC",
+      "env": {
+        "TF_INKLING2_FREE_RIDE": "1",
+        "TF_INKLING2_FREE_RIDE_B1": "1",
+        "TF_INKLING2_FREE_RIDE_KMIN": "4",
+        "TF_INKLING2_FREE_RIDE_PCORE": "1",
+        "TF_INKLING2_FREE_RIDE_GKMIN": "4",
+        "TF_INKLING2_FREE_RIDE_GPCORE": "1",
+        "TF_INKLING2_FREE_RIDE_RENORM": "0",
+        "TF_INKLING2_MINDGIT": "1",
+        "TF_INKLING2_MINDGIT_TAU": "2.0",
+        "TF_INKLING2_MINDGIT_GREENCTX": "1"
+      },
+      "c1_med_tps": 74.19,
+      "c1_runs_tps": [
+        74.19,
+        74.61,
+        72.94
+      ],
+      "ms_per_tok": 13.479,
+      "quality_pass": 5,
+      "quality_total": 5,
+      "quality_details": {
+        "math_train": true,
+        "math_sum": true,
+        "code_merge": true,
+        "code_pow2": true,
+        "json_k8s": true
+      },
+      "exact_q_matches": 3,
+      "mindgit_stats": {},
+      "mindgit_log_tail": [],
+      "delta_vs_base_pct": -10.51
+    },
+    {
+      "name": "Ink2_k2_ceil",
+      "env": {
+        "TF_INKLING2_FREE_RIDE": "1",
+        "TF_INKLING2_FREE_RIDE_B1": "1",
+        "TF_INKLING2_FREE_RIDE_KMIN": "2",
+        "TF_INKLING2_FREE_RIDE_PCORE": "1",
+        "TF_INKLING2_FREE_RIDE_GKMIN": "2",
+        "TF_INKLING2_FREE_RIDE_GPCORE": "1",
+        "TF_INKLING2_FREE_RIDE_RENORM": "0",
+        "TF_INKLING2_MINDGIT": "0"
+      },
+      "c1_med_tps": 88.6,
+      "c1_runs_tps": [
+        88.57,
+        88.6,
+        88.6
+      ],
+      "ms_per_tok": 11.287,
+      "quality_pass": 3,
+      "quality_total": 5,
+      "quality_details": {
+        "math_train": true,
+        "math_sum": false,
+        "code_merge": true,
+        "code_pow2": true,
+        "json_k8s": false
+      },
+      "exact_q_matches": 1,
+      "mindgit_stats": {},
+      "mindgit_log_tail": [],
+      "delta_vs_base_pct": 6.88
+    },
+    {
+      "name": "Ink2_MG_k2_t1.5_GC",
+      "env": {
+        "TF_INKLING2_FREE_RIDE": "1",
+        "TF_INKLING2_FREE_RIDE_B1": "1",
+        "TF_INKLING2_FREE_RIDE_KMIN": "2",
+        "TF_INKLING2_FREE_RIDE_PCORE": "1",
+        "TF_INKLING2_FREE_RIDE_GKMIN": "2",
+        "TF_INKLING2_FREE_RIDE_GPCORE": "1",
+        "TF_INKLING2_FREE_RIDE_RENORM": "0",
+        "TF_INKLING2_MINDGIT": "1",
+        "TF_INKLING2_MINDGIT_TAU": "1.5",
+        "TF_INKLING2_MINDGIT_GREENCTX": "1"
+      },
+      "c1_med_tps": 72.81,
+      "c1_runs_tps": [
+        72.7,
+        72.81,
+        75.19
+      ],
+      "ms_per_tok": 13.734,
+      "quality_pass": 4,
+      "quality_total": 5,
+      "quality_details": {
+        "math_train": true,
+        "math_sum": false,
+        "code_merge": true,
+        "code_pow2": true,
+        "json_k8s": true
+      },
+      "exact_q_matches": 2,
+      "mindgit_stats": {},
+      "mindgit_log_tail": [],
+      "delta_vs_base_pct": -12.17
+    },
+    {
+      "name": "Ink2_MG_k2_t2.0_GC",
+      "env": {
+        "TF_INKLING2_FREE_RIDE": "1",
+        "TF_INKLING2_FREE_RIDE_B1": "1",
+        "TF_INKLING2_FREE_RIDE_KMIN": "2",
+        "TF_INKLING2_FREE_RIDE_PCORE": "1",
+        "TF_INKLING2_FREE_RIDE_GKMIN": "2",
+        "TF_INKLING2_FREE_RIDE_GPCORE": "1",
+        "TF_INKLING2_FREE_RIDE_RENORM": "0",
+        "TF_INKLING2_MINDGIT": "1",
+        "TF_INKLING2_MINDGIT_TAU": "2.0",
+        "TF_INKLING2_MINDGIT_GREENCTX": "1"
+      },
+      "c1_med_tps": 70.89,
+      "c1_runs_tps": [
+        69.49,
+        71.8,
+        70.89
+      ],
+      "ms_per_tok": 14.106,
+      "quality_pass": 4,
+      "quality_total": 5,
+      "quality_details": {
+        "math_train": true,
+        "math_sum": false,
+        "code_merge": true,
+        "code_pow2": true,
+        "json_k8s": true
+      },
+      "exact_q_matches": 2,
+      "mindgit_stats": {},
+      "mindgit_log_tail": [],
+      "delta_vs_base_pct": -14.49
+    },
+    {
+      "name": "Ink2_MG_Dual_t1.5_GC",
+      "env": {
+        "TF_INKLING2_FREE_RIDE": "1",
+        "TF_INKLING2_FREE_RIDE_B1": "1",
+        "TF_INKLING2_FREE_RIDE_KMIN": "2",
+        "TF_INKLING2_FREE_RIDE_PCORE": "50",
+        "TF_INKLING2_FREE_RIDE_GKMIN": "6",
+        "TF_INKLING2_FREE_RIDE_GPCORE": "90",
+        "TF_INKLING2_FREE_RIDE_RENORM": "0",
+        "TF_INKLING2_MINDGIT": "1",
+        "TF_INKLING2_MINDGIT_TAU": "1.5",
+        "TF_INKLING2_MINDGIT_GREENCTX": "1"
+      },
+      "c1_med_tps": 74.85,
+      "c1_runs_tps": [
+        74.74,
+        75.06,
+        74.85
+      ],
+      "ms_per_tok": 13.36,
+      "quality_pass": 5,
+      "quality_total": 5,
+      "quality_details": {
+        "math_train": true,
+        "math_sum": true,
+        "code_merge": true,
+        "code_pow2": true,
+        "json_k8s": true
+      },
+      "exact_q_matches": 2,
+      "mindgit_stats": {},
+      "mindgit_log_tail": [],
+      "delta_vs_base_pct": -9.71
+    }
+  ],
+  "telemetry_runs": [
+    {
+      "name": "Ink2_MG_k4_t0.0_GC",
+      "env": {
+        "TF_INKLING2_FREE_RIDE": "1",
+        "TF_INKLING2_FREE_RIDE_B1": "1",
+        "TF_INKLING2_FREE_RIDE_KMIN": "4",
+        "TF_INKLING2_FREE_RIDE_PCORE": "1",
+        "TF_INKLING2_FREE_RIDE_GKMIN": "4",
+        "TF_INKLING2_FREE_RIDE_GPCORE": "1",
+        "TF_INKLING2_FREE_RIDE_RENORM": "0",
+        "TF_INKLING2_MINDGIT": "1",
+        "TF_INKLING2_MINDGIT_GREENCTX": "1",
+        "TF_INKLING2_MINDGIT_TAU": "0.0"
+      },
+      "c1_med_tps": 87.63,
+      "c1_runs_tps": [
+        87.64,
+        87.63,
+        87.49
+      ],
+      "ms_per_tok": 11.412,
+      "quality_pass": 5,
+      "quality_total": 5,
+      "mindgit_stats": {
+        "prim_sms": 180,
+        "watch_sms": 8,
+        "steps": 2000,
+        "fast_accepts": 2000,
+        "rollbacks": 0,
+        "rollback_pct": 0.0
+      },
+      "mindgit_log_tail": [
+        "inkling2: Mind-Git stats: steps=1600 fast=1600 rollbacks=0 (0.0%)",
+        "inkling2: Mind-Git stats: steps=1700 fast=1700 rollbacks=0 (0.0%)",
+        "inkling2: Mind-Git stats: steps=1800 fast=1800 rollbacks=0 (0.0%)",
+        "inkling2: Mind-Git stats: steps=1900 fast=1900 rollbacks=0 (0.0%)",
+        "inkling2: Mind-Git stats: steps=2000 fast=2000 rollbacks=0 (0.0%)"
+      ],
+      "delta_vs_base_pct": 5.71
+    },
+    {
+      "name": "Ink2_MG_k4_t0.5_GC",
+      "env": {
+        "TF_INKLING2_FREE_RIDE": "1",
+        "TF_INKLING2_FREE_RIDE_B1": "1",
+        "TF_INKLING2_FREE_RIDE_KMIN": "4",
+        "TF_INKLING2_FREE_RIDE_PCORE": "1",
+        "TF_INKLING2_FREE_RIDE_GKMIN": "4",
+        "TF_INKLING2_FREE_RIDE_GPCORE": "1",
+        "TF_INKLING2_FREE_RIDE_RENORM": "0",
+        "TF_INKLING2_MINDGIT": "1",
+        "TF_INKLING2_MINDGIT_GREENCTX": "1",
+        "TF_INKLING2_MINDGIT_TAU": "0.5"
+      },
+      "c1_med_tps": 80.84,
+      "c1_runs_tps": [
+        76.54,
+        80.84,
+        82.38
+      ],
+      "ms_per_tok": 12.37,
+      "quality_pass": 5,
+      "quality_total": 5,
+      "mindgit_stats": {
+        "prim_sms": 180,
+        "watch_sms": 8,
+        "steps": 1900,
+        "fast_accepts": 1755,
+        "rollbacks": 145,
+        "rollback_pct": 7.63
+      },
+      "mindgit_log_tail": [
+        "inkling2: Mind-Git stats: steps=1500 fast=1369 rollbacks=131 (8.7%)",
+        "inkling2: Mind-Git stats: steps=1600 fast=1467 rollbacks=133 (8.3%)",
+        "inkling2: Mind-Git stats: steps=1700 fast=1558 rollbacks=142 (8.4%)",
+        "inkling2: Mind-Git stats: steps=1800 fast=1656 rollbacks=144 (8.0%)",
+        "inkling2: Mind-Git stats: steps=1900 fast=1755 rollbacks=145 (7.6%)"
+      ],
+      "delta_vs_base_pct": -2.48
+    },
+    {
+      "name": "Ink2_MG_k4_t1.0_GC",
+      "env": {
+        "TF_INKLING2_FREE_RIDE": "1",
+        "TF_INKLING2_FREE_RIDE_B1": "1",
+        "TF_INKLING2_FREE_RIDE_KMIN": "4",
+        "TF_INKLING2_FREE_RIDE_PCORE": "1",
+        "TF_INKLING2_FREE_RIDE_GKMIN": "4",
+        "TF_INKLING2_FREE_RIDE_GPCORE": "1",
+        "TF_INKLING2_FREE_RIDE_RENORM": "0",
+        "TF_INKLING2_MINDGIT": "1",
+        "TF_INKLING2_MINDGIT_GREENCTX": "1",
+        "TF_INKLING2_MINDGIT_TAU": "1.0"
+      },
+      "c1_med_tps": 77.64,
+      "c1_runs_tps": [
+        77.64,
+        77.45,
+        80.25
+      ],
+      "ms_per_tok": 12.88,
+      "quality_pass": 5,
+      "quality_total": 5,
+      "mindgit_stats": {
+        "prim_sms": 180,
+        "watch_sms": 8,
+        "steps": 1900,
+        "fast_accepts": 1683,
+        "rollbacks": 217,
+        "rollback_pct": 11.42
+      },
+      "mindgit_log_tail": [
+        "inkling2: Mind-Git stats: steps=1500 fast=1308 rollbacks=192 (12.8%)",
+        "inkling2: Mind-Git stats: steps=1600 fast=1399 rollbacks=201 (12.6%)",
+        "inkling2: Mind-Git stats: steps=1700 fast=1494 rollbacks=206 (12.1%)",
+        "inkling2: Mind-Git stats: steps=1800 fast=1586 rollbacks=214 (11.9%)",
+        "inkling2: Mind-Git stats: steps=1900 fast=1683 rollbacks=217 (11.4%)"
+      ],
+      "delta_vs_base_pct": -6.34
+    },
+    {
+      "name": "Ink2_MG_k4_t1.5_GC",
+      "env": {
+        "TF_INKLING2_FREE_RIDE": "1",
+        "TF_INKLING2_FREE_RIDE_B1": "1",
+        "TF_INKLING2_FREE_RIDE_KMIN": "4",
+        "TF_INKLING2_FREE_RIDE_PCORE": "1",
+        "TF_INKLING2_FREE_RIDE_GKMIN": "4",
+        "TF_INKLING2_FREE_RIDE_GPCORE": "1",
+        "TF_INKLING2_FREE_RIDE_RENORM": "0",
+        "TF_INKLING2_MINDGIT": "1",
+        "TF_INKLING2_MINDGIT_GREENCTX": "1",
+        "TF_INKLING2_MINDGIT_TAU": "1.5"
+      },
+      "c1_med_tps": 75.65,
+      "c1_runs_tps": [
+        75.65,
+        76.1,
+        75.38
+      ],
+      "ms_per_tok": 13.219,
+      "quality_pass": 5,
+      "quality_total": 5,
+      "mindgit_stats": {
+        "prim_sms": 180,
+        "watch_sms": 8,
+        "steps": 1900,
+        "fast_accepts": 1626,
+        "rollbacks": 274,
+        "rollback_pct": 14.42
+      },
+      "mindgit_log_tail": [
+        "inkling2: Mind-Git stats: steps=1500 fast=1255 rollbacks=245 (16.3%)",
+        "inkling2: Mind-Git stats: steps=1600 fast=1345 rollbacks=255 (15.9%)",
+        "inkling2: Mind-Git stats: steps=1700 fast=1437 rollbacks=263 (15.5%)",
+        "inkling2: Mind-Git stats: steps=1800 fast=1529 rollbacks=271 (15.1%)",
+        "inkling2: Mind-Git stats: steps=1900 fast=1626 rollbacks=274 (14.4%)"
+      ],
+      "delta_vs_base_pct": -8.75
+    }
+  ]
+}

@@ -1,0 +1,555 @@
+diff --git a/zig/kernels/cuda/inkling2/ops.cu b/zig/kernels/cuda/inkling2/ops.cu
+index bd37bdf..4f6e621 100644
+--- a/zig/kernels/cuda/inkling2/ops.cu
++++ b/zig/kernels/cuda/inkling2/ops.cu
+@@ -2245,3 +2245,86 @@ tf_ink2_prefill_moe_skip(const uint32_t* __restrict__ keys, int* __restrict__ pi
+         for (int w = 0; w < 8; ++w) tie_seen += sh_wc[w];
+     }
+ }
++
++
++// Mind-Git confidence watchdog (TP=2 vocab-sharded): computes local (top1_val, top1_id, top2_val)
++// for each row over [0, real_v) of this rank's FP32 logits shard. Runs on 8-SM Green Context stream!
++extern "C" __global__ void __launch_bounds__(256) tf_ink2_top2_margin(
++    const float* __restrict__ logits,
++    int rows,
++    int stride_v,
++    int real_v,
++    int lo,
++    float* __restrict__ out_packed) {
++    const int row = blockIdx.x;
++    if (row >= rows) return;
++    const int tid = threadIdx.x;
++    const float* x = logits + static_cast<size_t>(row) * stride_v;
++
++    float m1 = -INFINITY;
++    unsigned int id1 = 0u;
++    float m2 = -INFINITY;
++
++    for (int col = tid; col < real_v; col += 256) {
++        const float v = x[col];
++        const unsigned int gid = static_cast<unsigned int>(lo + col);
++        if (v > m1 || (v == m1 && gid < id1)) {
++            m2 = m1;
++            m1 = v;
++            id1 = gid;
++        } else if (v > m2) {
++            m2 = v;
++        }
++    }
++
++    #pragma unroll
++    for (int off = 16; off > 0; off >>= 1) {
++        const float o1 = __shfl_xor_sync(0xffffffffu, m1, off);
++        const unsigned int oid1 = __shfl_xor_sync(0xffffffffu, id1, off);
++        const float o2 = __shfl_xor_sync(0xffffffffu, m2, off);
++        const bool keep = (m1 > o1) || (m1 == o1 && id1 <= oid1);
++        const float nm1 = keep ? m1 : o1;
++        const unsigned int nid1 = keep ? id1 : oid1;
++        const float nm2 = keep ? fmaxf(m2, o1) : fmaxf(o2, m1);
++        m1 = nm1;
++        id1 = nid1;
++        m2 = nm2;
++    }
++
++    __shared__ float sm1[8];
++    __shared__ unsigned int sid1[8];
++    __shared__ float sm2[8];
++    const int warp = tid >> 5;
++    const int lane = tid & 31;
++    if (lane == 0) {
++        sm1[warp] = m1;
++        sid1[warp] = id1;
++        sm2[warp] = m2;
++    }
++    __syncthreads();
++
++    if (tid == 0) {
++        float g1 = sm1[0];
++        unsigned int gid1 = sid1[0];
++        float g2 = sm2[0];
++        #pragma unroll
++        for (int w = 1; w < 8; ++w) {
++            const float o1 = sm1[w];
++            const unsigned int oid1 = sid1[w];
++            const float o2 = sm2[w];
++            const bool keep = (g1 > o1) || (g1 == o1 && gid1 <= oid1);
++            const float nm1 = keep ? g1 : o1;
++            const unsigned int nid1 = keep ? gid1 : oid1;
++            const float nm2 = keep ? fmaxf(g2, o1) : fmaxf(o2, g1);
++            g1 = nm1;
++            gid1 = nid1;
++            g2 = nm2;
++        }
++        // Pack 4 x 32-bit words per row (16B aligned): [top1_val, top1_id_bits, top2_val, 0]
++        float* dst = out_packed + static_cast<size_t>(row) * 4;
++        dst[0] = g1;
++        dst[1] = __uint_as_float(gid1);
++        dst[2] = g2;
++        dst[3] = 0.0f;
++    }
++}
+diff --git a/zig/src/families/inkling2/engine.zig b/zig/src/families/inkling2/engine.zig
+index de293eb..79a90be 100644
+--- a/zig/src/families/inkling2/engine.zig
++++ b/zig/src/families/inkling2/engine.zig
+@@ -44,7 +44,7 @@ const Seq = struct { sampling: ?sampler.Sampling = null };
+ pub const Options = struct { capacity: usize, vision: ?pictures.Limits = null, sms: usize = 0, kv8: bool = false, kv4: bool = false };
+ 
+ /// A graph's key: a decode call's rows, streams, attention tiles, partial stride and head output mode.
+-const Key = struct { n: u32, ni: u32, nt: u32, stride: u32, greedy: bool = false };
++const Key = struct { n: u32, ni: u32, nt: u32, stride: u32, greedy: bool = false, exact: bool = false };
+ 
+ /// A slot's last verified window, while its rows may still be cut (keepRows): its first row in that forward, the
+ /// slot's length before it, its rows, and the forward's generation (any later forward ends the chance).
+@@ -108,6 +108,7 @@ pub const Engine = struct {
+     pass_rows: usize = prompt_rows, // the most rows one prompt pass takes (prompt_rows or wide_rows)
+     tail_merge: bool = false, // TF_INKLING2_TAIL_MERGE: no last pass under the tiled expert kernels' rows (tailAt)
+     batch_sample: bool = true, // TF_INKLING2_BATCH_SAMPLE: batch all sampled streams in verifyShared into one gather/draw/sync
++    mindgit: @import("mindgit.zig").MindGit = .{},
+ 
+     pub fn init(gpa: std.mem.Allocator, io: std.Io, d: *const cuda.Driver, dir: []const u8, rank: usize, world: usize, o: Options) !*Engine {
+         const e = try gpa.create(Engine);
+@@ -122,6 +123,8 @@ pub const Engine = struct {
+         const f8: weights.Fp8Load = .{ .k = &e.m.ops, .dense = try env.read(bool, "TF_INKLING2_DENSE_FP8", false), .head = try env.read(bool, "TF_INKLING2_HEAD_FP8", false) };
+         e.w = try weights.load(gpa, io, d, &e.m.dense, stream, dir, c, rank, world, f8);
+         errdefer e.w.deinit();
++        e.mindgit = try @import("mindgit.zig").MindGit.init(d, rank, world);
++        errdefer e.mindgit.deinit();
+         const lp = e.m.launches;
+         const mib = 1 << 20;
+         std.log.info("inkling2: TF_INKLING2_PDL={d}: decode kernels {s}", .{ @intFromBool(lp.pdl), if (lp.pdl) "launch dependent (griddepcontrol, the same bits)" else "launch plain" });
+@@ -218,6 +221,7 @@ pub const Engine = struct {
+     }
+ 
+     pub fn deinit(e: *Engine) void {
++        e.mindgit.deinit();
+         e.stream.synchronize() catch {};
+         e.graphs.deinit();
+         e.states.deinit();
+@@ -352,7 +356,7 @@ pub const Engine = struct {
+     pub fn keepRows(e: *Engine, slot: u32, n: usize) !void {
+         if (slot >= e.cuts.len) return error.Inkling2NoSlot;
+         const ct = e.cuts[slot];
+-        if (n == 0 or n > ct.rows) return error.Inkling2KeepPath;
++        if (n > ct.rows) return error.Inkling2KeepPath;
+         if (n == ct.rows) return;
+         if (ct.gen != e.gen or e.st.?.pos[slot] != ct.base + ct.rows) return error.Inkling2NoRollback;
+         try ops.rewind(&e.m.ops, e.stream, e.sites.?.ptr, e.n_sites, e.widest, e.backup.?.ptr + slot * e.backup_slot, e.hist.base, slot, ct.row0, n);
+@@ -458,6 +462,10 @@ pub const Engine = struct {
+ 
+     /// Several streams' rows in one forward (each on its own slot), graphed.
+     pub fn verifyShared(e: *Engine, parts: []const Part) !void {
++        return e.verifySharedMode(parts, false);
++    }
++
++    pub fn verifySharedMode(e: *Engine, parts: []const Part, exact_k8: bool) !void {
+         const st = &e.st.?;
+         if (parts.len == 0 or parts.len > max_shared) return error.WindowTooWide;
+         var items: [max_shared]fw.Item = undefined;
+@@ -478,15 +486,17 @@ pub const Engine = struct {
+             for (parts) |p| if (e.seqs[p.slot].sampling != null) break :blk false;
+             break :blk true;
+         };
+-        const fused_top1 = all_greedy and e.m.ops.q8_tc and e.m.ops.q8_top1 and rows <= ops.q8_tc_rows_max and e.w.head == .q8;
++        const mg_fast_check = !exact_k8 and e.mindgit.enabled() and parts.len == 1 and rows == 1 and all_greedy;
++        const fused_top1 = !mg_fast_check and all_greedy and e.m.ops.q8_tc and e.m.ops.q8_top1 and rows <= ops.q8_tc_rows_max and e.w.head == .q8;
+         var f = e.forward(&e.bd, e.shape_d);
+         f.decode = true;
++        f.mindgit_exact = exact_k8;
+         f.greedy_head = fused_top1;
+         f.hist = e.hist;
+         if (e.taps_on) f.taps = .{ .buf = e.taps_d.?.ptr, .prenorm48 = e.tap_form.prenorm48, .shift = e.tap_form.shift };
+         const plan = try f.stage(st, items[0..parts.len]);
+         // a window that may be cut: its slot's conv states before it (the hist keeps every row's inputs)
+-        for (parts) |p| if (p.ids.len > 1) try e.backupSlot(p.slot);
++        for (parts) |p| if (p.ids.len > 1 or mg_fast_check) try e.backupSlot(p.slot);
+         const Body = struct {
+             f: fw.Forward,
+             st: *const fw.State,
+@@ -497,7 +507,7 @@ pub const Engine = struct {
+             }
+         };
+         var body: Body = .{ .f = f, .st = st, .p = plan };
+-        const key: Key = .{ .n = @intCast(plan.n), .ni = @intCast(plan.ni), .nt = @intCast(plan.nt), .stride = plan.stride, .greedy = fused_top1 };
++        const key: Key = .{ .n = @intCast(plan.n), .ni = @intCast(plan.ni), .nt = @intCast(plan.nt), .stride = plan.stride, .greedy = fused_top1, .exact = exact_k8 };
+         const print = cuda.graph_cache.fingerprintOf(&.{ st.kc[0], e.bd.ids.ptr, e.bd.parts.o });
+         _ = try e.graphs.run(key, e.stream, print, .{ .ctx = &body, .run = Body.run });
+         e.gen += 1;
+@@ -508,6 +518,14 @@ pub const Engine = struct {
+             r0 += p.ids.len;
+         }
+         fw.Forward.advance(st, items[0..parts.len]);
++        if (mg_fast_check) {
++            const sh = e.w.share;
++            const n_v = sh.vocab.len();
++            const real_v = @min(n_v, @as(usize, e.c.real_vocab) -| sh.vocab.lo);
++            parts[0].out[0] = try e.mindgit.drawAndMargin(e.stream, e.exchange, e.m.ops.top2_margin, e.bd.logits.ptr, n_v, real_v, sh.vocab.lo);
++            try e.gathered();
++            return;
++        }
+         if (fused_top1) {
+             try e.drawTop1Parts(&e.bd, parts, rows);
+             return;
+diff --git a/zig/src/families/inkling2/follow.zig b/zig/src/families/inkling2/follow.zig
+index 25977f0..679770e 100644
+--- a/zig/src/families/inkling2/follow.zig
++++ b/zig/src/families/inkling2/follow.zig
+@@ -248,6 +248,14 @@ pub const Leader = struct {
+ 
+     /// Several streams' rows in one forward on every rank: parts' slots and rows, then ids.
+     pub fn verifyShared(x: *Leader, parts: []const engine.Part) !void {
++        return x.verifySharedMode(parts, false);
++    }
++
++    pub fn verifySharedExact(x: *Leader, parts: []const engine.Part) !void {
++        return x.verifySharedMode(parts, true);
++    }
++
++    fn verifySharedMode(x: *Leader, parts: []const engine.Part, exact_k8: bool) !void {
+         if (parts.len == 0 or parts.len > engine.max_shared) return error.WindowTooWide;
+         var buf: [2 * engine.max_shared + engine.shared_rows]u32 = undefined;
+         var n: usize = 2 * parts.len;
+@@ -259,8 +267,8 @@ pub const Leader = struct {
+             @memcpy(buf[n..][0..p.ids.len], p.ids);
+             n += p.ids.len;
+         }
+-        try x.send(.{ .kind = @backingInt(Kind.shared), .depth = @intCast(parts.len) }, buf[0..n]);
+-        try x.e.verifyShared(parts);
++        try x.send(.{ .kind = @backingInt(Kind.shared), .depth = @intCast(parts.len), .flags = if (exact_k8) 1 else 0 }, buf[0..n]);
++        try x.e.verifySharedMode(parts, exact_k8);
+     }
+ 
+     /// Cut windows of the last shared verify, on every rank: each (slot, rows kept) rolls back (Engine.keepRows).
+@@ -368,7 +376,7 @@ pub fn follow(e: *Engine, link: *Link, ctx: *Ctx) !void {
+                     at += n;
+                     row += n;
+                 }
+-                try e.verifyShared(parts[0..k]);
++                try e.verifySharedMode(parts[0..k], h.flags != 0);
+             },
+             .images => {
+                 var spans: [64]vision.Span = undefined;
+diff --git a/zig/src/families/inkling2/forward.zig b/zig/src/families/inkling2/forward.zig
+index e9e9764..58ededa 100644
+--- a/zig/src/families/inkling2/forward.zig
++++ b/zig/src/families/inkling2/forward.zig
+@@ -983,6 +983,7 @@ pub const Forward = struct {
+     /// A decode call (verify windows): every projection, expert and exchange on the decode kernels at any row count,
+     /// so a window's row has the bits a lone decode row of the same token would.
+     decode: bool = false,
++    mindgit_exact: bool = false,
+     hist: ?Hist = null, // each conv site's input rows recorded (a window that may be cut)
+     taps: ?Taps = null, // rank 0 with a drafter: the tapped layers' rows
+ 
+@@ -1498,7 +1499,7 @@ pub const Forward = struct {
+                 try ops.rowdot(k, s, b.normed, l.router, b.scores, n, c.experts, h, false, true);
+                 try ops.topk(k, s, b.scores, l.bias, b.pick, b.wts, n, c.experts, c.topk, c.route_scale);
+             }
+-            if (f.decode and (n >= 2 or k.free_ride_b1) and k.free_ride_on and l.experts == .exl3) {
++            if (!f.mindgit_exact and f.decode and (n >= 2 or k.free_ride_b1) and k.free_ride_on and l.experts == .exl3) {
+                 const is_anchor = global or i == 0 or i + 1 == f.w.layers.len;
+                 try ops.freeRide(k, s, b.pick, b.wts, n, c.experts, c.topk, is_anchor);
+             } else if (!f.decode and n >= 256 and l.experts == .exl3) {
+diff --git a/zig/src/families/inkling2/lanes.zig b/zig/src/families/inkling2/lanes.zig
+index 02b78d6..4f52632 100644
+--- a/zig/src/families/inkling2/lanes.zig
++++ b/zig/src/families/inkling2/lanes.zig
+@@ -299,6 +299,16 @@ pub const Lanes = struct {
+         }
+         const t0: ?u64 = if (trace()) clockNs() else null;
+         try self.x.verifyShared(parts[0..windows.len]);
++        if (self.x.e.mindgit.enabled() and windows.len == 1 and parts[0].ids.len == 1 and self.x.e.seqs[parts[0].slot].sampling == null) {
++            if (self.x.e.mindgit.last_margin < self.x.e.mindgit.tau) {
++                const cut = [1][2]u32{.{ parts[0].slot, 0 }};
++                try self.x.keep(&cut);
++                try self.x.verifySharedExact(parts[0..1]);
++                self.x.e.mindgit.noteStep(true);
++            } else {
++                self.x.e.mindgit.noteStep(false);
++            }
++        }
+         if (t0) |t| {
+             var total: usize = 0;
+             for (parts[0..windows.len]) |p| total += p.ids.len;
+diff --git a/zig/src/families/inkling2/mindgit.zig b/zig/src/families/inkling2/mindgit.zig
+new file mode 100644
+index 0000000..ac263b5
+--- /dev/null
++++ b/zig/src/families/inkling2/mindgit.zig
+@@ -0,0 +1,241 @@
++//! Mind-Git Selective Rollback + 8-SM CUDA Green Context Watchdog for 594B Inkling-2-Small (TP=2).
++//! Inspired by Alexey Fateev (@superalesha / github.com/alesha-pro) 07-spec-sass Green Context + KV rollback primitives.
++const std = @import("std");
++const cuda = @import("cuda");
++const fw = @import("forward.zig");
++
++const RTLD_LAZY: c_int = 1;
++extern "c" fn dlopen(filename: ?[*:0]const u8, flags: c_int) ?*anyopaque;
++extern "c" fn dlsym(handle: ?*anyopaque, symbol: [*:0]const u8) ?*anyopaque;
++
++const CUdevResource = extern struct {
++    type: c_int,
++    _internal_padding: [92]u8 = @splat(0),
++    sm_count: c_uint = 0,
++    min_sm_count: c_uint = 0,
++    sm_cosched_align: c_uint = 0,
++    flags: c_uint = 0,
++    _union_pad: [1008]u8 = @splat(0),
++    next_resource: ?*CUdevResource = null,
++};
++const CU_DEV_RESOURCE_TYPE_SM: c_int = 1;
++const CU_GREEN_CTX_DEFAULT_STREAM: c_uint = 1;
++const CU_STREAM_NON_BLOCKING: c_uint = 1;
++
++const FnGetDevResource = *const fn (cuda.abi.Device, *CUdevResource, c_int) callconv(.c) c_int;
++const FnSplitByCount = *const fn (*CUdevResource, *c_uint, *const CUdevResource, ?*CUdevResource, c_uint, c_uint) callconv(.c) c_int;
++const FnGenDesc = *const fn (*?*anyopaque, *CUdevResource, c_uint) callconv(.c) c_int;
++const FnGreenCreate = *const fn (*?*anyopaque, ?*anyopaque, cuda.abi.Device, c_uint) callconv(.c) c_int;
++const FnGreenStreamCreate = *const fn (*cuda.abi.Stream, ?*anyopaque, c_uint, c_int) callconv(.c) c_int;
++const FnGreenDestroy = *const fn (?*anyopaque) callconv(.c) c_int;
++
++pub const GreenWatchdog = struct {
++    green_ctx: ?*anyopaque = null,
++    stream: cuda.Stream = undefined,
++    ev_ready: cuda.Event = undefined,
++    ev_done: cuda.Event = undefined,
++    watch_sms: u32 = 0,
++    prim_sms: u32 = 0,
++    active: bool = false,
++    fn_destroy: ?FnGreenDestroy = null,
++
++    pub fn tryInit(d: *const cuda.Driver) GreenWatchdog {
++        var out: GreenWatchdog = .{};
++        const lib = dlopen("libcuda.so.1", RTLD_LAZY) orelse return out;
++        const f_get: FnGetDevResource = @ptrCast(@alignCast(dlsym(lib, "cuDeviceGetDevResource") orelse return out));
++        const f_split: FnSplitByCount = @ptrCast(@alignCast(dlsym(lib, "cuDevSmResourceSplitByCount") orelse return out));
++        const f_desc: FnGenDesc = @ptrCast(@alignCast(dlsym(lib, "cuDevResourceGenerateDesc") orelse return out));
++        const f_create: FnGreenCreate = @ptrCast(@alignCast(dlsym(lib, "cuGreenCtxCreate") orelse return out));
++        const f_stream: FnGreenStreamCreate = @ptrCast(@alignCast(dlsym(lib, "cuGreenCtxStreamCreate") orelse return out));
++        const f_destroy: FnGreenDestroy = @ptrCast(@alignCast(dlsym(lib, "cuGreenCtxDestroy") orelse return out));
++
++        var dev: cuda.abi.Device = 0;
++        if (d.api.cuCtxGetDevice(&dev) != 0) return out;
++        var sm_res: CUdevResource = .{ .type = CU_DEV_RESOURCE_TYPE_SM };
++        if (f_get(dev, &sm_res, CU_DEV_RESOURCE_TYPE_SM) != 0) return out;
++        if (sm_res.sm_count < 32) return out;
++
++        var watch_res: CUdevResource = .{ .type = CU_DEV_RESOURCE_TYPE_SM };
++        var prim_res: CUdevResource = .{ .type = CU_DEV_RESOURCE_TYPE_SM };
++        var nb_groups: c_uint = 1;
++        if (f_split(&watch_res, &nb_groups, &sm_res, &prim_res, 0, 8) != 0) return out;
++
++        var desc: ?*anyopaque = null;
++        if (f_desc(&desc, &watch_res, 1) != 0) return out;
++
++        var gctx: ?*anyopaque = null;
++        if (f_create(&gctx, desc, dev, CU_GREEN_CTX_DEFAULT_STREAM) != 0) return out;
++
++        var sh: cuda.abi.Stream = null;
++        if (f_stream(&sh, gctx, CU_STREAM_NON_BLOCKING, 0) != 0) {
++            _ = f_destroy(gctx);
++            return out;
++        }
++        const ev_ready = cuda.Event.init(d, false) catch {
++            _ = f_destroy(gctx);
++            return out;
++        };
++        const ev_done = cuda.Event.init(d, false) catch {
++            var er = ev_ready;
++            er.deinit();
++            _ = f_destroy(gctx);
++            return out;
++        };
++        out.green_ctx = gctx;
++        out.stream = .{ .d = d, .handle = sh };
++        out.ev_ready = ev_ready;
++        out.ev_done = ev_done;
++        out.watch_sms = watch_res.sm_count;
++        out.prim_sms = prim_res.sm_count;
++        out.active = true;
++        out.fn_destroy = f_destroy;
++        return out;
++    }
++
++    pub fn deinit(self: *GreenWatchdog) void {
++        if (!self.active) return;
++        self.ev_done.deinit();
++        self.ev_ready.deinit();
++        if (self.stream.handle != null) _ = self.stream.d.api.cuStreamDestroy_v2(self.stream.handle);
++        if (self.fn_destroy) |f| _ = f(self.green_ctx);
++        self.active = false;
++    }
++};
++
++pub const MindGit = struct {
++    on: bool = false,
++    tau: f32 = 1.5,
++    rank: usize = 0,
++    world: usize = 1,
++    buf: ?cuda.DeviceBuffer = null, // world * 16 bytes (4 x 32-bit words per rank for 1-row top2)
++    green: GreenWatchdog = .{},
++    last_margin: f32 = 100.0,
++    steps: u64 = 0,
++    fast_accepts: u64 = 0,
++    rollbacks: u64 = 0,
++
++    pub fn init(d: *const cuda.Driver, rank: usize, world: usize) !MindGit {
++        const on = @import("sys").environment.read(bool, "TF_INKLING2_MINDGIT", false) catch false;
++        if (!on) return .{};
++
++        var tau: f32 = 1.5;
++        if (std.c.getenv("TF_INKLING2_MINDGIT_TAU")) |p| {
++            const txt = std.mem.span(p);
++            if (std.fmt.parseFloat(f32, txt)) |v| {
++                if (std.math.isFinite(v) and v >= 0.0) tau = v;
++            } else |_| {}
++        }
++
++        const buf = try cuda.DeviceBuffer.alloc(d, @max(@as(usize, 1), world) * 16);
++        const green_req = @import("sys").environment.read(bool, "TF_INKLING2_MINDGIT_GREENCTX", true) catch true;
++        const green = if (green_req) GreenWatchdog.tryInit(d) else GreenWatchdog{};
++
++        if (rank == 0) {
++            std.debug.print("inkling2: Mind-Git Selective Rollback enabled (tau={d:.2}, world={d}, greenctx={s}, prim_sms={d}, watch_sms={d})\n", .{
++                tau,
++                world,
++                if (green.active) "on" else "off",
++                green.prim_sms,
++                green.watch_sms,
++            });
++        }
++        return .{
++            .on = true,
++            .tau = tau,
++            .rank = rank,
++            .world = world,
++            .buf = buf,
++            .green = green,
++        };
++    }
++
++    pub fn enabled(self: *const MindGit) bool {
++        return self.on and self.buf != null;
++    }
++
++    /// Compute exact global top-1 token AND global (top1 - top2) margin across all TP ranks in ONE allGather + sync.
++    pub fn drawAndMargin(
++        self: *MindGit,
++        main_stream: cuda.Stream,
++        exchange: fw.Exchange,
++        fn_top2: cuda.Function,
++        logits: u64,
++        stride_v: usize,
++        real_v: usize,
++        lo: usize,
++    ) !u32 {
++        const b = self.buf orelse return error.UnexpectedTensor;
++        const my_ptr = b.ptr + self.rank * 16;
++        var a: cuda.Args = .{};
++        a.add(logits);
++        a.add(@as(i32, 1));
++        a.add(@as(i32, @intCast(stride_v)));
++        a.add(@as(i32, @intCast(real_v)));
++        a.add(@as(i32, @intCast(lo)));
++        a.add(my_ptr);
++
++        if (self.green.active) {
++            try self.green.ev_ready.record(main_stream);
++            try main_stream.d.check(main_stream.d.api.cuStreamWaitEvent(self.green.stream.handle, self.green.ev_ready.handle, 0), "cuStreamWaitEvent");
++            try cuda.launch.launch(fn_top2, .{ .grid = .{ .x = 1 }, .block = .{ .x = 256 } }, self.green.stream, &a);
++            try self.green.ev_done.record(self.green.stream);
++            try main_stream.d.check(main_stream.d.api.cuStreamWaitEvent(main_stream.handle, self.green.ev_done.handle, 0), "cuStreamWaitEvent");
++        } else {
++            try cuda.launch.launch(fn_top2, .{ .grid = .{ .x = 1 }, .block = .{ .x = 256 } }, main_stream, &a);
++        }
++
++        switch (exchange) {
++            .local => {},
++            .nccl => |x| if (x.group) |g|
++                try g.allGather(main_stream, my_ptr, b.ptr, 16)
++            else
++                try x.lib.check(x.lib.api.ncclAllGather(my_ptr, b.ptr, 16, .u8, x.comm, main_stream.handle), "ncclAllGather"),
++        }
++        try main_stream.synchronize();
++
++        var host: [8 * 4]f32 = undefined; // up to 8 ranks * 4 floats
++        const n_bytes = self.world * 16;
++        try b.download(0, std.mem.sliceAsBytes(host[0 .. self.world * 4])[0..n_bytes]);
++
++        var g1: f32 = -std.math.inf(f32);
++        var gid1: u32 = 0;
++        var g2: f32 = -std.math.inf(f32);
++        for (0..self.world) |q| {
++            const o1: f32 = host[q * 4 + 0];
++            const oid1: u32 = @bitCast(host[q * 4 + 1]);
++            const o2: f32 = host[q * 4 + 2];
++            const keep = (g1 > o1) or (g1 == o1 and gid1 <= oid1);
++            const nm1 = if (keep) g1 else o1;
++            const nid1 = if (keep) gid1 else oid1;
++            const nm2 = if (keep) @max(g2, o1) else @max(o2, g1);
++            g1 = nm1;
++            gid1 = nid1;
++            g2 = nm2;
++        }
++        self.last_margin = if (std.math.isFinite(g1) and std.math.isFinite(g2)) (g1 - g2) else 0.0;
++        return gid1;
++    }
++
++    pub fn noteStep(self: *MindGit, did_rollback: bool) void {
++        self.steps += 1;
++        if (did_rollback) self.rollbacks += 1 else self.fast_accepts += 1;
++        if (self.rank == 0 and self.steps % 100 == 0) {
++            const pct = 100.0 * @as(f64, @floatFromInt(self.rollbacks)) / @as(f64, @floatFromInt(self.steps));
++            std.debug.print("inkling2: Mind-Git stats: steps={d} fast={d} rollbacks={d} ({d:.1}%)\n", .{
++                self.steps, self.fast_accepts, self.rollbacks, pct,
++            });
++        }
++    }
++
++    pub fn deinit(self: *MindGit) void {
++        if (self.rank == 0 and self.steps > 0) {
++            const pct = 100.0 * @as(f64, @floatFromInt(self.rollbacks)) / @as(f64, @floatFromInt(self.steps));
++            std.debug.print("inkling2: Mind-Git FINAL stats: steps={d} fast={d} rollbacks={d} ({d:.1}%)\n", .{
++                self.steps, self.fast_accepts, self.rollbacks, pct,
++            });
++        }
++        self.green.deinit();
++        if (self.buf) |*b| b.free();
++        self.on = false;
++    }
++};
+diff --git a/zig/src/families/inkling2/ops.zig b/zig/src/families/inkling2/ops.zig
+index 4f1412b..de25bb3 100644
+--- a/zig/src/families/inkling2/ops.zig
++++ b/zig/src/families/inkling2/ops.zig
+@@ -125,6 +125,7 @@ pub const Kernels = struct {
+     conv: cuda.Function,
+     softcap: cuda.Function,
+     top1: cuda.Function,
++    top2_margin: cuda.Function,
+     tobf: cuda.Function,
+     put_words: cuda.Function,
+     rewind: cuda.Function,
+@@ -223,6 +224,7 @@ pub const Kernels = struct {
+             .conv = try mod.function("tf_ink2_conv"),
+             .softcap = try mod.function("tf_ink2_softcap"),
+             .top1 = try mod.function("tf_ink2_top1"),
++            .top2_margin = try mod.function("tf_ink2_top2_margin"),
+             .tobf = try mod.function("tf_ink2_tobf"),
+             .put_words = try mod.function("tf_ink2_put_words"),
+             .rewind = try mod.function("tf_ink2_conv_rewind"),
+diff --git a/zig/src/platform/environment.zig b/zig/src/platform/environment.zig
+index 122feeb..641a2ac 100644
+--- a/zig/src/platform/environment.zig
++++ b/zig/src/platform/environment.zig
+@@ -260,6 +260,9 @@ pub const rules = [_]Rule{
+     .{ .name = "TF_INKLING2_FREE_RIDE_GKMIN", .scope = .inkling2, .kind = .u32, .forms = "0 to 16: EXP-116 anchor-layer (global + L0 + last) k_min override under TF_INKLING2_FREE_RIDE=1 (0: same as KMIN)" },
+     .{ .name = "TF_INKLING2_FREE_RIDE_GPCORE", .scope = .inkling2, .kind = .u32, .forms = "0 to 100: EXP-116 anchor-layer (global + L0 + last) p_core% override under TF_INKLING2_FREE_RIDE=1 (0: same as PCORE)" },
+     .{ .name = "TF_INKLING2_FREE_RIDE_RENORM", .scope = .inkling2, .kind = .flag, .forms = "0 or 1 (0: leave kept router weights untouched [EXP-030, default]; 1: renormalize kept weights to original sum)" },
++    .{ .name = "TF_INKLING2_MINDGIT", .scope = .inkling2, .kind = .flag, .forms = "0 or 1 (enable Mind-Git Selective Rollback + 8-SM CUDA Green Context watchdog on B=1 decode)" },
++    .{ .name = "TF_INKLING2_MINDGIT_TAU", .scope = .inkling2, .kind = .word, .words = &.{ "0.0", "0.5", "1.0", "1.5", "2.0", "2.5", "3.0", "4.0" }, .forms = "0.0..4.0 (global top1-top2 logit margin threshold for exact k=8 rollback; default 1.5)" },
++    .{ .name = "TF_INKLING2_MINDGIT_GREENCTX", .scope = .inkling2, .kind = .flag, .forms = "0 or 1 (run top2 margin watchdog on 8 hardware-isolated SMs via CUDA Green Contexts; default 1)" },
+     .{ .name = "TF_INKLING2_FREE_RIDE_B1", .scope = .inkling2, .kind = .flag, .forms = "0 or 1 (0: decode verify rows>=2 only [default]; 1: also prune low-mass tail on B=1 undrafted decode)" },
+     .{ .name = "TF_INKLING2_PREFILL_MOE_SKIP", .scope = .inkling2, .kind = .u32, .forms = "0 to 50: percent of middle-layer long-prefill (>=256 rows) MoE tokens skipped by lowest ||x||_2 (EXP-042-Norm); unset or blank is 0" },
+     .{ .name = "TF_INKLING2_PREFILL_MOE_SKIP_LO", .scope = .inkling2, .kind = .u32, .forms = "first layer index (inclusive) for TF_INKLING2_PREFILL_MOE_SKIP; unset or blank is 12" },
