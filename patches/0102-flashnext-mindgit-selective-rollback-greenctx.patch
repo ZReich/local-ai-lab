@@ -1,0 +1,696 @@
+# Patch 0102: Mind-Git Selective Rollback + 8-SM CUDA Green Context Watchdog (Blackwell sm_120)
+# Env vars: TF_MINDGIT_K={0,2,4}, TF_MINDGIT_TAU=0.0..5.0, TF_MINDGIT_GREENCTX={0,1}
+# Inspired by Alexey Fateev (@superalesha / github.com/alesha-pro) 07-spec-sass Green Context + KV rollback primitives.
+
+diff --git a/zig/kernels/cuda/flashnext_exl3.cuh b/zig/kernels/cuda/flashnext_exl3.cuh
+index 7b17913fd8..c1c018ae57 100644
+--- a/zig/kernels/cuda/flashnext_exl3.cuh
++++ b/zig/kernels/cuda/flashnext_exl3.cuh
+@@ -30,3 +30,94 @@ extern "C" __global__ void __launch_bounds__(256) fn_exl3_add_shared_f32(
+     const float sh = y[((size_t)r * slots9 + sh_slot) * dims + c];
+     moe_f32[(size_t)r * dims + c] += sh * w;
+ }
++
++
++// Mind-Git Selective Rollback: prune routed slots to top k_limit largest weights (renorm=0, kept weights untouched).
++// Reads *d_k_limit from device memory so CUDA graphs stay valid across fast (k=2/4) and exact (k=8) passes!
++extern "C" __global__ void __launch_bounds__(256) fn_mindgit_prune_picks9(
++    int* __restrict__ picks9,
++    float* __restrict__ wts9,
++    const int* __restrict__ d_k_limit,
++    int rows,
++    int slots9,
++    int skip_id) {
++    const int k_lim = d_k_limit[0];
++    if (k_lim >= 8) return;
++    const int r = blockIdx.x * blockDim.x + threadIdx.x;
++    if (r >= rows) return;
++    const int base = r * slots9;
++    float w[8];
++    #pragma unroll
++    for (int i = 0; i < 8; ++i) w[i] = wts9[base + i];
++    #pragma unroll
++    for (int i = 0; i < 8; ++i) {
++        int greater = 0;
++        #pragma unroll
++        for (int j = 0; j < 8; ++j) {
++            if (j != i && (w[j] > w[i] || (w[j] == w[i] && j < i))) greater++;
++        }
++        if (greater >= k_lim) {
++            picks9[base + i] = skip_id;
++            wts9[base + i] = 0.0f;
++        }
++    }
++}
++
++// Mind-Git confidence watchdog: exact top1 - top2 FP32 logit margin for each row in [rows, vocab] bf16 logits.
++// Can run on either the main stream or an 8-SM CUDA Green Context isolated watchdog stream!
++extern "C" __global__ void __launch_bounds__(256) fn_mindgit_logits_margin(
++    const __nv_bfloat16* __restrict__ logits,
++    int vocab,
++    float* __restrict__ margins_out) {
++    const int row = blockIdx.x;
++    const int tid = threadIdx.x;
++    const __nv_bfloat16* row_ptr = logits + (size_t)row * vocab;
++
++    float m1 = -INFINITY;
++    float m2 = -INFINITY;
++    for (int col = tid; col < vocab; col += 256) {
++        float v = __bfloat162float(row_ptr[col]);
++        if (v > m1) {
++            m2 = m1;
++            m1 = v;
++        } else if (v > m2) {
++            m2 = v;
++        }
++    }
++
++    // Warp reduction for (m1, m2)
++    #pragma unroll
++    for (int off = 16; off > 0; off >>= 1) {
++        float o1 = __shfl_xor_sync(0xffffffffu, m1, off);
++        float o2 = __shfl_xor_sync(0xffffffffu, m2, off);
++        float new_m1 = fmaxf(m1, o1);
++        float new_m2 = (m1 >= o1) ? fmaxf(m2, o1) : fmaxf(o2, m1);
++        m1 = new_m1;
++        m2 = new_m2;
++    }
++
++    __shared__ float sm1[8];
++    __shared__ float sm2[8];
++    const int warp = tid >> 5;
++    const int lane = tid & 31;
++    if (lane == 0) {
++        sm1[warp] = m1;
++        sm2[warp] = m2;
++    }
++    __syncthreads();
++
++    if (tid == 0) {
++        float g1 = sm1[0];
++        float g2 = sm2[0];
++        #pragma unroll
++        for (int w = 1; w < 8; ++w) {
++            float o1 = sm1[w];
++            float o2 = sm2[w];
++            float ng1 = fmaxf(g1, o1);
++            float ng2 = (g1 >= o1) ? fmaxf(g2, o1) : fmaxf(o2, g1);
++            g1 = ng1;
++            g2 = ng2;
++        }
++        margins_out[row] = isfinite(g1) && isfinite(g2) ? (g1 - g2) : 0.0f;
++    }
++}
+diff --git a/zig/src/families/flashnext/cuda_batch.zig b/zig/src/families/flashnext/cuda_batch.zig
+index 4707943345..b12dc44936 100644
+--- a/zig/src/families/flashnext/cuda_batch.zig
++++ b/zig/src/families/flashnext/cuda_batch.zig
+@@ -120,6 +120,8 @@ pub fn Pass(comptime Tri: type) type {
+         staged: bool = false,
+         /// This round's lanes take their attention in one launch a kernel (batch_lanes, TF_FLASHNEXT_ATTN_LANES).
+         lanes_attn: bool = false,
++        /// Mind-Git device pointer holding active top-k limit (0: disabled; 2/4 fast, 8 exact).
++        mindgit_k_dev: u64 = 0,
+ 
+         // ---- launches ----------------------------------------------------------------------------------------
+ 
+@@ -448,6 +450,16 @@ pub fn Pass(comptime Tri: type) type {
+             try self.copy(keep.moe_x, s.mixed, n * dims * 2);
+             try self.tri.routerMany(s.mixed, lw.router.ptr, s.router_l, dims, n);
+             try self.tri.topkMany(s.router_l, s.picks, s.wts, n, s.slots);
++            if (self.mindgit_k_dev != 0) {
++                var ma: cuda.Args = .{};
++                ma.add(s.picks);
++                ma.add(s.wts);
++                ma.add(self.mindgit_k_dev);
++                ma.add(@as(c_int, @intCast(n)));
++                ma.add(@as(c_int, @intCast(s.slots)));
++                ma.add(@as(c_int, @intCast(experts_n)));
++                try cuda.launch.launch(self.k.mindgit_prune, .{ .grid = .{ .x = @intCast((n + 255) / 256) }, .block = .{ .x = 256 } }, self.stream, &ma);
++            }
+             try self.copy(keep.moe_ids, s.picks, pairs * 4);
+             try self.copy(keep.moe_wts, s.wts, pairs * 4);
+             const e = experts_n + 1;
+diff --git a/zig/src/families/flashnext/cuda_batch_kernels.zig b/zig/src/families/flashnext/cuda_batch_kernels.zig
+index 7c3e4f565e..8f6ede9434 100644
+--- a/zig/src/families/flashnext/cuda_batch_kernels.zig
++++ b/zig/src/families/flashnext/cuda_batch_kernels.zig
+@@ -119,6 +119,8 @@ pub const Kernels = struct {
+     lanes_shift: cuda.Function,
+     /// A rolled-back lane's conv windows and n-gram tail in one launch (pending rows).
+     late_roll: cuda.Function,
++    mindgit_prune: cuda.Function,
++    mindgit_margin: cuda.Function,
+     sum: cuda.Function,
+     moe_sum: cuda.Function,
+     copy_cols: cuda.Function,
+@@ -204,6 +206,8 @@ pub const Kernels = struct {
+         k.lanes_chain = try k.batch.function(if (bfp15) "fn_gdn_lanes_chain_bfp15" else "fn_gdn_lanes_chain");
+         k.lanes_shift = try k.batch.function("fn_gdn_lanes_shift");
+         k.late_roll = try k.batch.function("fn_late_roll");
++        k.mindgit_prune = try k.batch.function("fn_mindgit_prune_picks9");
++        k.mindgit_margin = try k.batch.function("fn_mindgit_logits_margin");
+         return k;
+     }
+ 
+diff --git a/zig/src/families/flashnext/cuda_lanes.zig b/zig/src/families/flashnext/cuda_lanes.zig
+index a8b03723ad..56d02d5b81 100644
+--- a/zig/src/families/flashnext/cuda_lanes.zig
++++ b/zig/src/families/flashnext/cuda_lanes.zig
+@@ -326,10 +326,11 @@ pub fn Namespace(comptime Tri: type) type {
+                 }
+                 const draft_n: usize = if (self.head) |h| h.ids.len else 0;
+                 const d_kv = if (self.head != null) headKv(self, cap) else self.engine.kv;
+-                if (drafting and from != .pool and l.part_seq != null) {
++                const need_draft = drafting or (self.engine.mindgit.enabled() and self.ranks == null);
++                if (need_draft and from != .pool and l.part_seq != null) {
+                     l.part_draft = try Parts.take(&self.parts.drafts, self.engine.driver, mtp.Draft.partsBytes(draft_n, self.engine.chunk, self.engine.heads));
+                     l.draft = try mtp.Draft.initPartsKv(self.gpa, self.engine.driver, self.stream, cap, draft_n, self.engine.chunk, self.engine.heads, l.part_draft.?, d_kv);
+-                } else if (drafting) l.draft = if (self.head != null and from == .pool) try self.kv.pool.?.draft(&l.seq, cap) else try mtp.Draft.initKv(self.gpa, self.engine.driver, self.stream, cap, draft_n, self.engine.chunk, self.engine.heads, d_kv);
++                } else if (need_draft) l.draft = if (self.head != null and from == .pool) try self.kv.pool.?.draft(&l.seq, cap) else try mtp.Draft.initKv(self.gpa, self.engine.driver, self.stream, cap, draft_n, self.engine.chunk, self.engine.heads, d_kv);
+                 if (l.draft) |*d| d.label = s.id;
+                 if (drafting and self.dflash != null) {
+                     l.slot = try self.takeSlot();
+@@ -513,7 +514,10 @@ pub fn Namespace(comptime Tri: type) type {
+                 if (path.len == 0 or path.len > w.rows()) return error.CannotRewind;
+                 for (path, 0..) |r, i| if (r != i) return error.CannotRewind;
+                 const l = try self.lane(w.stream);
+-                if (l.draft) |*d| try self.ops().rollback(&l.seq, d, path.len) else if (path.len != w.rows()) return error.CannotRewind;
++                if (l.draft) |*d| {
++                    const adj = path.len - @min(path.len, d.mindgit_prefix);
++                    if (adj > 0) try self.ops().rollback(&l.seq, d, adj) else d.mindgit_prefix = 0;
++                } else if (path.len != w.rows()) return error.CannotRewind;
+             }
+         }
+ 
+diff --git a/zig/src/families/flashnext/cuda_lanes_dflash.zig b/zig/src/families/flashnext/cuda_lanes_dflash.zig
+index 322e27cdfa..e967d72bbc 100644
+--- a/zig/src/families/flashnext/cuda_lanes_dflash.zig
++++ b/zig/src/families/flashnext/cuda_lanes_dflash.zig
+@@ -114,8 +114,8 @@ pub fn step(comptime Tri: type, comptime snaps: type, self: anytype, s: *lanes.S
+         });
+         if (l.draft != null) try dr.promptSegment(self.engine, l.slot, at, cut.stop - at, ids.len, 0);
+         if (l.draft != null) try dr.observeV65kPrompt(self.engine, ids[at..cut.stop]);
+-    } else if (l.draft) |*d| {
+-        try self.ops().prefillChunk(&l.seq, d, ids, at, cut.stop, marks);
++    } else if (self.head != null and l.draft != null) {
++        try self.ops().prefillChunk(&l.seq, &l.draft.?, ids, at, cut.stop, marks);
+     } else if (self.ranks) |r| {
+         try r.forward(Tri, self.tri(), &l.seq, ids[at..cut.stop], .{
+             .logits = if (last) .last else .none,
+@@ -145,7 +145,10 @@ pub fn draft(comptime Lane: type, self: anytype, dr: *dflash.Drafter, requests:
+         if (r.lanes != null) return error.TreesNotBuilt;
+         const l = try self.lane(r.stream);
+         const d = if (l.draft) |*x| x else return error.NoDraftHead;
+-        if (r.rows) |path| try self.ops().rollback(&l.seq, d, path.len) else {
++        if (r.rows) |path| {
++            const adj = path.len - @min(path.len, d.mindgit_prefix);
++            if (adj > 0) try self.ops().rollback(&l.seq, d, adj) else d.mindgit_prefix = 0;
++        } else {
+             if (d.open) try self.ops().rollback(&l.seq, d, d.rows);
+         }
+         if (r.position != l.seq.fed + 1) return error.PositionMismatch;
+diff --git a/zig/src/families/flashnext/cuda_lanes_load.zig b/zig/src/families/flashnext/cuda_lanes_load.zig
+index eb1276ea5c..c6b2aad548 100644
+--- a/zig/src/families/flashnext/cuda_lanes_load.zig
++++ b/zig/src/families/flashnext/cuda_lanes_load.zig
+@@ -136,6 +136,9 @@ pub fn open(comptime F: type, gpa: std.mem.Allocator, io: std.Io, ctx: *const cu
+             std.log.info("flashnext: checkpoint has no mtp weights; serving plain without built-in draft head", .{});
+         }
+     }
++    if (own.head == null and own.scorer == null and own.engine.mindgit.enabled()) {
++        own.scorer = try mtp.Scorer.init(gpa, driver);
++    }
+     errdefer if (own.head) |h| h.deinit();
+     errdefer if (own.dflash) |dr| dr.deinit();
+     errdefer if (own.scorer) |*sc| sc.deinit();
+diff --git a/zig/src/families/flashnext/cuda_lanes_verify.zig b/zig/src/families/flashnext/cuda_lanes_verify.zig
+index 6625bb309c..f49c3e875e 100644
+--- a/zig/src/families/flashnext/cuda_lanes_verify.zig
++++ b/zig/src/families/flashnext/cuda_lanes_verify.zig
+@@ -33,10 +33,16 @@ pub fn windows(self: anytype, wins: []const be.Window, out: []be.Verified, draft
+             if (has_dflash) slots[n] = l.slot;
+             rows += w.rows();
+         }
++        const mg_on = self.ranks == null and self.engine.mindgit.enabled() and (n == 1 or cap <= 1);
++        if (mg_on) try self.engine.mindgit.setK(self.engine.stream.*, self.engine.mindgit.k_fast);
++        defer if (mg_on) self.engine.mindgit.setK(self.engine.stream.*, 8) catch {};
++
++        var saved_tap_row0: [round_streams]usize = undefined;
+         if (n == 1 or cap <= 1) {
+             // TF_FLASHNEXT_GRAPH_TAIL: draws' own condition for its row best, known before the pass
+             for (drafted[at..][0..n], ds[0..n]) |wi, d| d.best_ahead = @import("cuda_mtp_draw.zig").bestFirst(wins[wi].stream.sampling, wins[wi].masks);
+             for (seqs[0..n], ds[0..n], idss[0..n], 0..) |q, d, ids, i| {
++                saved_tap_row0[i] = tap_row0;
+                 if (dr) |dflash_dr| {
+                     try self.ops().verifyTaps(q, d, ids, dflash_dr.tapsAt(tap_row0));
+                     try dflash_dr.noteVerify(slots[i], tap_row0, ids.len, d.fed0, false);
+@@ -65,6 +71,65 @@ pub fn windows(self: anytype, wins: []const be.Window, out: []be.Verified, draft
+             }
+             try self.ops().drawsMany(self.logits.ptr, ds[0..n], sms[0..n], masks[0..n], outputs[0..n]);
+         } else for (drafted[at..][0..n], ds[0..n]) |wi, d| try self.ops().draws(d, wins[wi].stream.sampling, wins[wi].masks, out[wi].sampled[0..wins[wi].rows()]);
++
++        // Mind-Git Selective Rollback: check logit margin (top1 - top2) on the accepted prefix!
++        // If any token in the accepted prefix has margin < tau, rewind to that exact token in <10us and re-run exact k=8!
++        if (mg_on) {
++            var margins: [mtp.max_rows]f32 = undefined;
++            for (drafted[at..][0..n], seqs[0..n], ds[0..n], idss[0..n], 0..) |wi, q, d, ids, i| {
++                const w = wins[wi];
++                const rows_n = ids.len;
++                // Find accepted prefix length (all matching draft tokens + first mismatch/bonus token)
++                var check_len: usize = 1;
++                if (w.tokens.len > 0) {
++                    var acc: usize = 0;
++                    while (acc < w.tokens.len and out[wi].sampled[acc] == w.tokens[acc]) : (acc += 1) {}
++                    check_len = @min(rows_n, acc + 1);
++                }
++                try self.engine.mindgit.computeMargins(
++                    self.engine.stream.*,
++                    self.engine.batch_k.mindgit_margin,
++                    d.logits.ptr,
++                    check_len,
++                    margins[0..check_len],
++                );
++                var r_low: ?usize = null;
++                for (0..check_len) |r| {
++                    if (margins[r] < self.engine.mindgit.tau) {
++                        r_low = r;
++                        break;
++                    }
++                }
++                if (r_low) |rl| {
++                    // Rollback & replay exact k=8 from rl!
++                    try self.engine.mindgit.setK(self.engine.stream.*, 8);
++                    if (rl == 0) {
++                        try self.ops().rollbackZero(q, d);
++                    } else {
++                        try self.ops().rollback(q, d, rl);
++                    }
++                    d.best_ahead = @import("cuda_mtp_draw.zig").bestFirst(w.stream.sampling, w.masks);
++                    if (dr) |dflash_dr| {
++                        const t_off = saved_tap_row0[i] + rl;
++                        try self.ops().verifyTaps(q, d, ids[rl..], dflash_dr.tapsAt(t_off));
++                        try dflash_dr.noteVerify(slots[i], t_off, ids.len - rl, d.fed0, false);
++                    } else {
++                        try self.ops().verify(q, d, ids[rl..]);
++                    }
++                    // Slice masks cleanly for tail [rl..] if grammar mask is active
++                    const tail_masks = if (w.masks.len > 0) blk: {
++                        const words = w.masks.len / rows_n;
++                        break :blk w.masks[rl * words ..];
++                    } else w.masks;
++                    try self.ops().draws(d, w.stream.sampling, tail_masks, out[wi].sampled[rl..rows_n]);
++                    d.mindgit_prefix = rl;
++                    try self.engine.mindgit.setK(self.engine.stream.*, self.engine.mindgit.k_fast);
++                    self.engine.mindgit.noteStep(check_len, true);
++                } else {
++                    self.engine.mindgit.noteStep(check_len, false);
++                }
++            }
++        }
+         at += n;
+     }
+ }
+diff --git a/zig/src/families/flashnext/cuda_mindgit.zig b/zig/src/families/flashnext/cuda_mindgit.zig
+new file mode 100644
+index 0000000000..3119626010
+--- /dev/null
++++ b/zig/src/families/flashnext/cuda_mindgit.zig
+@@ -0,0 +1,216 @@
++//! Mind-Git Selective Rollback + CUDA Green Context 8-SM Isolated Watchdog (sm_120).
++//! Inspired by Alexey Fateev (@superalesha / github.com/alesha-pro) Green Context + KV rollback primitives.
++const std = @import("std");
++const cuda = @import("cuda");
++const wt = @import("cuda_prompt_wt.zig");
++
++const RTLD_LAZY: c_int = 1;
++extern "c" fn dlopen(filename: ?[*:0]const u8, flags: c_int) ?*anyopaque;
++extern "c" fn dlsym(handle: ?*anyopaque, symbol: [*:0]const u8) ?*anyopaque;
++
++// CUDA 12.4+ / 13.x Driver API opaque types for Green Contexts (cuGreenCtxCreate)
++const CUdevResource = extern struct {
++    type: c_int,
++    _internal_padding: [92]u8 = @splat(0),
++    sm_count: c_uint = 0,
++    min_sm_count: c_uint = 0,
++    sm_cosched_align: c_uint = 0,
++    flags: c_uint = 0,
++    _union_pad: [1008]u8 = @splat(0),
++    next_resource: ?*CUdevResource = null,
++};
++const CU_DEV_RESOURCE_TYPE_SM: c_int = 1;
++const CU_GREEN_CTX_DEFAULT_STREAM: c_uint = 1;
++const CU_STREAM_NON_BLOCKING: c_uint = 1;
++
++const FnGetDevResource = *const fn (cuda.abi.Device, *CUdevResource, c_int) callconv(.c) c_int;
++const FnSplitByCount = *const fn (*CUdevResource, *c_uint, *const CUdevResource, ?*CUdevResource, c_uint, c_uint) callconv(.c) c_int;
++const FnGenDesc = *const fn (*?*anyopaque, *CUdevResource, c_uint) callconv(.c) c_int;
++const FnGreenCreate = *const fn (*?*anyopaque, ?*anyopaque, cuda.abi.Device, c_uint) callconv(.c) c_int;
++const FnGreenStreamCreate = *const fn (*cuda.abi.Stream, ?*anyopaque, c_uint, c_int) callconv(.c) c_int;
++const FnGreenDestroy = *const fn (?*anyopaque) callconv(.c) c_int;
++
++pub const GreenWatchdog = struct {
++    green_ctx: ?*anyopaque = null,
++    stream: cuda.Stream = undefined,
++    ev_ready: cuda.Event = undefined,
++    ev_done: cuda.Event = undefined,
++    watch_sms: u32 = 0,
++    prim_sms: u32 = 0,
++    active: bool = false,
++    fn_destroy: ?FnGreenDestroy = null,
++
++    pub fn tryInit(d: *const cuda.Driver) GreenWatchdog {
++        var out: GreenWatchdog = .{};
++        const lib = dlopen("libcuda.so.1", RTLD_LAZY) orelse return out;
++        const f_get: FnGetDevResource = @ptrCast(@alignCast(dlsym(lib, "cuDeviceGetDevResource") orelse return out));
++        const f_split: FnSplitByCount = @ptrCast(@alignCast(dlsym(lib, "cuDevSmResourceSplitByCount") orelse return out));
++        const f_desc: FnGenDesc = @ptrCast(@alignCast(dlsym(lib, "cuDevResourceGenerateDesc") orelse return out));
++        const f_create: FnGreenCreate = @ptrCast(@alignCast(dlsym(lib, "cuGreenCtxCreate") orelse return out));
++        const f_stream: FnGreenStreamCreate = @ptrCast(@alignCast(dlsym(lib, "cuGreenCtxStreamCreate") orelse return out));
++        const f_destroy: FnGreenDestroy = @ptrCast(@alignCast(dlsym(lib, "cuGreenCtxDestroy") orelse return out));
++
++        var dev: cuda.abi.Device = 0;
++        if (d.api.cuCtxGetDevice(&dev) != 0) return out;
++        var sm_res: CUdevResource = .{ .type = CU_DEV_RESOURCE_TYPE_SM };
++        if (f_get(dev, &sm_res, CU_DEV_RESOURCE_TYPE_SM) != 0) return out;
++        if (sm_res.sm_count < 32) return out;
++
++        var watch_res: CUdevResource = .{ .type = CU_DEV_RESOURCE_TYPE_SM };
++        var prim_res: CUdevResource = .{ .type = CU_DEV_RESOURCE_TYPE_SM };
++        var nb_groups: c_uint = 1;
++        if (f_split(&watch_res, &nb_groups, &sm_res, &prim_res, 0, 8) != 0) return out;
++
++        var desc: ?*anyopaque = null;
++        if (f_desc(&desc, &watch_res, 1) != 0) return out;
++
++        var gctx: ?*anyopaque = null;
++        if (f_create(&gctx, desc, dev, CU_GREEN_CTX_DEFAULT_STREAM) != 0) return out;
++
++        var sh: cuda.abi.Stream = null;
++        if (f_stream(&sh, gctx, CU_STREAM_NON_BLOCKING, 0) != 0) {
++            _ = f_destroy(gctx);
++            return out;
++        }
++        const ev_ready = cuda.Event.init(d, false) catch {
++            _ = f_destroy(gctx);
++            return out;
++        };
++        const ev_done = cuda.Event.init(d, false) catch {
++            var er = ev_ready;
++            er.deinit();
++            _ = f_destroy(gctx);
++            return out;
++        };
++        out.green_ctx = gctx;
++        out.stream = .{ .d = d, .handle = sh };
++        out.ev_ready = ev_ready;
++        out.ev_done = ev_done;
++        out.watch_sms = watch_res.sm_count;
++        out.prim_sms = prim_res.sm_count;
++        out.active = true;
++        out.fn_destroy = f_destroy;
++        return out;
++    }
++
++    pub fn deinit(self: *GreenWatchdog) void {
++        if (!self.active) return;
++        self.ev_done.deinit();
++        self.ev_ready.deinit();
++        if (self.stream.handle != null) _ = self.stream.d.api.cuStreamDestroy_v2(self.stream.handle);
++        if (self.fn_destroy) |f| _ = f(self.green_ctx);
++        self.active = false;
++    }
++};
++
++pub const MindGit = struct {
++    k_fast: u32 = 0, // 0 = disabled, 2 or 4 = active
++    tau: f32 = 2.0,
++    k_dev: ?cuda.DeviceBuffer = null,
++    margins_dev: ?cuda.DeviceBuffer = null,
++    green: GreenWatchdog = .{},
++    total_steps: u64 = 0,
++    fast_accepts: u64 = 0,
++    rollbacks: u64 = 0,
++    tokens_checked: u64 = 0,
++
++    pub fn init(d: *const cuda.Driver, stream: cuda.Stream) !MindGit {
++        const k_raw = @import("sys").environment.read(u32, "TF_MINDGIT_K", 0) catch 0;
++        const k_fast: u32 = if (k_raw == 2 or k_raw == 4) k_raw else 0;
++        if (k_fast == 0) return .{};
++
++        var tau: f32 = 2.0;
++        if (std.c.getenv("TF_MINDGIT_TAU")) |p| {
++            const txt = std.mem.span(p);
++            if (std.fmt.parseFloat(f32, txt)) |v| {
++                if (std.math.isFinite(v) and v >= 0.0) tau = v;
++            } else |_| {}
++        }
++
++        var k_dev = try cuda.DeviceBuffer.alloc(d, 4);
++        errdefer k_dev.free();
++        try k_dev.fill32(8, stream.handle); // default exact k=8 for prefill!
++
++        var margins_dev = try cuda.DeviceBuffer.alloc(d, 32 * @sizeOf(f32));
++        errdefer margins_dev.free();
++
++        const green_req = @import("sys").environment.read(bool, "TF_MINDGIT_GREENCTX", false) catch false;
++        const green = if (green_req) GreenWatchdog.tryInit(d) else GreenWatchdog{};
++
++        std.log.info("flashnext: Mind-Git Selective Rollback enabled (k_fast={d}, renorm=0, tau={d:.2}, greenctx={s}, prim_sms={d}, watch_sms={d})", .{
++            k_fast,
++            tau,
++            if (green.active) "on" else "off",
++            green.prim_sms,
++            green.watch_sms,
++        });
++        return .{
++            .k_fast = k_fast,
++            .tau = tau,
++            .k_dev = k_dev,
++            .margins_dev = margins_dev,
++            .green = green,
++        };
++    }
++
++    pub fn enabled(self: *const MindGit) bool {
++        return self.k_fast > 0 and self.k_dev != null;
++    }
++
++    pub fn kDevPtr(self: *const MindGit) u64 {
++        return if (self.k_dev) |b| b.ptr else 0;
++    }
++
++    pub fn setK(self: *const MindGit, stream: cuda.Stream, k_val: u32) !void {
++        if (self.k_dev) |b| try b.fill32(k_val, stream.handle);
++    }
++
++    /// Compute exact top1 - top2 FP32 logit margins for `rows` rows of [rows, vocab] bf16 logits.
++    /// Runs on the 8-SM CUDA Green Context isolated watchdog stream when TF_MINDGIT_GREENCTX=1!
++    pub fn computeMargins(self: *MindGit, main_stream: cuda.Stream, fn_margin: cuda.Function, logits_ptr: u64, rows: usize, out: []f32) !void {
++        const m_dev = self.margins_dev orelse return error.UnexpectedTensor;
++        var a: cuda.Args = .{};
++        a.add(logits_ptr);
++        a.add(@as(i32, @intCast(wt.vocab)));
++        a.add(m_dev.ptr);
++        if (self.green.active) {
++            try self.green.ev_ready.record(main_stream);
++            try main_stream.d.check(main_stream.d.api.cuStreamWaitEvent(self.green.stream.handle, self.green.ev_ready.handle, 0), "cuStreamWaitEvent");
++            try cuda.launch.launch(fn_margin, .{ .grid = .{ .x = @intCast(rows) }, .block = .{ .x = 256 } }, self.green.stream, &a);
++            try self.green.stream.synchronize();
++        } else {
++            try cuda.launch.launch(fn_margin, .{ .grid = .{ .x = @intCast(rows) }, .block = .{ .x = 256 } }, main_stream, &a);
++            try main_stream.synchronize();
++        }
++        try m_dev.download(0, std.mem.sliceAsBytes(out[0..rows]));
++    }
++
++    pub fn noteStep(self: *MindGit, checked_tokens: usize, did_rollback: bool) void {
++        self.total_steps += 1;
++        self.tokens_checked += checked_tokens;
++        if (did_rollback) {
++            self.rollbacks += 1;
++        } else {
++            self.fast_accepts += 1;
++        }
++        if (self.total_steps % 100 == 0) {
++            const rb_pct = 100.0 * @as(f64, @floatFromInt(self.rollbacks)) / @as(f64, @floatFromInt(self.total_steps));
++            std.log.info("flashnext: Mind-Git stats: steps={d} fast={d} rollbacks={d} ({d:.1}%) checked_toks={d}", .{
++                self.total_steps, self.fast_accepts, self.rollbacks, rb_pct, self.tokens_checked,
++            });
++        }
++    }
++
++    pub fn deinit(self: *MindGit) void {
++        if (self.total_steps > 0) {
++            const rb_pct = 100.0 * @as(f64, @floatFromInt(self.rollbacks)) / @as(f64, @floatFromInt(self.total_steps));
++            std.log.info("flashnext: Mind-Git FINAL stats: steps={d} fast={d} rollbacks={d} ({d:.1}%) checked_toks={d}", .{
++                self.total_steps, self.fast_accepts, self.rollbacks, rb_pct, self.tokens_checked,
++            });
++        }
++        self.green.deinit();
++        if (self.margins_dev) |*b| b.free();
++        if (self.k_dev) |*b| b.free();
++        self.k_fast = 0;
++    }
++};
+diff --git a/zig/src/families/flashnext/cuda_mtp_draft.zig b/zig/src/families/flashnext/cuda_mtp_draft.zig
+index 9a0c0fdc0a..ed95bf1e9c 100644
+--- a/zig/src/families/flashnext/cuda_mtp_draft.zig
++++ b/zig/src/families/flashnext/cuda_mtp_draft.zig
+@@ -113,6 +113,8 @@ pub const Draft = struct {
+     history: [2]i64 = .{ 0, 0 },
+     unused_history: [2]i64 = .{ 0, 0 },
+     fed0: usize = 0,
++    /// Rows already committed by Mind-Git prefix rollback within the current window.
++    mindgit_prefix: usize = 0,
+     rows: usize = 0,
+     ids: [max_rows]u32 = undefined,
+     /// The scores a sampled draw reads on the host (a window's rows, or the draft head's row).
+@@ -395,6 +397,7 @@ pub const Draft = struct {
+         d.open = false;
+         d.log_first = 0;
+         d.pending = 0;
++        d.mindgit_prefix = 0;
+     }
+ 
+     pub fn deinit(d: *Draft) void {
+diff --git a/zig/src/families/flashnext/cuda_mtp_ops.zig b/zig/src/families/flashnext/cuda_mtp_ops.zig
+index 39a6d0fd7c..d2861d31b4 100644
+--- a/zig/src/families/flashnext/cuda_mtp_ops.zig
++++ b/zig/src/families/flashnext/cuda_mtp_ops.zig
+@@ -380,9 +380,10 @@ pub fn Ops(comptime Tri: type) type {
+ 
+         /// Whether an n-row window keeps a rollback; with a log its control word goes to the device (full: flushed).
+         fn lateBefore(o: Self, seq: *prompt.Seq, d: *Draft, n: usize) !bool {
+-            if (d.log == null) return n > 1;
++            const mg_keep = o.e.mindgit.enabled();
++            if (d.log == null) return n > 1 or mg_keep;
+             if (d.pending + n > batch.late_rows) try o.flushLate(seq, d);
+-            if (n == 1 and d.pending == 0) return false;
++            if (n == 1 and d.pending == 0 and !mg_keep) return false;
+             try o.lateCtl(d);
+             return true;
+         }
+@@ -452,11 +453,34 @@ pub fn Ops(comptime Tri: type) type {
+                 d.keptLate(keep);
+                 d.rows = keep;
+                 d.open = false;
++                d.mindgit_prefix = 0;
+                 return;
+             }
+             try roll.replay(e, s, seq, d, keep);
+             d.rows = keep;
+             d.open = false;
++            d.mindgit_prefix = 0;
++        }
++
++        /// Mind-Git full-window rewind back to fed0 (keep == 0): <10us, zero GDN replay (seq.state untouched).
++        pub fn rollbackZero(o: Self, seq: *prompt.Seq, d: *Draft) !void {
++            if (o.main != null) return error.UnsupportedRankOperation;
++            o.e.round_graph.clear();
++            if (!d.open) return error.CannotRewind;
++            seq.fed = d.fed0;
++            seq.history = d.history;
++            if (d.log != null) {
++                try roll.lateRoll(o, seq, d, 0);
++                d.keptLate(0);
++                d.rows = 0;
++                d.open = false;
++                d.mindgit_prefix = 0;
++                return;
++            }
++            try roll.restoreZero(o.e, seq, d);
++            d.rows = 0;
++            d.open = false;
++            d.mindgit_prefix = 0;
+         }
+     };
+ }
+diff --git a/zig/src/families/flashnext/cuda_mtp_roll.zig b/zig/src/families/flashnext/cuda_mtp_roll.zig
+index 964ff6365f..5783c99d31 100644
+--- a/zig/src/families/flashnext/cuda_mtp_roll.zig
++++ b/zig/src/families/flashnext/cuda_mtp_roll.zig
+@@ -95,3 +95,16 @@ fn shift(k: *const parts.Kernels, st: cuda.Stream, win: u64, rows_ptr: u64, stri
+     a.add(cint(c));
+     try cuda.launch.launch(k.shift, .{ .grid = .{ .x = @intCast((c + 255) / 256) }, .block = .{ .x = 256 } }, st, &a);
+ }
++
++/// Restore conv windows and n-gram tail back to fed0 (keep == 0); seq.state[li] is still at fed0 because verify wrote spare.
++pub fn restoreZero(e: *prompt.Engine, seq: *prompt.Seq, d: *Draft) !void {
++    const st = e.stream.*;
++    try copyAsync(st, seq.tail.ptr, d.saved.ptr + d.layout.tail_at, wt.ple_tail_n * wt.wide * 2);
++    var li: usize = 0;
++    for (e.layers[0..e.n_layers], 0..) |*lw, layer| {
++        if (!lw.linear) continue;
++        defer li += 1;
++        const lk = d.keep.layers[layer];
++        try copyAsync(st, seq.conv[li].ptr, lk.hist, d.layout.conv);
++    }
++}
+diff --git a/zig/src/families/flashnext/cuda_prompt.zig b/zig/src/families/flashnext/cuda_prompt.zig
+index 0e749ca016..75246cdec3 100644
+--- a/zig/src/families/flashnext/cuda_prompt.zig
++++ b/zig/src/families/flashnext/cuda_prompt.zig
+@@ -137,6 +137,7 @@ pub const Engine = struct {
+     kv: kv_format.Kv = .bf16,
+     /// The routing and shared widths config.json selects (cuda_widths.zig); the scratch is sized and laid out by them.
+     widths: @import("cuda_widths.zig").Widths = @import("cuda_widths.zig").default,
++    mindgit: @import("cuda_mindgit.zig").MindGit = .{},
+     pub fn init(gpa: std.mem.Allocator, io: std.Io, driver: *cuda.Driver, stream: *cuda.Stream, model_dir: []const u8) !*Engine {
+         return initRank(gpa, io, driver, stream, model_dir, 1, 0);
+     }
+@@ -241,6 +242,7 @@ pub const Engine = struct {
+         e.scores = null;
+         e.chunk = chunk;
+         e.busy_chunk = busy;
++        e.mindgit = if (world == 1) try @import("cuda_mindgit.zig").MindGit.init(driver, stream.*) else .{};
+         return e;
+     }
+ 
+@@ -250,6 +252,7 @@ pub const Engine = struct {
+         e.pockets.deinit();
+         if (e.batch_s) |*bs| bs.free(e.gpa);
+         if (e.scores) |*b| b.free();
++        e.mindgit.deinit();
+         e.batch_k.deinit();
+         e.ngram.deinit();
+         for (e.layers[0..e.n_layers]) |*l| l.free(e.gpa);
+@@ -427,6 +430,7 @@ pub const Engine = struct {
+             .s = s,
+             .m = if (seq.untaught) e.shipped() else e.model(),
+             .seq = seq.view(scores),
++            .mindgit_k_dev = e.mindgit.kDevPtr(),
+             .hooks = hooks,
+         };
+         if (try @import("cuda_prompt_windows.zig").forwardGraph(e, Tri, &p, seq, ids, hooks)) return;
+@@ -488,6 +492,7 @@ pub const Engine = struct {
+             .s = s,
+             .m = if (reads == .none) e.shipped() else e.model(),
+             .seq = rows[0].seq,
++            .mindgit_k_dev = e.mindgit.kDevPtr(),
+             .lanes = rows,
+             .hooks = .{ .logits = .all, .logits_out = out },
+         };
+diff --git a/zig/src/platform/environment_flashnext_rules.zig b/zig/src/platform/environment_flashnext_rules.zig
+index ffc6ae62a5..525cd9e4b5 100644
+--- a/zig/src/platform/environment_flashnext_rules.zig
++++ b/zig/src/platform/environment_flashnext_rules.zig
+@@ -1,5 +1,5 @@
+ //! Unified M4C Flash Next runtime rules kept separate so environment.zig remains <= 600 lines.
+-pub fn rules(comptime Rule: type) [32]Rule {
++pub fn rules(comptime Rule: type) [37]Rule {
+     return .{
+         .{ .name = "TF_FLASHNEXT_L35_ASYNC", .scope = .flashnext, .kind = .flag, .forms = "0 or 1 (default 1)" },
+         .{ .name = "TF_FLASHNEXT_GITTINS", .scope = .flashnext, .kind = .flag, .forms = "0 or 1 (default 1; Gittins optimal block-depth cutoff for DFlash2)" },
+@@ -32,6 +32,11 @@ pub fn rules(comptime Rule: type) [32]Rule {
+         .{ .name = "TF_FLASHNEXT_EXL3_DETERMINISTIC", .scope = .flashnext, .kind = .flag, .forms = "0 or 1 (default 1; pin EXL3 g_sk=1 for deterministic split-K)" },
+         .{ .name = "TF_FLASHNEXT_EXL3_DOWN_NK", .scope = .flashnext, .kind = .word, .words = &.{ "auto", "0", "1" }, .forms = "auto, 0, or 1 (default auto; dec_down_nk_1 on sm_121)" },
+         .{ .name = "TF_FLASHNEXT_KV_CACHE", .scope = .flashnext, .kind = .word, .words = &.{ "auto", "bf16", "fp8", "anchor2", "sealkv3", "q4" }, .forms = "auto, bf16, fp8, anchor2, sealkv3, or q4 (default auto)" },
++        .{ .name = "TF_MINDGIT_K", .scope = .flashnext, .kind = .u32, .only = &.{ 0, 2, 4 }, .forms = "0 (off), 2, or 4 (Mind-Git Selective Rollback fast-path top-k, renorm=0)" },
++        .{ .name = "TF_MINDGIT_TAU", .scope = .flashnext, .kind = .word, .words = &.{ "0.0", "0.5", "1.0", "1.5", "2.0", "2.5", "3.0", "3.5", "4.0", "5.0" }, .forms = "0.0..5.0 (logit margin top1-top2 rollback threshold; default 2.0)" },
++        .{ .name = "TF_MINDGIT_GREENCTX", .scope = .flashnext, .kind = .flag, .forms = "0 or 1 (run Mind-Git margin watchdog on 8 hardware-isolated SMs via CUDA Green Contexts)" },
++        .{ .name = "TF_FLASHNEXT_DFLASH_VOCAB", .scope = .flashnext, .kind = .u32, .only = &.{ 16384, 32768, 65536 }, .forms = "16384, 32768, or 65536 (session-adaptive NVFP4 DFlash2 shortlist size; default 65536)" },
++        .{ .name = "TF_FLASHNEXT_DFLASH_RING", .scope = .flashnext, .kind = .u32, .only = &.{ 512, 1024, 2048 }, .forms = "512, 1024, or 2048 (prompt-seeded dynamic session ring slots; default 2048 for <=32K, 512 for 65K)" },
+         .{ .name = "TF_FLASHNEXT_DFLASH_V65K", .scope = .flashnext, .kind = .flag, .forms = "0 or 1 (unset: 1 on sm>=120, 0 otherwise; SSHdotCodes 65K+512 NVFP4 DFlash2 vocab + top16 BF16 rerank)" },
+     };
+ }

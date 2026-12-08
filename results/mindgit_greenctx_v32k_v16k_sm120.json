@@ -1,0 +1,281 @@
+{
+  "date_utc": "2026-12-08",
+  "hardware": "1x NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition (sm_120, 188 SMs, 96 GiB GDDR7, 285W cap)",
+  "model": "Qwen4-35B-A3B-EXL3-3090-v1 (+ Qwen4-35B-A3B-Dflash2)",
+  "credit": "Inspired by Alexey Fateev (@superalesha / github.com/alesha-pro) Green Context + KV rollback primitives & SSHdotCodes V65K NVFP4 shortlist",
+  "greenctx_probe_sm120": {
+    "total_sms": 188,
+    "primary_sms": 180,
+    "watchdog_sms": 8,
+    "watchdog_smids": [
+      0,
+      1,
+      24,
+      25,
+      48,
+      49,
+      72,
+      73
+    ],
+    "smid_overlap": 0,
+    "gddr7_512mb_bw_gbs": 1626.3,
+    "compute_watchdog_overhead_pct": 0.01,
+    "gddr7_hammer_watchdog_overhead_pct": 2.142,
+    "rollback_dma_16mib_d2d_ms": 0.01,
+    "rollback_dma_32mib_h2d_ddr5_ms": 0.592
+  },
+  "offline_fp8_margin_probe_n1450": {
+    "k4_renorm0_eval_tau2.0_fast_pct": 85.21,
+    "k4_renorm0_eval_tau2.0_agree_pct": 100.0,
+    "k4_renorm0_eval_tau2.0_kl": 0.01314,
+    "k2_renorm0_eval_tau2.5_fast_pct": 76.53,
+    "k2_renorm0_eval_tau2.5_agree_pct": 99.08,
+    "k2_renorm0_eval_tau3.0_agree_pct": 99.68,
+    "k4_renorm0_vs_renorm1_kl_reduction_x": 2.32,
+    "k2_renorm0_vs_renorm1_kl_reduction_x": 3.89
+  },
+  "live_certified_runs": [
+    {
+      "name": "A1_Full248K",
+      "gpu": 0,
+      "contended": true,
+      "drafter": true,
+      "c1_med": 348.26,
+      "c1_avg": 348.76,
+      "c1_runs": [
+        388.58,
+        309.45,
+        348.26
+      ],
+      "c3_tps": 574.55,
+      "q_pass": "5/5",
+      "q_detail": {
+        "math_train": true,
+        "math_sum": true,
+        "code_merge": true,
+        "code_pow2": true,
+        "json_k8s": true
+      },
+      "logs": [],
+      "exact_match_vs_base": "5/5"
+    },
+    {
+      "name": "A2_Stock_V65K_512",
+      "gpu": 1,
+      "contended": false,
+      "drafter": true,
+      "c1_med": 354.98,
+      "c1_avg": 360.0,
+      "c1_runs": [
+        411.8,
+        313.21,
+        354.98
+      ],
+      "c3_tps": 577.61,
+      "q_pass": "5/5",
+      "q_detail": {
+        "math_train": true,
+        "math_sum": true,
+        "code_merge": true,
+        "code_pow2": true,
+        "json_k8s": true
+      },
+      "logs": [
+        "info: flashnext: DFlash2 Shortlist NVFP4 enabled (vocab=65536, static=65024, ring=512, nvfp4_mb=72.0, gscale=0.000142)"
+      ],
+      "exact_match_vs_base": "5/5"
+    },
+    {
+      "name": "A3_New_V32K_R2K",
+      "gpu": 1,
+      "contended": false,
+      "drafter": true,
+      "c1_med": 348.44,
+      "c1_avg": 357.49,
+      "c1_runs": [
+        402.61,
+        321.41,
+        348.44
+      ],
+      "c3_tps": 574.97,
+      "q_pass": "5/5",
+      "q_detail": {
+        "math_train": true,
+        "math_sum": true,
+        "code_merge": true,
+        "code_pow2": true,
+        "json_k8s": true
+      },
+      "logs": [
+        "info: flashnext: DFlash2 Shortlist NVFP4 enabled (vocab=32768, static=30720, ring=2048, nvfp4_mb=36.0, gscale=0.000142)"
+      ],
+      "exact_match_vs_base": "5/5"
+    },
+    {
+      "name": "A4_New_V16K_R2K",
+      "gpu": 1,
+      "contended": false,
+      "drafter": true,
+      "c1_med": 341.0,
+      "c1_avg": 350.04,
+      "c1_runs": [
+        397.28,
+        311.83,
+        341.0
+      ],
+      "c3_tps": 557.12,
+      "q_pass": "5/5",
+      "q_detail": {
+        "math_train": true,
+        "math_sum": true,
+        "code_merge": true,
+        "code_pow2": true,
+        "json_k8s": true
+      },
+      "logs": [
+        "info: flashnext: DFlash2 Shortlist NVFP4 enabled (vocab=16384, static=14336, ring=2048, nvfp4_mb=18.0, gscale=0.000142)"
+      ],
+      "exact_match_vs_base": "5/5"
+    },
+    {
+      "name": "B1_Base_k8",
+      "gpu": 0,
+      "contended": false,
+      "drafter": false,
+      "c1_med": 138.27,
+      "c1_avg": 138.25,
+      "c1_runs": [
+        138.27,
+        138.33,
+        138.14
+      ],
+      "c3_tps": 0.0,
+      "q_pass": "5/5",
+      "q_detail": {
+        "math_train": true,
+        "math_sum": true,
+        "code_merge": true,
+        "code_pow2": true,
+        "json_k8s": true
+      },
+      "logs": [],
+      "exact_match_vs_base": "5/5"
+    },
+    {
+      "name": "B2_MG_k4_t0.5_GC",
+      "gpu": 1,
+      "contended": false,
+      "drafter": false,
+      "c1_med": 141.3,
+      "c1_avg": 141.58,
+      "c1_runs": [
+        141.3,
+        140.89,
+        142.54
+      ],
+      "c3_tps": 0.0,
+      "q_pass": "4/5",
+      "q_detail": {
+        "math_train": true,
+        "math_sum": false,
+        "code_merge": true,
+        "code_pow2": true,
+        "json_k8s": true
+      },
+      "logs": [
+        "info: flashnext: Mind-Git stats: steps=2000 fast=1901 rollbacks=99 (5.0%) checked_toks=2000",
+        "info: flashnext: Mind-Git stats: steps=2100 fast=1990 rollbacks=110 (5.2%) checked_toks=2100",
+        "info: flashnext: Mind-Git stats: steps=2200 fast=2090 rollbacks=110 (5.0%) checked_toks=2200",
+        "info: flashnext: Mind-Git stats: steps=2300 fast=2183 rollbacks=117 (5.1%) checked_toks=2300"
+      ],
+      "exact_match_vs_base": "1/5"
+    },
+    {
+      "name": "B3_MG_k4_t1.0_GC",
+      "gpu": 1,
+      "contended": false,
+      "drafter": false,
+      "c1_med": 131.86,
+      "c1_avg": 132.04,
+      "c1_runs": [
+        130.54,
+        133.71,
+        131.86
+      ],
+      "c3_tps": 0.0,
+      "q_pass": "5/5",
+      "q_detail": {
+        "math_train": true,
+        "math_sum": true,
+        "code_merge": true,
+        "code_pow2": true,
+        "json_k8s": true
+      },
+      "logs": [
+        "info: flashnext: Mind-Git stats: steps=1900 fast=1715 rollbacks=185 (9.7%) checked_toks=1900",
+        "info: flashnext: Mind-Git stats: steps=2000 fast=1808 rollbacks=192 (9.6%) checked_toks=2000",
+        "info: flashnext: Mind-Git stats: steps=2100 fast=1892 rollbacks=208 (9.9%) checked_toks=2100",
+        "info: flashnext: Mind-Git stats: steps=2200 fast=1981 rollbacks=219 (10.0%) checked_toks=2200"
+      ],
+      "exact_match_vs_base": "1/5"
+    },
+    {
+      "name": "B4_MG_k4_t2.0_GC",
+      "gpu": 1,
+      "contended": false,
+      "drafter": false,
+      "c1_med": 123.78,
+      "c1_avg": 124.47,
+      "c1_runs": [
+        123.78,
+        123.43,
+        126.19
+      ],
+      "c3_tps": 0.0,
+      "q_pass": "5/5",
+      "q_detail": {
+        "math_train": true,
+        "math_sum": true,
+        "code_merge": true,
+        "code_pow2": true,
+        "json_k8s": true
+      },
+      "logs": [
+        "info: flashnext: Mind-Git stats: steps=2000 fast=1651 rollbacks=349 (17.5%) checked_toks=2000",
+        "info: flashnext: Mind-Git stats: steps=2100 fast=1740 rollbacks=360 (17.1%) checked_toks=2100",
+        "info: flashnext: Mind-Git stats: steps=2200 fast=1815 rollbacks=385 (17.5%) checked_toks=2200",
+        "info: flashnext: Mind-Git stats: steps=2300 fast=1884 rollbacks=416 (18.1%) checked_toks=2300"
+      ],
+      "exact_match_vs_base": "1/5"
+    },
+    {
+      "name": "B5_MG_k4_t0.0_ceil",
+      "gpu": 1,
+      "contended": false,
+      "drafter": false,
+      "c1_med": 149.07,
+      "c1_avg": 149.02,
+      "c1_runs": [
+        149.07,
+        149.09,
+        148.89
+      ],
+      "c3_tps": 0.0,
+      "q_pass": "4/5",
+      "q_detail": {
+        "math_train": true,
+        "math_sum": false,
+        "code_merge": true,
+        "code_pow2": true,
+        "json_k8s": true
+      },
+      "logs": [
+        "info: flashnext: Mind-Git stats: steps=2100 fast=2100 rollbacks=0 (0.0%) checked_toks=2100",
+        "info: flashnext: Mind-Git stats: steps=2200 fast=2200 rollbacks=0 (0.0%) checked_toks=2200",
+        "info: flashnext: Mind-Git stats: steps=2300 fast=2300 rollbacks=0 (0.0%) checked_toks=2300",
+        "info: flashnext: Mind-Git stats: steps=2400 fast=2400 rollbacks=0 (0.0%) checked_toks=2400"
+      ],
+      "exact_match_vs_base": "1/5"
+    }
+  ]
+}

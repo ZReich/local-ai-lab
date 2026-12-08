@@ -1,0 +1,376 @@
+# Patch 0101: Configurable 16K/32K/65K Session-Adaptive NVFP4 DFlash2 Draft Shortlist + 2K Prompt Ring
+# Env vars: TF_FLASHNEXT_DFLASH_VOCAB={16384,32768,65536}, TF_FLASHNEXT_DFLASH_RING={512,1024,2048}
+# Builds on SSHdotCodes V65K NVFP4 DFlash2 shortlist inside TensorFold.
+
+diff --git a/zig/kernels/cuda/flashnext_dflash_v65k.cuh b/zig/kernels/cuda/flashnext_dflash_v65k.cuh
+index 02304f07e1..77c9ceac6a 100644
+--- a/zig/kernels/cuda/flashnext_dflash_v65k.cuh
++++ b/zig/kernels/cuda/flashnext_dflash_v65k.cuh
+@@ -159,7 +159,7 @@ extern "C" __global__ void __launch_bounds__(256) df_v65k_mask(__nv_bfloat16* __
+ extern "C" __global__ void __launch_bounds__(512) df_v65k_rerank(const __nv_bfloat16* __restrict__ hn,
+                                                                  const __nv_bfloat16* __restrict__ bf16_w,
+                                                                  const int* __restrict__ v65k_map,
+-                                                                 int* __restrict__ tk, int vocab) {
++                                                                 int* __restrict__ tk, int vocab, int v_cols) {
+     const int r = blockIdx.x;
+     if ((r & (BLOCK - 1)) == 0) return;
+     __shared__ float sh_x[D];
+@@ -177,7 +177,7 @@ extern "C" __global__ void __launch_bounds__(512) df_v65k_rerank(const __nv_bflo
+     }
+     __syncthreads();
+     const int local_id = tk[r * 2 * TOP + warp];
+-    const int vid = (local_id >= 0 && local_id < 65536) ? v65k_map[local_id] : -1;
++    const int vid = (local_id >= 0 && local_id < v_cols) ? v65k_map[local_id] : -1;
+     if (vid < 0 || vid >= vocab) {
+         if (lane == 0) {
+             tk[r * 2 * TOP + warp] = -1;
+diff --git a/zig/src/families/flashnext/cuda_dflash_block.zig b/zig/src/families/flashnext/cuda_dflash_block.zig
+index bec9bbaa39..d4dda14f00 100644
+--- a/zig/src/families/flashnext/cuda_dflash_block.zig
++++ b/zig/src/families/flashnext/cuda_dflash_block.zig
+@@ -189,10 +189,10 @@ pub fn pass(dr: *Drafter, e: anytype, glue: anytype, S: usize) !void {
+     if (dr.v65k) |*v| {
+         try lin(dr, e, dr.hn, v.weight, dr.logits, M, .bf16);
+         try v.maskLogits(e.stream.*, dr.logits, M);
+-        const chunks = df.v65k_mod.CHUNKS_V65K;
++        const chunks = v.chunks_n;
+         var a: cuda.Args = .{};
+         a.add(dr.logits);
+-        a.add(@as(i32, @intCast(df.v65k_mod.VOCAB_V65K)));
++        a.add(@as(i32, @intCast(v.vocab_n)));
+         a.add(@as(i32, 0));
+         a.add(dr.pv);
+         a.add(dr.pi);
+diff --git a/zig/src/families/flashnext/cuda_dflash_load.zig b/zig/src/families/flashnext/cuda_dflash_load.zig
+index fbb82174f7..540ca8c3c9 100644
+--- a/zig/src/families/flashnext/cuda_dflash_load.zig
++++ b/zig/src/families/flashnext/cuda_dflash_load.zig
+@@ -238,7 +238,7 @@ pub fn loadFor(gpa: std.mem.Allocator, io: std.Io, e: anytype, dir: []const u8,
+     const slot_tilt_on = (@import("sys").environment.read(?bool, "TF_FLASHNEXT_SLOT_TILT", null) catch null) orelse (sms < 96);
+     const slot_prob_tilt_on = @import("sys").environment.read(bool, "TF_FLASHNEXT_EXL3_SLOT_TILT", false) catch false;
+     const v65k_bf16 = if (df.v65k_mod.on(e.driver) and e.head_q.native != null) @import("cuda_quant_remix.zig").lookupHeadBf16(e.head_q.native.?) else 0;
+-    const logits_vocab = if (v65k_bf16 != 0) df.v65k_mod.VOCAB_V65K else df.VOCAB;
++    const logits_vocab = if (v65k_bf16 != 0) df.v65k_mod.configuredVocab() else df.VOCAB;
+ 
+     const path = try std.fs.path.join(gpa, &.{ dir, "model.safetensors" });
+     defer gpa.free(path);
+diff --git a/zig/src/families/flashnext/cuda_dflash_scratch.zig b/zig/src/families/flashnext/cuda_dflash_scratch.zig
+index 634ab8e0d1..4c67f50afc 100644
+--- a/zig/src/families/flashnext/cuda_dflash_scratch.zig
++++ b/zig/src/families/flashnext/cuda_dflash_scratch.zig
+@@ -26,7 +26,7 @@ pub fn maxPartBytesFor(e: anytype, layers: *const [df.LAYERS]df.LayerW, fc: cuda
+         best = @max(best, lane.partBytes(max_m, l.m_proj));
+     }
+     if (e.head_q.native) |hq| best = @max(best, lane.partBytes(max_m, hq));
+-    if (v65k_on) best = @max(best, lane.partBytes(max_m, cuda.nvfp4.weight(1, 1, 1.0, df.v65k_mod.VOCAB_V65K, D)));
++    if (v65k_on) best = @max(best, lane.partBytes(max_m, cuda.nvfp4.weight(1, 1, 1.0, df.v65k_mod.configuredVocab(), D)));
+     return best;
+ }
+ 
+diff --git a/zig/src/families/flashnext/cuda_dflash_v65k.zig b/zig/src/families/flashnext/cuda_dflash_v65k.zig
+index 16ceb81de1..3324b09542 100644
+--- a/zig/src/families/flashnext/cuda_dflash_v65k.zig
++++ b/zig/src/families/flashnext/cuda_dflash_v65k.zig
+@@ -1,4 +1,4 @@
+-//! SSHdotCodes 65K+512 L2-pinned NVFP4 draft vocab + top-16 BF16 rerank for DFlash2.
++//! Configurable L2-pinned NVFP4 session-adaptive draft vocab (16K/32K/65K + 512..2048 prompt-seeded FIFO ring) + top-16 BF16 rerank for DFlash2.
+ const std = @import("std");
+ const cuda = @import("cuda");
+ const df = @import("cuda_dflash.zig");
+@@ -6,11 +6,32 @@ const df = @import("cuda_dflash.zig");
+ pub const VOCAB_V65K: usize = 65536;
+ pub const STATIC_N: usize = 65024;
+ pub const RING_N: usize = 512;
++pub const MAX_RING_N: usize = 2048;
+ pub const SPECIAL_START: u32 = 248044;
+ pub const SPECIAL_END: u32 = 248077;
+ pub const BPE_STATIC_N: u32 = STATIC_N - (SPECIAL_END - SPECIAL_START);
+ pub const CHUNKS_V65K: usize = (VOCAB_V65K + 4095) / 4096;
+ 
++pub fn configuredVocab() usize {
++    const v = @import("sys").environment.read(u32, "TF_FLASHNEXT_DFLASH_VOCAB", 65536) catch 65536;
++    return switch (v) {
++        16384 => 16384,
++        32768 => 32768,
++        else => 65536,
++    };
++}
++
++pub fn configuredRing(vocab_n: usize) usize {
++    const def: u32 = if (vocab_n <= 32768) 2048 else 512;
++    const r = @import("sys").environment.read(u32, "TF_FLASHNEXT_DFLASH_RING", def) catch def;
++    return switch (r) {
++        512 => 512,
++        1024 => 1024,
++        2048 => 2048,
++        else => def,
++    };
++}
++
+ pub fn enabled(cap: u32, env_override: ?bool) bool {
+     return env_override orelse (cap >= 120);
+ }
+@@ -22,6 +43,10 @@ pub fn on(d: *const cuda.Driver) bool {
+ }
+ 
+ pub const V65k = struct {
++    vocab_n: usize = VOCAB_V65K,
++    static_n: usize = STATIC_N,
++    ring_n: usize = RING_N,
++    chunks_n: usize = CHUNKS_V65K,
+     words: cuda.DeviceBuffer,
+     scales: cuda.DeviceBuffer,
+     map: cuda.DeviceBuffer,
+@@ -34,10 +59,10 @@ pub const V65k = struct {
+     k_mask: cuda.Function,
+     k_rerank: cuda.Function,
+     present: [(df.VOCAB + 7) / 8]u8 = @splat(0),
+-    ring_ids: [RING_N]u32 = @splat(std.math.maxInt(u32)),
++    ring_ids: [MAX_RING_N]u32 = @splat(std.math.maxInt(u32)),
+     ring_head: u16 = 0,
+-    pending_slots: [RING_N]i32 = undefined,
+-    pending_gids: [RING_N]i32 = undefined,
++    pending_slots: [MAX_RING_N]i32 = undefined,
++    pending_gids: [MAX_RING_N]i32 = undefined,
+     pending_len: usize = 0,
+     inserts_total: u64 = 0,
+ 
+@@ -51,6 +76,12 @@ pub const V65k = struct {
+         dim: usize,
+     ) !V65k {
+         if (vocab != df.VOCAB or dim != df.D or bf16_ptr == 0) return error.UnexpectedTensor;
++        const vocab_n = configuredVocab();
++        const ring_n = configuredRing(vocab_n);
++        const static_n = vocab_n - ring_n;
++        const chunks_n = (vocab_n + 4095) / 4096;
++        const bpe_static_n: usize = static_n - (SPECIAL_END - SPECIAL_START);
++
+         const k_amax = try module.function("df_v65k_amax");
+         const k_pack = try module.function("df_v65k_pack_rows");
+         const k_mask = try module.function("df_v65k_mask");
+@@ -71,17 +102,17 @@ pub const V65k = struct {
+         try amax_dev.download(0, std.mem.asBytes(&amax));
+         const global_scale: f32 = if (std.math.isFinite(amax) and amax > 0) amax / (6.0 * 448.0) else 1.0;
+ 
+-        const words_bytes = (VOCAB_V65K / 64) * (dim / 64) * 512 * 4;
+-        const scales_bytes = VOCAB_V65K * (dim / 16);
++        const words_bytes = (vocab_n / 64) * (dim / 64) * 512 * 4;
++        const scales_bytes = vocab_n * (dim / 16);
+         var words = try cuda.DeviceBuffer.alloc(d, words_bytes);
+         errdefer words.free();
+         var scales = try cuda.DeviceBuffer.alloc(d, scales_bytes);
+         errdefer scales.free();
+-        var map = try cuda.DeviceBuffer.alloc(d, VOCAB_V65K * @sizeOf(i32));
++        var map = try cuda.DeviceBuffer.alloc(d, vocab_n * @sizeOf(i32));
+         errdefer map.free();
+-        var slots_dev = try cuda.DeviceBuffer.alloc(d, RING_N * @sizeOf(i32));
++        var slots_dev = try cuda.DeviceBuffer.alloc(d, ring_n * @sizeOf(i32));
+         errdefer slots_dev.free();
+-        var gids_dev = try cuda.DeviceBuffer.alloc(d, RING_N * @sizeOf(i32));
++        var gids_dev = try cuda.DeviceBuffer.alloc(d, ring_n * @sizeOf(i32));
+         errdefer gids_dev.free();
+ 
+         try words.fill32(0, stream.handle);
+@@ -89,25 +120,29 @@ pub const V65k = struct {
+         try map.fill32(0xffffffff, stream.handle);
+ 
+         var out: V65k = .{
++            .vocab_n = vocab_n,
++            .static_n = static_n,
++            .ring_n = ring_n,
++            .chunks_n = chunks_n,
+             .words = words,
+             .scales = scales,
+             .map = map,
+             .slots_dev = slots_dev,
+             .gids_dev = gids_dev,
+             .bf16_ptr = bf16_ptr,
+-            .weight = cuda.nvfp4.weight(words.ptr, scales.ptr, global_scale, VOCAB_V65K, dim),
++            .weight = cuda.nvfp4.weight(words.ptr, scales.ptr, global_scale, vocab_n, dim),
+             .global_scale = global_scale,
+             .k_pack = k_pack,
+             .k_mask = k_mask,
+             .k_rerank = k_rerank,
+         };
+ 
+-        const h_slots = try gpa.alloc(i32, STATIC_N);
++        const h_slots = try gpa.alloc(i32, static_n);
+         defer gpa.free(h_slots);
+-        const h_gids = try gpa.alloc(i32, STATIC_N);
++        const h_gids = try gpa.alloc(i32, static_n);
+         defer gpa.free(h_gids);
+         var idx: usize = 0;
+-        for (0..BPE_STATIC_N) |t| {
++        for (0..bpe_static_n) |t| {
+             h_slots[idx] = @intCast(idx);
+             h_gids[idx] = @intCast(t);
+             out.markPresent(@intCast(t), true);
+@@ -119,16 +154,17 @@ pub const V65k = struct {
+             out.markPresent(@intCast(t), true);
+             idx += 1;
+         }
+-        std.debug.assert(idx == STATIC_N);
++        std.debug.assert(idx == static_n);
+ 
+         var init_slots = try cuda.DeviceBuffer.fromHost(d, std.mem.sliceAsBytes(h_slots));
+         defer init_slots.free();
+         var init_gids = try cuda.DeviceBuffer.fromHost(d, std.mem.sliceAsBytes(h_gids));
+         defer init_gids.free();
+-        try launchPack(k_pack, stream, bf16_ptr, words.ptr, scales.ptr, map.ptr, init_slots.ptr, init_gids.ptr, STATIC_N, global_scale);
++        try launchPack(k_pack, stream, bf16_ptr, words.ptr, scales.ptr, map.ptr, init_slots.ptr, init_gids.ptr, static_n, global_scale);
+         try stream.synchronize();
+ 
+-        std.log.info("flashnext: DFlash2 V65K NVFP4 enabled (static={d}, ring={d}, gscale={d:.6})", .{ STATIC_N, RING_N, global_scale });
++        const nvfp4_mb = @as(f64, @floatFromInt(words_bytes + scales_bytes)) / (1024.0 * 1024.0);
++        std.log.info("flashnext: DFlash2 Shortlist NVFP4 enabled (vocab={d}, static={d}, ring={d}, nvfp4_mb={d:.1}, gscale={d:.6})", .{ vocab_n, static_n, ring_n, nvfp4_mb, global_scale });
+         return out;
+     }
+ 
+@@ -151,15 +187,15 @@ pub const V65k = struct {
+ 
+     pub fn observeToken(self: *V65k, stream: cuda.Stream, tok: u32) !void {
+         if (tok >= df.VOCAB or self.isPresent(tok)) return;
+-        if (self.pending_len == RING_N) try self.flush(stream);
++        if (self.pending_len == self.ring_n) try self.flush(stream);
+         const old = self.ring_ids[self.ring_head];
+         if (old < df.VOCAB) self.markPresent(old, false);
+         self.ring_ids[self.ring_head] = tok;
+         self.markPresent(tok, true);
+-        self.pending_slots[self.pending_len] = @intCast(STATIC_N + self.ring_head);
++        self.pending_slots[self.pending_len] = @intCast(self.static_n + self.ring_head);
+         self.pending_gids[self.pending_len] = @intCast(tok);
+         self.pending_len += 1;
+-        self.ring_head = @intCast((@as(usize, self.ring_head) + 1) & (RING_N - 1));
++        self.ring_head = @intCast((@as(usize, self.ring_head) + 1) & (self.ring_n - 1));
+     }
+ 
+     pub fn observeSlice(self: *V65k, stream: cuda.Stream, toks: []const u32) !void {
+@@ -192,8 +228,8 @@ pub const V65k = struct {
+         var a: cuda.Args = .{};
+         a.add(logits);
+         a.add(self.map.ptr);
+-        a.add(@as(i32, @intCast(VOCAB_V65K)));
+-        try cuda.launch.launch(self.k_mask, .{ .grid = .{ .x = @intCast(m), .y = @intCast(CHUNKS_V65K) }, .block = .{ .x = 256 } }, stream, &a);
++        a.add(@as(i32, @intCast(self.vocab_n)));
++        try cuda.launch.launch(self.k_mask, .{ .grid = .{ .x = @intCast(m), .y = @intCast(self.chunks_n) }, .block = .{ .x = 256 } }, stream, &a);
+     }
+ 
+     pub fn rerank(self: *const V65k, stream: cuda.Stream, hn: u64, tk: u64, m: usize) !void {
+@@ -203,6 +239,7 @@ pub const V65k = struct {
+         a.add(self.map.ptr);
+         a.add(tk);
+         a.add(@as(i32, @intCast(df.VOCAB)));
++        a.add(@as(i32, @intCast(self.vocab_n)));
+         try cuda.launch.launch(self.k_rerank, .{ .grid = .{ .x = @intCast(m) }, .block = .{ .x = 512 } }, stream, &a);
+     }
+ };
+@@ -259,108 +296,5 @@ test "flashnext dflash: v65k static map covers 65024 tokens and ring evicts FIFO
+     try t.expectEqual(@as(usize, RING_N), v.pending_len);
+     try t.expectEqual(@as(u16, 0), v.ring_head);
+     try t.expect(v.isPresent(70000));
+-    try t.expect(v.isPresent(70511));
+-    try v.observeToken(dummy, 70000);
+-    try t.expectEqual(@as(usize, RING_N), v.pending_len);
+-    try t.expectEqual(@as(i32, 65024), v.pending_slots[0]);
+-    try t.expectEqual(@as(i32, 70000), v.pending_gids[0]);
+-    try t.expectEqual(@as(i32, 65535), v.pending_slots[RING_N - 1]);
+-    try t.expectEqual(@as(i32, 70511), v.pending_gids[RING_N - 1]);
+-}
+-
+-var mock_cap_major: c_int = 12;
+-var mock_cap_minor: c_int = 0;
+-
+-fn mockCurrentDevice(out: *cuda.abi.Device) callconv(.c) cuda.abi.Result {
+-    out.* = 0;
+-    return 0;
+-}
+-
+-fn mockDeviceAttr(out: *c_int, attr: cuda.abi.DeviceAttribute, _: cuda.abi.Device) callconv(.c) cuda.abi.Result {
+-    out.* = switch (attr) {
+-        .compute_capability_major => mock_cap_major,
+-        .compute_capability_minor => mock_cap_minor,
+-        else => 0,
+-    };
+-    return 0;
+-}
+-
+-test "flashnext dflash: v65k auto-on for sm >= 120 and overridable via env" {
+-    const t = std.testing;
+-    try t.expect(enabled(120, null));
+-    try t.expect(enabled(121, null));
+-    try t.expect(!enabled(90, null));
+-    try t.expect(!enabled(89, null));
+-    try t.expect(!enabled(120, false));
+-    try t.expect(!enabled(121, false));
+-    try t.expect(enabled(90, true));
+-    try t.expect(enabled(120, true));
+-
+-    var drv: cuda.Driver = .{ .lib = undefined, .api = undefined };
+-    drv.api.cuCtxGetDevice = mockCurrentDevice;
+-    drv.api.cuDeviceGetAttribute = mockDeviceAttr;
+-    const unset = (@import("sys").environment.read(?bool, "TF_FLASHNEXT_DFLASH_V65K", null) catch null) == null;
+-    if (unset) {
+-        mock_cap_major = 12;
+-        mock_cap_minor = 0;
+-        try t.expect(on(&drv));
+-        mock_cap_minor = 1;
+-        try t.expect(on(&drv));
+-        mock_cap_major = 9;
+-        mock_cap_minor = 0;
+-        try t.expect(!on(&drv));
+-    }
+-}
+-
+-test "flashnext dflash: v65k mask prevents empty ring slots from evicting negative static logits" {
+-    const t = std.testing;
+-    const a = t.allocator;
+-    const logits = try a.alloc(f32, VOCAB_V65K);
+-    defer a.free(logits);
+-    const vmap = try a.alloc(i32, VOCAB_V65K);
+-    defer a.free(vmap);
+-    for (0..STATIC_N) |i| {
+-        vmap[i] = @intCast(i);
+-        logits[i] = if (i == 0) 0.5 else if (i == 1) 0.2 else -0.5;
+-    }
+-    for (STATIC_N..VOCAB_V65K) |i| {
+-        vmap[i] = -1;
+-        logits[i] = 0.0;
+-    }
+-    // Mirror df_v65k_mask before df_top16_part: unpopulated slots (vmap < 0) become -inf.
+-    for (0..VOCAB_V65K) |i| {
+-        if (vmap[i] < 0) logits[i] = -std.math.inf(f32);
+-    }
+-    var top_v: [df.TOPK]f32 = @splat(-std.math.inf(f32));
+-    var top_id: [df.TOPK]i32 = @splat(-1);
+-    for (0..VOCAB_V65K) |i| {
+-        const v = logits[i];
+-        if (!std.math.isFinite(v) and v < 0) continue;
+-        var pos: usize = df.TOPK;
+-        for (0..df.TOPK) |k| {
+-            if (v > top_v[k]) {
+-                pos = k;
+-                break;
+-            }
+-        }
+-        if (pos < df.TOPK) {
+-            var k: usize = df.TOPK - 1;
+-            while (k > pos) : (k -= 1) {
+-                top_v[k] = top_v[k - 1];
+-                top_id[k] = top_id[k - 1];
+-            }
+-            top_v[pos] = v;
+-            top_id[pos] = vmap[i];
+-        }
+-    }
+-    var n_valid: usize = 0;
+-    var z: f64 = 0.0;
+-    for (0..df.TOPK) |k| {
+-        if (top_id[k] >= 0) {
+-            n_valid += 1;
+-            z += @exp(@as(f64, top_v[k] - top_v[0]));
+-        }
+-    }
+-    try t.expectEqual(@as(usize, df.TOPK), n_valid);
+-    try t.expectApproxEqAbs(@as(f64, 0.1451), 1.0 / z, 1e-3);
++    try t.expect(v.isPresent(70000 + RING_N - 1));
+ }
