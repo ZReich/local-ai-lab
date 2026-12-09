@@ -4,7 +4,7 @@
 
 **Blackwell (`sm_120` / `sm_121`) inference recipes, installable TensorFold patches, and silicon-verified GPU experiments**
 
-[Quick Start](#quick-start) | [Turnkey Inkling-2-Small Repo](https://github.com/ZReich/Inkling-2-Small-Blackwell-TensorFold) | [Patches 0086–0103](patches/README.md) | [Write-Up 15: Mind-Git & GreenCtx](writeups/15-mindgit-greenctx-and-session-shortlist.md) | [Receipt Index (203)](experiments/README.md) | [Live Dashboard](https://zreich.github.io/local-ai-lab/) | [Credits](CREDITS.md)
+[Quick Start](#quick-start) | [Turnkey Inkling-2-Small Repo](https://github.com/ZReich/Inkling-2-Small-Blackwell-TensorFold) | [Patches 0086–0105](patches/README.md) | [Write-Up 16: Dual-GPU Paged MoE & Speculative Offload](writeups/16-dual-gpu-paged-moe-and-speculative-offload.md) | [Receipt Index (203)](experiments/README.md) | [Live Dashboard](https://zreich.github.io/local-ai-lab/) | [Credits](CREDITS.md)
 
 </div>
 

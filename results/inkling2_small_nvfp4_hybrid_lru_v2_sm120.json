@@ -1,0 +1,128 @@
+{
+  "timestamp": "2026-12-09T02:39:36+0000",
+  "version": "v2-hybrid-1way-h2d-hetero-slots",
+  "model": "Inkling-2-Small Official ModelOpt NVFP4+MXFP8 (594B, 366.5 GiB, 48L x 384E, k=8)",
+  "hardware": "2x RTX PRO 6000 Blackwell (192 GiB VRAM, 104.2 GB/s Dual-1way-H2D / 170 GB/s Bidir) + 377 GiB DDR5",
+  "runs": [
+    {
+      "name": "V2_Exact_Auto_Uniform_176",
+      "cfg": {
+        "name": "V2_Exact_Auto_Uniform_176",
+        "s_nv": 176,
+        "s_mx": 176,
+        "mode": "lru",
+        "policy": "auto",
+        "free_ride": 0
+      },
+      "load_s": 233.0,
+      "vram_gib_per_gpu": [
+        90.12,
+        90.13
+      ],
+      "host_ram_used_gib": 323.82,
+      "quality_pass": 5,
+      "code_decode_tps": 79.2,
+      "code_sha": "74428df137ce",
+      "edit_decode_tps": 61.4,
+      "edit_sha": "76e83a7d2706",
+      "prose_decode_tps_runs": [
+        60.5,
+        58.8,
+        58.9
+      ],
+      "prose_e2e_med_tps": 58.61,
+      "prose_sha": "bd21e5b00a00",
+      "telemetry": {}
+    },
+    {
+      "name": "V2_Exact_Auto_NVFP4Heavy_196_136",
+      "cfg": {
+        "name": "V2_Exact_Auto_NVFP4Heavy_196_136",
+        "s_nv": 196,
+        "s_mx": 136,
+        "mode": "lru",
+        "policy": "auto",
+        "free_ride": 0
+      },
+      "load_s": 185.7,
+      "vram_gib_per_gpu": [
+        92.13,
+        92.14
+      ],
+      "host_ram_used_gib": 330.27,
+      "quality_pass": 5,
+      "code_decode_tps": 78.4,
+      "code_sha": "74428df137ce",
+      "edit_decode_tps": 61.9,
+      "edit_sha": "76e83a7d2706",
+      "prose_decode_tps_runs": [
+        61.7,
+        60.4,
+        60.4
+      ],
+      "prose_e2e_med_tps": 60.26,
+      "prose_sha": "bd21e5b00a00",
+      "telemetry": {}
+    },
+    {
+      "name": "V2_Exact_Auto_MXFP8Heavy_160_224",
+      "cfg": {
+        "name": "V2_Exact_Auto_MXFP8Heavy_160_224",
+        "s_nv": 160,
+        "s_mx": 224,
+        "mode": "lru",
+        "policy": "auto",
+        "free_ride": 0
+      },
+      "load_s": 195.1,
+      "vram_gib_per_gpu": [
+        90.68,
+        90.68
+      ],
+      "host_ram_used_gib": 308.49,
+      "quality_pass": 5,
+      "code_decode_tps": 79.5,
+      "code_sha": "74428df137ce",
+      "edit_decode_tps": 59.9,
+      "edit_sha": "76e83a7d2706",
+      "prose_decode_tps_runs": [
+        58.8,
+        57.6,
+        57.7
+      ],
+      "prose_e2e_med_tps": 57.48,
+      "prose_sha": "bd21e5b00a00",
+      "telemetry": {}
+    },
+    {
+      "name": "V2_FullStack_FreeRide_Auto_176",
+      "cfg": {
+        "name": "V2_FullStack_FreeRide_Auto_176",
+        "s_nv": 176,
+        "s_mx": 176,
+        "mode": "lru",
+        "policy": "auto",
+        "free_ride": 1
+      },
+      "load_s": 208.1,
+      "vram_gib_per_gpu": [
+        90.12,
+        90.13
+      ],
+      "host_ram_used_gib": 320.67,
+      "quality_pass": 5,
+      "code_decode_tps": 79.3,
+      "code_sha": "74428df137ce",
+      "edit_decode_tps": 61.6,
+      "edit_sha": "76e83a7d2706",
+      "prose_decode_tps_runs": [
+        60.7,
+        58.9,
+        58.9
+      ],
+      "prose_e2e_med_tps": 58.74,
+      "prose_sha": "bd21e5b00a00",
+      "telemetry": {}
+    }
+  ]
+}

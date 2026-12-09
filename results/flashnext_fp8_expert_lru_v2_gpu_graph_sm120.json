@@ -1,0 +1,194 @@
+{
+  "timestamp": "2026-12-09T01:40:03+0000",
+  "version": "v2-gpu-cuda-graph-classlru",
+  "model": "Qwen4-35B-A3B-FP8 (256 experts, k=8)",
+  "hardware": "1x RTX PRO 6000 Blackwell (sm_120, PCIe Gen5 x16 57.0 GB/s H2D)",
+  "runs": [
+    {
+      "name": "V2_ND_100pct_VRAM_Oracle",
+      "use_dflash": false,
+      "env": {
+        "TF_FLASHNEXT_EXPERT_LRU_SLOTS": "0",
+        "TF_FLASHNEXT_DECODE_GRAPH": "1"
+      },
+      "vram_gib": 59.01,
+      "c1_med_tps": 124.61,
+      "c1_runs_tps": [
+        124.24,
+        124.61,
+        124.62
+      ],
+      "quality_pass": 4,
+      "exact_q": null,
+      "exact_code": null,
+      "hit_pct": null,
+      "hits": null,
+      "misses": null,
+      "prefill_waves": null
+    },
+    {
+      "name": "V2_ND_50pct_GPU_LRU",
+      "use_dflash": false,
+      "env": {
+        "TF_FLASHNEXT_EXPERT_LRU_SLOTS": "128",
+        "TF_FLASHNEXT_EXPERT_LRU_MODE": "lru",
+        "TF_FLASHNEXT_DECODE_GRAPH": "1"
+      },
+      "vram_gib": 44.07,
+      "c1_med_tps": 108.54,
+      "c1_runs_tps": [
+        105.79,
+        108.54,
+        108.56
+      ],
+      "quality_pass": 4,
+      "exact_q": 5,
+      "exact_code": true,
+      "hit_pct": 95.81,
+      "hits": 649821,
+      "misses": 28441,
+      "prefill_waves": 323
+    },
+    {
+      "name": "V2_ND_50pct_GPU_ClassLRU",
+      "use_dflash": false,
+      "env": {
+        "TF_FLASHNEXT_EXPERT_LRU_SLOTS": "128",
+        "TF_FLASHNEXT_EXPERT_LRU_MODE": "classlru",
+        "TF_FLASHNEXT_DECODE_GRAPH": "1"
+      },
+      "vram_gib": 44.07,
+      "c1_med_tps": 105.48,
+      "c1_runs_tps": [
+        100.83,
+        105.48,
+        105.77
+      ],
+      "quality_pass": 4,
+      "exact_q": 5,
+      "exact_code": true,
+      "hit_pct": null,
+      "hits": null,
+      "misses": null,
+      "prefill_waves": null
+    },
+    {
+      "name": "V2_ND_31pct_GPU_ClassLRU",
+      "use_dflash": false,
+      "env": {
+        "TF_FLASHNEXT_EXPERT_LRU_SLOTS": "80",
+        "TF_FLASHNEXT_EXPERT_LRU_MODE": "classlru",
+        "TF_FLASHNEXT_DECODE_GRAPH": "1"
+      },
+      "vram_gib": 38.44,
+      "c1_med_tps": 92.56,
+      "c1_runs_tps": [
+        87.59,
+        92.56,
+        93.04
+      ],
+      "quality_pass": 4,
+      "exact_q": 5,
+      "exact_code": true,
+      "hit_pct": null,
+      "hits": null,
+      "misses": null,
+      "prefill_waves": null
+    },
+    {
+      "name": "V2_DF_100pct_VRAM_Oracle",
+      "use_dflash": true,
+      "env": {
+        "TF_FLASHNEXT_EXPERT_LRU_SLOTS": "0",
+        "TF_FLASHNEXT_DECODE_GRAPH": "1",
+        "TF_FLASHNEXT_DFLASH_GRAPH": "1"
+      },
+      "vram_gib": 59.61,
+      "c1_med_tps": 213.78,
+      "c1_runs_tps": [
+        210.98,
+        213.78,
+        213.87
+      ],
+      "quality_pass": 4,
+      "exact_q": null,
+      "exact_code": null,
+      "hit_pct": null,
+      "hits": null,
+      "misses": null,
+      "prefill_waves": null
+    },
+    {
+      "name": "V2_DF_50pct_GPU_LRU",
+      "use_dflash": true,
+      "env": {
+        "TF_FLASHNEXT_EXPERT_LRU_SLOTS": "128",
+        "TF_FLASHNEXT_EXPERT_LRU_MODE": "lru",
+        "TF_FLASHNEXT_DECODE_GRAPH": "1",
+        "TF_FLASHNEXT_DFLASH_GRAPH": "1"
+      },
+      "vram_gib": 44.67,
+      "c1_med_tps": 146.83,
+      "c1_runs_tps": [
+        143.09,
+        147.2,
+        146.83
+      ],
+      "quality_pass": 4,
+      "exact_q": 5,
+      "exact_code": true,
+      "hit_pct": 94.59,
+      "hits": 811287,
+      "misses": 46402,
+      "prefill_waves": 1032
+    },
+    {
+      "name": "V2_DF_50pct_GPU_ClassLRU",
+      "use_dflash": true,
+      "env": {
+        "TF_FLASHNEXT_EXPERT_LRU_SLOTS": "128",
+        "TF_FLASHNEXT_EXPERT_LRU_MODE": "classlru",
+        "TF_FLASHNEXT_DECODE_GRAPH": "1",
+        "TF_FLASHNEXT_DFLASH_GRAPH": "1"
+      },
+      "vram_gib": 44.67,
+      "c1_med_tps": 149.05,
+      "c1_runs_tps": [
+        136.24,
+        149.05,
+        149.97
+      ],
+      "quality_pass": 4,
+      "exact_q": 5,
+      "exact_code": true,
+      "hit_pct": null,
+      "hits": null,
+      "misses": null,
+      "prefill_waves": null
+    },
+    {
+      "name": "V2_DF_31pct_GPU_ClassLRU",
+      "use_dflash": true,
+      "env": {
+        "TF_FLASHNEXT_EXPERT_LRU_SLOTS": "80",
+        "TF_FLASHNEXT_EXPERT_LRU_MODE": "classlru",
+        "TF_FLASHNEXT_DECODE_GRAPH": "1",
+        "TF_FLASHNEXT_DFLASH_GRAPH": "1"
+      },
+      "vram_gib": 39.04,
+      "c1_med_tps": 104.86,
+      "c1_runs_tps": [
+        100.67,
+        104.86,
+        104.94
+      ],
+      "quality_pass": 4,
+      "exact_q": 5,
+      "exact_code": true,
+      "hit_pct": null,
+      "hits": null,
+      "misses": null,
+      "prefill_waves": null
+    }
+  ]
+}

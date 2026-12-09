@@ -1,0 +1,173 @@
+{
+  "timestamp": "2026-12-09T01:03:34+0000",
+  "model": "Qwen4-35B-A3B-FP8 (256 experts, k=8)",
+  "hardware": "1x RTX PRO 6000 Blackwell (sm_120, PCIe Gen5 x16 57.0 GB/s H2D)",
+  "runs": [
+    {
+      "name": "ND_100pct_VRAM_Oracle",
+      "use_dflash": false,
+      "env": {
+        "TF_FLASHNEXT_EXPERT_LRU_SLOTS": "0"
+      },
+      "vram_gib": 59.02,
+      "c1_med_tps": 118.78,
+      "c1_runs_tps": [
+        118.73,
+        118.78,
+        118.82
+      ],
+      "quality_pass": 5,
+      "exact_q": null,
+      "exact_code": null,
+      "hit_pct": null,
+      "hits": null,
+      "misses": null
+    },
+    {
+      "name": "ND_50pct_Naive_Static",
+      "use_dflash": false,
+      "env": {
+        "TF_FLASHNEXT_EXPERT_LRU_SLOTS": "128",
+        "TF_FLASHNEXT_EXPERT_LRU_MODE": "static"
+      },
+      "vram_gib": 44.08,
+      "c1_med_tps": 48.09,
+      "c1_runs_tps": [
+        48.09,
+        48.07,
+        48.1
+      ],
+      "quality_pass": 5,
+      "exact_q": 5,
+      "exact_code": true,
+      "hit_pct": 42.72,
+      "hits": 273404,
+      "misses": 366596
+    },
+    {
+      "name": "ND_50pct_Online_LRU",
+      "use_dflash": false,
+      "env": {
+        "TF_FLASHNEXT_EXPERT_LRU_SLOTS": "128",
+        "TF_FLASHNEXT_EXPERT_LRU_MODE": "lru"
+      },
+      "vram_gib": 44.08,
+      "c1_med_tps": 102.53,
+      "c1_runs_tps": [
+        101.5,
+        102.53,
+        103.22
+      ],
+      "quality_pass": 5,
+      "exact_q": 5,
+      "exact_code": true,
+      "hit_pct": 94.97,
+      "hits": 607795,
+      "misses": 32205
+    },
+    {
+      "name": "ND_31pct_Online_LRU_24G",
+      "use_dflash": false,
+      "env": {
+        "TF_FLASHNEXT_EXPERT_LRU_SLOTS": "80",
+        "TF_FLASHNEXT_EXPERT_LRU_MODE": "lru"
+      },
+      "vram_gib": 38.45,
+      "c1_med_tps": 88.94,
+      "c1_runs_tps": [
+        88.25,
+        88.94,
+        90.27
+      ],
+      "quality_pass": 5,
+      "exact_q": 5,
+      "exact_code": true,
+      "hit_pct": 88.19,
+      "hits": 564423,
+      "misses": 75577
+    },
+    {
+      "name": "DF_100pct_VRAM_Oracle",
+      "use_dflash": true,
+      "env": {
+        "TF_FLASHNEXT_EXPERT_LRU_SLOTS": "0"
+      },
+      "vram_gib": 59.62,
+      "c1_med_tps": 286.37,
+      "c1_runs_tps": [
+        237.96,
+        294.75,
+        286.37
+      ],
+      "quality_pass": 5,
+      "exact_q": null,
+      "exact_code": null,
+      "hit_pct": null,
+      "hits": null,
+      "misses": null
+    },
+    {
+      "name": "DF_50pct_Naive_Static",
+      "use_dflash": true,
+      "env": {
+        "TF_FLASHNEXT_EXPERT_LRU_SLOTS": "128",
+        "TF_FLASHNEXT_EXPERT_LRU_MODE": "static"
+      },
+      "vram_gib": 44.67,
+      "c1_med_tps": 52.73,
+      "c1_runs_tps": [
+        45.85,
+        53.47,
+        52.73
+      ],
+      "quality_pass": 5,
+      "exact_q": 5,
+      "exact_code": true,
+      "hit_pct": 42.97,
+      "hits": 238587,
+      "misses": 316702
+    },
+    {
+      "name": "DF_50pct_Online_LRU",
+      "use_dflash": true,
+      "env": {
+        "TF_FLASHNEXT_EXPERT_LRU_SLOTS": "128",
+        "TF_FLASHNEXT_EXPERT_LRU_MODE": "lru"
+      },
+      "vram_gib": 44.67,
+      "c1_med_tps": 184.2,
+      "c1_runs_tps": [
+        155.05,
+        184.44,
+        184.2
+      ],
+      "quality_pass": 5,
+      "exact_q": 5,
+      "exact_code": true,
+      "hit_pct": 92.82,
+      "hits": 750124,
+      "misses": 58068
+    },
+    {
+      "name": "DF_31pct_Online_LRU_24G",
+      "use_dflash": true,
+      "env": {
+        "TF_FLASHNEXT_EXPERT_LRU_SLOTS": "80",
+        "TF_FLASHNEXT_EXPERT_LRU_MODE": "lru"
+      },
+      "vram_gib": 39.05,
+      "c1_med_tps": 114.95,
+      "c1_runs_tps": [
+        101.01,
+        115.85,
+        114.95
+      ],
+      "quality_pass": 5,
+      "exact_q": 5,
+      "exact_code": true,
+      "hit_pct": 81.86,
+      "hits": 661564,
+      "misses": 146628
+    }
+  ]
+}

@@ -1,0 +1,1193 @@
+diff --git a/zig/build/cuda_kernels.zig b/zig/build/cuda_kernels.zig
+index 60a48c3..2d941fc 100644
+--- a/zig/build/cuda_kernels.zig
++++ b/zig/build/cuda_kernels.zig
+@@ -175,6 +175,7 @@ pub const kernels = [_]Kernel{
+     // Mini's tensor-path expert epilogue and ascending combine: the modelopt contract's baseline
+     .{ .name = "inkling2_experts", .src = "inkling2/experts", .flags = &.{ "-O3", "--expt-relaxed-constexpr" } },
+     .{ .name = "inkling2_modelopt", .src = "inkling2/modelopt", .flags = &.{ "-O3", "--expt-relaxed-constexpr" } }, // Mini packed experts on BF16 activations
++    .{ .name = "inkling2_expert_lru", .src = "inkling2/expert_lru_excl", .flags = &.{"-O3"} },
+     .{ .name = "inkling2_modelopt_tc", .src = "inkling2/modelopt_tc", .flags = &.{"-O3"}, .arch_specific = true }, // ours: TF_INKLING2_PREFILL_TC's NVFP4 x NVFP4 prompt experts (sm_121a)
+     .{ .name = "inkling2_exl3_mxfp8", .src = "inkling2/exl3_mxfp8", .flags = &.{ "-O3", "--expt-relaxed-constexpr" }, .arch_specific = true }, // ours: TF_INKLING2_EXL3_PROMPT_MXFP8's MXFP8 m16n8k32 EXL3 prompt gate/up (sm_121a)
+     .{ .name = "inkling2_loop_math", .src = "inkling2/loop_math", .flags = &.{"-O3"} }, // Mini residuals, cross-pass messages, gates and split QKV
+diff --git a/zig/kernels/cuda/inkling2/expert_lru_excl.cu b/zig/kernels/cuda/inkling2/expert_lru_excl.cu
+new file mode 100644
+index 0000000..596fe95
+--- /dev/null
++++ b/zig/kernels/cuda/inkling2/expert_lru_excl.cu
+@@ -0,0 +1,307 @@
++#include <stdint.h>
++
++// Hybrid Exclusive Full-Duplex Swap + Inclusive One-Way H2D GPU-Resident MoE Expert Cache (CUDA-graph safe).
++// Supports BOTH:
++//   - Exclusive mode (is_inclusive == 0): expert e lives in VRAM (exp_to_slot >= 0) OR DDR5 (-(h_slot + 1)).
++//     Zero duplicate RAM (~44% DDR5 savings), full-duplex register swap (42.4 GB/s H2D / 84.8 GB/s bidir per GPU).
++//   - Inclusive mode (is_inclusive == 1): all E experts backed in pinned DDR5; VRAM holds hot subset.
++//     Zero D2H PCIe writes -> 4x-unrolled division-free one-way H2D (52.12 GB/s per GPU = 104.2 GB/s dual-GPU!).
++struct ExclLruState {
++    int32_t exp_to_slot[512];
++    int32_t slot_to_exp[512];
++    uint64_t slot_stamp[512];
++    uint32_t slot_freq[512];
++    uint64_t step;
++    uint64_t hits;
++    uint64_t misses;
++};
++
++__device__ __forceinline__ uint32_t freq_class(uint32_t f) {
++    if (f <= 1u) return 0u;
++    if (f <= 3u) return 1u;
++    if (f <= 15u) return 2u;
++    return 3u;
++}
++
++extern "C" __global__ void tf_excl_decide_remap(
++    const int32_t* __restrict__ picks_in,
++    int32_t* __restrict__ picks_out,
++    ExclLruState* __restrict__ st,
++    int32_t* __restrict__ miss_hslot,
++    int32_t* __restrict__ miss_vslot,
++    int32_t* __restrict__ miss_count,
++    int32_t pairs,
++    int32_t count,
++    int32_t slots,
++    int32_t skip_id,
++    int32_t mode,         // 0 = pure LRU, 1 = ClassLRU
++    int32_t count_stat,
++    int32_t is_inclusive  // 0 = exclusive swap, 1 = inclusive 1-way H2D
++) {
++    const int lane = threadIdx.x;
++    __shared__ uint8_t s_needed[512];
++    __shared__ uint16_t s_unique[512];
++    __shared__ int32_t s_ucnt;
++
++    for (int i = lane; i < 512; i += 32) s_needed[i] = 0;
++    __syncwarp();
++
++    if (lane == 0) {
++        int u = 0;
++        for (int i = 0; i < pairs; ++i) {
++            int p = picks_in[i];
++            if (p >= 0 && p < count && !s_needed[p]) {
++                s_needed[p] = 1;
++                s_unique[u++] = (uint16_t)p;
++            }
++        }
++        s_ucnt = u;
++        st->step += 1ull;
++    }
++    __threadfence_block();
++    __syncwarp();
++
++    const int ucnt = s_ucnt;
++    const uint64_t step = st->step;
++
++    if (mode == 1 && (step & 2047ull) == 0ull) {
++        for (int s = lane; s < slots; s += 32) {
++            uint32_t f = st->slot_freq[s];
++            st->slot_freq[s] = (f > 1u) ? (f >> 1) : 1u;
++        }
++        __threadfence_block();
++        __syncwarp();
++    }
++
++    int mcnt = 0;
++    for (int ui = 0; ui < ucnt; ++ui) {
++        int e = (int)s_unique[ui];
++        int cur = st->exp_to_slot[e];
++        if (cur >= 0) {
++            if (lane == 0) {
++                st->slot_stamp[cur] = step;
++                uint32_t f = st->slot_freq[cur];
++                if (f < 65535u) st->slot_freq[cur] = f + 1u;
++                if (count_stat) st->hits += 1ull;
++            }
++            __threadfence_block();
++            __syncwarp();
++        } else {
++            uint64_t best_key = 0xFFFFFFFFFFFFFFFFull;
++            int best_slot = -1;
++            for (int s = lane; s < slots; s += 32) {
++                int oe = st->slot_to_exp[s];
++                if (oe >= 0 && oe < 512 && s_needed[oe]) continue;
++                uint64_t key = st->slot_stamp[s];
++                if (mode == 1) {
++                    uint64_t cls = (uint64_t)freq_class(st->slot_freq[s]);
++                    key = (cls << 48) | (key & 0x0000FFFFFFFFFFFFull);
++                }
++                if (key < best_key) {
++                    best_key = key;
++                    best_slot = s;
++                }
++            }
++            for (int off = 16; off > 0; off >>= 1) {
++                uint64_t ok = __shfl_down_sync(0xFFFFFFFFu, best_key, off);
++                int os = __shfl_down_sync(0xFFFFFFFFu, best_slot, off);
++                if (os >= 0 && (best_slot < 0 || ok < best_key || (ok == best_key && os < best_slot))) {
++                    best_key = ok;
++                    best_slot = os;
++                }
++            }
++            if (lane == 0) {
++                int v_slot = best_slot;
++                int old_e = st->slot_to_exp[v_slot];
++                if (is_inclusive) {
++                    if (old_e >= 0 && old_e < 512) st->exp_to_slot[old_e] = -1;
++                    st->exp_to_slot[e] = v_slot;
++                    st->slot_to_exp[v_slot] = e;
++                    st->slot_stamp[v_slot] = step;
++                    st->slot_freq[v_slot] = 1u;
++                    miss_hslot[mcnt] = e;      // inclusive: source index is expert id e
++                    miss_vslot[mcnt] = v_slot;
++                } else {
++                    int h_slot = -cur - 1;
++                    st->exp_to_slot[old_e] = -(h_slot + 1);
++                    st->exp_to_slot[e] = v_slot;
++                    st->slot_to_exp[v_slot] = e;
++                    st->slot_stamp[v_slot] = step;
++                    st->slot_freq[v_slot] = 1u;
++                    miss_hslot[mcnt] = h_slot; // exclusive: source/dest host slot is h_slot
++                    miss_vslot[mcnt] = v_slot;
++                }
++                mcnt++;
++                if (count_stat) st->misses += 1ull;
++            }
++            __threadfence_block();
++            __syncwarp();
++        }
++    }
++
++    if (lane == 0) {
++        *miss_count = mcnt;
++    }
++    __threadfence_block();
++    __syncwarp();
++
++    for (int i = lane; i < pairs; i += 32) {
++        int p = picks_in[i];
++        picks_out[i] = (p >= 0 && p < count) ? st->exp_to_slot[p] : skip_id;
++    }
++}
++
++__device__ __forceinline__ void swap_buf_strided(
++    uint8_t* __restrict__ host_base,
++    uint8_t* __restrict__ vram_base,
++    const int32_t* __restrict__ miss_hslot,
++    const int32_t* __restrict__ miss_vslot,
++    int mcnt,
++    size_t exp_bytes,
++    size_t tid,
++    size_t stride
++) {
++    if (exp_bytes == 0 || host_base == nullptr || vram_base == nullptr) return;
++    if ((exp_bytes & 15u) == 0 && (((uintptr_t)host_base | (uintptr_t)vram_base) & 15u) == 0) {
++        const size_t vecs = exp_bytes >> 4;
++        const size_t total = (size_t)mcnt * vecs;
++        uint4* __restrict__ h4 = (uint4*)host_base;
++        uint4* __restrict__ v4 = (uint4*)vram_base;
++        for (size_t idx = tid; idx < total; idx += stride) {
++            size_t mi = idx / vecs;
++            size_t off = idx - mi * vecs;
++            size_t hs = (size_t)miss_hslot[mi];
++            size_t vs = (size_t)miss_vslot[mi];
++            uint4 from_ddr = __ldcg(&h4[hs * vecs + off]);
++            uint4 from_vram = v4[vs * vecs + off];
++            v4[vs * vecs + off] = from_ddr;
++            h4[hs * vecs + off] = from_vram;
++        }
++    } else if ((exp_bytes & 3u) == 0 && (((uintptr_t)host_base | (uintptr_t)vram_base) & 3u) == 0) {
++        const size_t wds = exp_bytes >> 2;
++        const size_t total = (size_t)mcnt * wds;
++        uint32_t* __restrict__ h1 = (uint32_t*)host_base;
++        uint32_t* __restrict__ v1 = (uint32_t*)vram_base;
++        for (size_t idx = tid; idx < total; idx += stride) {
++            size_t mi = idx / wds;
++            size_t off = idx - mi * wds;
++            size_t hs = (size_t)miss_hslot[mi];
++            size_t vs = (size_t)miss_vslot[mi];
++            uint32_t from_ddr = __ldcg(&h1[hs * wds + off]);
++            uint32_t from_vram = v1[vs * wds + off];
++            v1[vs * wds + off] = from_ddr;
++            h1[hs * wds + off] = from_vram;
++        }
++    } else {
++        const size_t total = (size_t)mcnt * exp_bytes;
++        for (size_t idx = tid; idx < total; idx += stride) {
++            size_t mi = idx / exp_bytes;
++            size_t off = idx - mi * exp_bytes;
++            size_t hs = (size_t)miss_hslot[mi];
++            size_t vs = (size_t)miss_vslot[mi];
++            uint8_t from_ddr = host_base[hs * exp_bytes + off];
++            uint8_t from_vram = vram_base[vs * exp_bytes + off];
++            vram_base[vs * exp_bytes + off] = from_ddr;
++            host_base[hs * exp_bytes + off] = from_vram;
++        }
++    }
++}
++
++// 4x-unrolled division-free one-way H2D copy: measured 52.12 GB/s per GPU (+23% over swap)!
++__device__ __forceinline__ void copy_buf_fast(
++    const uint8_t* __restrict__ host_base,
++    uint8_t* __restrict__ vram_base,
++    const int32_t* __restrict__ miss_hslot,
++    const int32_t* __restrict__ miss_vslot,
++    int mcnt,
++    size_t exp_bytes,
++    size_t tid,
++    size_t stride
++) {
++    if (exp_bytes == 0 || host_base == nullptr || vram_base == nullptr) return;
++    if ((exp_bytes & 15u) == 0 && (((uintptr_t)host_base | (uintptr_t)vram_base) & 15u) == 0) {
++        const size_t vecs = exp_bytes >> 4;
++        const size_t s4 = stride * 4;
++        for (int mi = 0; mi < mcnt; ++mi) {
++            const uint4* __restrict__ h4 = (const uint4*)(host_base + (size_t)miss_hslot[mi] * exp_bytes);
++            uint4* __restrict__ v4 = (uint4*)(vram_base + (size_t)miss_vslot[mi] * exp_bytes);
++            size_t off = tid;
++            for (; off + stride * 3 < vecs; off += s4) {
++                uint4 d0 = __ldcs(&h4[off]);
++                uint4 d1 = __ldcs(&h4[off + stride]);
++                uint4 d2 = __ldcs(&h4[off + stride * 2]);
++                uint4 d3 = __ldcs(&h4[off + stride * 3]);
++                v4[off] = d0;
++                v4[off + stride] = d1;
++                v4[off + stride * 2] = d2;
++                v4[off + stride * 3] = d3;
++            }
++            for (; off < vecs; off += stride) {
++                v4[off] = __ldcs(&h4[off]);
++            }
++        }
++    } else if ((exp_bytes & 3u) == 0 && (((uintptr_t)host_base | (uintptr_t)vram_base) & 3u) == 0) {
++        const size_t wds = exp_bytes >> 2;
++        for (int mi = 0; mi < mcnt; ++mi) {
++            const uint32_t* __restrict__ h1 = (const uint32_t*)(host_base + (size_t)miss_hslot[mi] * exp_bytes);
++            uint32_t* __restrict__ v1 = (uint32_t*)(vram_base + (size_t)miss_vslot[mi] * exp_bytes);
++            for (size_t off = tid; off < wds; off += stride) {
++                v1[off] = __ldcs(&h1[off]);
++            }
++        }
++    } else {
++        for (int mi = 0; mi < mcnt; ++mi) {
++            const uint8_t* __restrict__ h = host_base + (size_t)miss_hslot[mi] * exp_bytes;
++            uint8_t* __restrict__ v = vram_base + (size_t)miss_vslot[mi] * exp_bytes;
++            for (size_t off = tid; off < exp_bytes; off += stride) {
++                v[off] = h[off];
++            }
++        }
++    }
++}
++
++extern "C" __global__ void tf_excl_swap_misses(
++    const int32_t* __restrict__ miss_count,
++    const int32_t* __restrict__ miss_hslot,
++    const int32_t* __restrict__ miss_vslot,
++    uint8_t* __restrict__ h0, uint8_t* __restrict__ v0, uint64_t b0,
++    uint8_t* __restrict__ h1, uint8_t* __restrict__ v1, uint64_t b1,
++    uint8_t* __restrict__ h2, uint8_t* __restrict__ v2, uint64_t b2,
++    uint8_t* __restrict__ h3, uint8_t* __restrict__ v3, uint64_t b3,
++    uint8_t* __restrict__ h4, uint8_t* __restrict__ v4, uint64_t b4,
++    uint8_t* __restrict__ h5, uint8_t* __restrict__ v5, uint64_t b5
++) {
++    const int mcnt = *miss_count;
++    if (mcnt <= 0) return;
++    const size_t tid = (size_t)blockIdx.x * blockDim.x + threadIdx.x;
++    const size_t stride = (size_t)gridDim.x * blockDim.x;
++    swap_buf_strided(h0, v0, miss_hslot, miss_vslot, mcnt, (size_t)b0, tid, stride);
++    swap_buf_strided(h1, v1, miss_hslot, miss_vslot, mcnt, (size_t)b1, tid, stride);
++    swap_buf_strided(h2, v2, miss_hslot, miss_vslot, mcnt, (size_t)b2, tid, stride);
++    swap_buf_strided(h3, v3, miss_hslot, miss_vslot, mcnt, (size_t)b3, tid, stride);
++    swap_buf_strided(h4, v4, miss_hslot, miss_vslot, mcnt, (size_t)b4, tid, stride);
++    swap_buf_strided(h5, v5, miss_hslot, miss_vslot, mcnt, (size_t)b5, tid, stride);
++}
++
++extern "C" __global__ void tf_incl_copy_misses(
++    const int32_t* __restrict__ miss_count,
++    const int32_t* __restrict__ miss_hslot,
++    const int32_t* __restrict__ miss_vslot,
++    const uint8_t* __restrict__ h0, uint8_t* __restrict__ v0, uint64_t b0,
++    const uint8_t* __restrict__ h1, uint8_t* __restrict__ v1, uint64_t b1,
++    const uint8_t* __restrict__ h2, uint8_t* __restrict__ v2, uint64_t b2,
++    const uint8_t* __restrict__ h3, uint8_t* __restrict__ v3, uint64_t b3,
++    const uint8_t* __restrict__ h4, uint8_t* __restrict__ v4, uint64_t b4,
++    const uint8_t* __restrict__ h5, uint8_t* __restrict__ v5, uint64_t b5
++) {
++    const int mcnt = *miss_count;
++    if (mcnt <= 0) return;
++    const size_t tid = (size_t)blockIdx.x * blockDim.x + threadIdx.x;
++    const size_t stride = (size_t)gridDim.x * blockDim.x;
++    copy_buf_fast(h0, v0, miss_hslot, miss_vslot, mcnt, (size_t)b0, tid, stride);
++    copy_buf_fast(h1, v1, miss_hslot, miss_vslot, mcnt, (size_t)b1, tid, stride);
++    copy_buf_fast(h2, v2, miss_hslot, miss_vslot, mcnt, (size_t)b2, tid, stride);
++    copy_buf_fast(h3, v3, miss_hslot, miss_vslot, mcnt, (size_t)b3, tid, stride);
++    copy_buf_fast(h4, v4, miss_hslot, miss_vslot, mcnt, (size_t)b4, tid, stride);
++    copy_buf_fast(h5, v5, miss_hslot, miss_vslot, mcnt, (size_t)b5, tid, stride);
++}
+diff --git a/zig/src/cuda/kernels.zig b/zig/src/cuda/kernels.zig
+index 9833eb9..a20ea5e 100644
+--- a/zig/src/cuda/kernels.zig
++++ b/zig/src/cuda/kernels.zig
+@@ -123,6 +123,7 @@ pub const ricursive: []const u8 = if (available) &Blob("fatbin_ricursive").bytes
+ pub const ricursive_prep: []const u8 = if (available) &Blob("fatbin_ricursive_prep").bytes else &.{};
+ pub const inkling2_experts: []const u8 = if (available) &Blob("fatbin_inkling2_experts").bytes else &.{};
+ pub const inkling2_modelopt: []const u8 = if (available) &Blob("fatbin_inkling2_modelopt").bytes else &.{};
++pub const inkling2_expert_lru: []const u8 = if (available) &Blob("fatbin_inkling2_expert_lru").bytes else &.{};
+ pub const inkling2_modelopt_tc: []const u8 = if (available) &Blob("fatbin_inkling2_modelopt_tc").bytes else &.{};
+ pub const inkling2_exl3_mxfp8: []const u8 = if (available) &Blob("fatbin_inkling2_exl3_mxfp8").bytes else &.{};
+ pub const inkling2_loop_math: []const u8 = if (available) &Blob("fatbin_inkling2_loop_math").bytes else &.{};
+diff --git a/zig/src/families/inkling2/modelopt.zig b/zig/src/families/inkling2/modelopt.zig
+index fb75dd5..14967db 100644
+--- a/zig/src/families/inkling2/modelopt.zig
++++ b/zig/src/families/inkling2/modelopt.zig
+@@ -23,6 +23,7 @@ pub const Layer = struct {
+     experts: u32,
+     w13: Projection,
+     w2: Projection,
++    lru: ?*@import("modelopt_lru.zig").LayerCache = null,
+ };
+ 
+ pub const Weight = extern struct {
+@@ -48,6 +49,7 @@ pub const Kernels = struct {
+     combine: cuda.Function,
+     combine_f32: cuda.Function,
+     resident: usize,
++    lru: @import("modelopt_lru.zig").GpuKernels,
+     tc: ?Tc = null, // TF_INKLING2_PREFILL_TC=1: listed prompt groups on the block-scaled FP4 mma (lossy)
+ 
+     /// modelopt_tc.cu: prompt inputs to NVFP4, and the NVFP4 x NVFP4 grouped projection (sm_120a / sm_121a only).
+@@ -63,6 +65,8 @@ pub const Kernels = struct {
+         var mod = try cuda.Module.load(d, cuda.kernels.inkling2_modelopt);
+         errdefer mod.unload();
+         const decode = try mod.function("tf_ink2moe_up");
++        var lru_k = try @import("modelopt_lru.zig").GpuKernels.load(d);
++        errdefer lru_k.unload();
+         return .{
+             .mod = mod,
+             .plan = try mod.function("tf_ink2moe_plan"),
+@@ -72,10 +76,12 @@ pub const Kernels = struct {
+             .combine = try mod.function("tf_ink2moe_combine"),
+             .combine_f32 = try mod.function("tf_ink2moe_combine_f32"),
+             .resident = @max(1, try decode.occupancy(128, 0)) * sms,
++            .lru = lru_k,
+         };
+     }
+ 
+     pub fn unload(k: *Kernels) void {
++        k.lru.unload();
+         if (k.tc) |*t| t.mod.unload();
+         k.mod.unload();
+     }
+@@ -200,22 +206,15 @@ pub fn runF32Decode(k: *const Kernels, s: cuda.Stream, l: Layer, caps: experts.C
+     return runWith(k, s, l, caps, x, x_stride, pick, weights, rows, slots, out, scratch, true, true);
+ }
+ 
+-fn runWith(k: *const Kernels, s: cuda.Stream, l: Layer, caps: experts.Caps, x: u64, x_stride: usize, pick: u64, weights: u64, rows: usize, slots: usize, out: u64, scratch: u64, out_f32: bool, decode: bool) !void {
+-    if (rows == 0 or rows > 2048 or slots == 0 or slots > max_slots or l.experts == 0 or l.experts > max_experts) return error.BadExperts;
+-    if (l.w13.n % 64 != 0 or l.w13.k % 32 != 0 or l.w2.n % 32 != 0 or l.w2.k % 32 != 0) return error.BadExperts;
+-    if (l.w13.k != l.w2.n or l.w13.n / 2 != l.w2.k or x_stride < l.w13.k) return error.BadExperts;
+-    const hidden: usize = l.w2.n;
+-    const intermediate: usize = l.w2.k;
++fn runBody(k: *const Kernels, s: cuda.Stream, l: Layer, caps: experts.Caps, x: u64, x_stride: usize, pick: u64, b: Layout, rows: usize, slots: usize, hidden: usize, intermediate: usize, listed: bool) !void {
+     const pairs = rows * slots;
+-    const b = layout(scratch, rows, slots, hidden, intermediate);
+-    const listed = rows >= 32 and !decode;
+     const tile: usize = if (listed) 64 else 16;
+     const item_bound = (pairs + tile - 1) / tile + @min(pairs, @as(usize, l.experts));
+ 
+     var g: cuda.Args = .{};
+     for ([_]u64{ pick, b.items, b.members, b.item_count }) |v| g.add(v);
+     for ([_]usize{ rows, slots, l.experts, tile }) |v| g.add(i32d(v));
+-    try cuda.launch.launch(k.plan, .{ .grid = .{ .x = 1, .y = 1, .z = 1 }, .block = .{ .x = 256 } }, s, &g); // modelopt.cu kPlanThreads
++    try cuda.launch.launch(k.plan, .{ .grid = .{ .x = 1, .y = 1, .z = 1 }, .block = .{ .x = 256 } }, s, &g);
+ 
+     const tc_ok = listed and l.format == .nvfp4 and l.w13.k % tc_k == 0 and l.w2.k % tc_k == 0 and l.w13.n % tc_n == 0 and l.w2.n % tc_n == 0;
+     if (tc_ok) if (k.tc) |*tc| {
+@@ -224,7 +223,7 @@ fn runWith(k: *const Kernels, s: cuda.Stream, l: Layer, caps: experts.Caps, x: u
+         try actRun(k, s, b, pairs * intermediate, caps);
+         try tcQuant(tc, s, b.act, intermediate, pairs, intermediate, b.aq, b.as, b.ai);
+         try tcProjection(tc, s, b.aq, b.as, b.ai, 0, weight(l.w2, l, 0, 1), b.items, b.item_count, b.members, b.down, 0, item_bound);
+-        return combineRun(k, s, pick, weights, b, out, rows, hidden, slots, l.experts, out_f32);
++        return;
+     };
+ 
+     const fn_ = if (listed) k.prompt else k.decode;
+@@ -234,9 +233,60 @@ fn runWith(k: *const Kernels, s: cuda.Stream, l: Layer, caps: experts.Caps, x: u
+     } else {
+         try projection(s, fn_, false, k.resident, x, x_stride, slots, weight(l.w13, l, 0, 1), b.items, b.item_count, b.members, b.gate, b.up, item_bound);
+     }
+-
+     try actRun(k, s, b, pairs * intermediate, caps);
+     try projection(s, fn_, listed, k.resident, b.act, intermediate, 0, weight(l.w2, l, 0, 1), b.items, b.item_count, b.members, b.down, 0, item_bound);
++}
++
++fn runWith(k: *const Kernels, s: cuda.Stream, l: Layer, caps: experts.Caps, x: u64, x_stride: usize, pick: u64, weights: u64, rows: usize, slots: usize, out: u64, scratch: u64, out_f32: bool, decode: bool) !void {
++    if (rows == 0 or rows > 2048 or slots == 0 or slots > max_slots or l.experts == 0 or l.experts > max_experts) return error.BadExperts;
++    if (l.w13.n % 64 != 0 or l.w13.k % 32 != 0 or l.w2.n % 32 != 0 or l.w2.k % 32 != 0) return error.BadExperts;
++    if (l.w13.k != l.w2.n or l.w13.n / 2 != l.w2.k or x_stride < l.w13.k) return error.BadExperts;
++    const hidden: usize = l.w2.n;
++    const intermediate: usize = l.w2.k;
++    const pairs = rows * slots;
++    const b = layout(scratch, rows, slots, hidden, intermediate);
++    const listed = rows >= 32 and !decode;
++
++    if (l.lru) |cache| {
++        var view = l;
++        view.experts = @intCast(cache.slots);
++        if (pairs <= cache.slots) {
++            try cache.launchDecideAndTransfer(&k.lru, s, pick, pairs, decode, l.w13.codes, l.w13.scales, l.w13.amax, l.w2.codes, l.w2.scales, l.w2.amax);
++            try runBody(k, s, view, caps, x, x_stride, cache.picks_dev.ptr, b, rows, slots, hidden, intermediate, listed);
++            return combineRun(k, s, cache.picks_dev.ptr, weights, b, out, rows, hidden, slots, view.experts, out_f32);
++        }
++        const pbytes = pairs * @sizeOf(i32);
++        try cache.d.check(cache.d.api.cuMemcpyDtoHAsync_v2(cache.picks_host, pick, pbytes, s.handle), "cuMemcpyDtoHAsync(picks)");
++        try cache.d.check(cache.d.api.cuMemcpyDtoHAsync_v2(&cache.host_state, cache.state_dev.ptr, @sizeOf(@import("modelopt_lru.zig").ExclLruState), s.handle), "cuMemcpyDtoHAsync(state)");
++        try s.synchronize();
++        var needed: [max_experts]bool = @splat(false);
++        var unique_list: [max_experts]u16 = undefined;
++        var unique_cnt: usize = 0;
++        for (0..pairs) |pi| {
++            const p = cache.picks_host[pi];
++            if (p >= 0 and p < @as(i32, @intCast(cache.count))) {
++                const e: usize = @intCast(p);
++                if (!needed[e]) {
++                    needed[e] = true;
++                    unique_list[unique_cnt] = @intCast(e);
++                    unique_cnt += 1;
++                }
++            }
++        }
++        cache.host_state.step += 1;
++        var off: usize = 0;
++        while (off < unique_cnt) {
++            const wlen = @min(cache.slots, unique_cnt - off);
++            try cache.prepareHostPrefillWave(&k.lru, s, unique_list[off .. off + wlen], pairs, l.w13.codes, l.w13.scales, l.w13.amax, l.w2.codes, l.w2.scales, l.w2.amax);
++            try runBody(k, s, view, caps, x, x_stride, cache.picks_dev.ptr, b, rows, slots, hidden, intermediate, listed);
++            try s.synchronize();
++            off += wlen;
++        }
++        try cache.d.check(cache.d.api.cuMemcpyHtoD_v2(cache.state_dev.ptr, &cache.host_state, @sizeOf(@import("modelopt_lru.zig").ExclLruState)), "cuMemcpyHtoD(state)");
++        return combineRun(k, s, pick, weights, b, out, rows, hidden, slots, l.experts, out_f32);
++    }
++
++    try runBody(k, s, l, caps, x, x_stride, pick, b, rows, slots, hidden, intermediate, listed);
+     try combineRun(k, s, pick, weights, b, out, rows, hidden, slots, l.experts, out_f32);
+ }
+ 
+diff --git a/zig/src/families/inkling2/modelopt_lru.zig b/zig/src/families/inkling2/modelopt_lru.zig
+new file mode 100644
+index 0000000..c031b0f
+--- /dev/null
++++ b/zig/src/families/inkling2/modelopt_lru.zig
+@@ -0,0 +1,512 @@
++//! Dual-GPU TP=2 Hybrid One-Way H2D + Exclusive Full-Duplex PCIe Gen5 MoE Expert Cache for Inkling-2-Small ModelOpt.
++//! - Inclusive mode (auto on NVFP4 L0..L39): 4x-unrolled division-free one-way H2D (52.12 GB/s/GPU = 104.2 GB/s dual-GPU!)
++//! - Exclusive mode (auto on MXFP8 L40..L47, or everywhere under POLICY=exclusive): zero duplicate RAM (~44% DDR5 savings)
++//!   via full-duplex PCIe Gen5 register-level swap (42.4 GB/s H2D / 84.8 GB/s bidir per GPU).
++//! - Supports heterogeneous per-format slot budgets: TF_INKLING2_EXPERT_LRU_SLOTS_NVFP4 / TF_INKLING2_EXPERT_LRU_SLOTS_MXFP8.
++const std = @import("std");
++const cuda = @import("cuda");
++
++pub const max_experts: usize = 512;
++const max_picks_cap: usize = 65536;
++const CU_MEMHOSTALLOC_PORTABLE: c_uint = 0x01;
++const CU_MEMHOSTALLOC_DEVICEMAP: c_uint = 0x02;
++
++pub const Mode = enum(i32) {
++    lru = 0,
++    classlru = 1,
++};
++
++pub const Policy = enum {
++    auto,      // Inclusive 1-way H2D on NVFP4 (L0..L39, 52.1 GB/s) + Exclusive Swap on MXFP8 (L40..L47)
++    exclusive, // Exclusive Swap everywhere (~206 GiB total DDR5, 170 GiB free RAM)
++    inclusive, // Inclusive 1-way H2D everywhere (fastest if host RAM >= 377 GiB)
++};
++
++pub const ExclLruState = extern struct {
++    exp_to_slot: [max_experts]i32,
++    slot_to_exp: [max_experts]i32,
++    slot_stamp: [max_experts]u64,
++    slot_freq: [max_experts]u32,
++    step: u64,
++    hits: u64,
++    misses: u64,
++};
++
++comptime {
++    if (@sizeOf(ExclLruState) != 10264) @compileError("ExclLruState ABI size mismatch with expert_lru_excl.cu");
++}
++
++pub const GpuKernels = struct {
++    mod: cuda.Module,
++    decide: cuda.Function,
++    swap: cuda.Function,
++    copy: cuda.Function,
++
++    pub fn load(d: *const cuda.Driver) !GpuKernels {
++        if (!cuda.kernels.available) return error.BuiltWithoutKernels;
++        var mod = try cuda.Module.load(d, cuda.kernels.inkling2_expert_lru);
++        errdefer mod.unload();
++        return .{
++            .mod = mod,
++            .decide = try mod.function("tf_excl_decide_remap"),
++            .swap = try mod.function("tf_excl_swap_misses"),
++            .copy = try mod.function("tf_incl_copy_misses"),
++        };
++    }
++
++    pub fn unload(self: *GpuKernels) void {
++        self.mod.unload();
++    }
++};
++
++var g_dec_hits = std.atomic.Value(u64).init(0);
++var g_dec_misses = std.atomic.Value(u64).init(0);
++var g_prefill_waves = std.atomic.Value(u64).init(0);
++var g_active_layers = std.atomic.Value(u64).init(0);
++var g_logged_nv = std.atomic.Value(bool).init(false);
++var g_logged_mx = std.atomic.Value(bool).init(false);
++
++pub fn configuredSlots() usize {
++    const v = @import("sys").environment.read(u64, "TF_INKLING2_EXPERT_LRU_SLOTS", 0) catch 0;
++    return @intCast(v);
++}
++
++pub fn configuredSlotsFor(is_nvfp4: bool) usize {
++    const base = configuredSlots();
++    if (is_nvfp4) {
++        const ov = @import("sys").environment.read(u64, "TF_INKLING2_EXPERT_LRU_SLOTS_NVFP4", 0) catch 0;
++        if (ov > 0) return @intCast(ov);
++    } else {
++        const ov = @import("sys").environment.read(u64, "TF_INKLING2_EXPERT_LRU_SLOTS_MXFP8", 0) catch 0;
++        if (ov > 0) return @intCast(ov);
++    }
++    return base;
++}
++
++pub fn configuredMode() Mode {
++    if (std.c.getenv("TF_INKLING2_EXPERT_LRU_MODE")) |p| {
++        const s = std.mem.span(p);
++        if (std.mem.eql(u8, s, "classlru")) return .classlru;
++    }
++    return .lru;
++}
++
++pub fn configuredPolicy() Policy {
++    if (std.c.getenv("TF_INKLING2_EXPERT_LRU_POLICY")) |p| {
++        const s = std.mem.span(p);
++        if (std.mem.eql(u8, s, "exclusive")) return .exclusive;
++        if (std.mem.eql(u8, s, "inclusive")) return .inclusive;
++    }
++    return .auto;
++}
++
++pub const PinnedMapped = struct {
++    host: ?[*]u8 = null,
++    dev: u64 = 0,
++
++    pub fn alloc(d: *const cuda.Driver, bytes: usize) !PinnedMapped {
++        if (bytes == 0) return .{};
++        var ptr: ?*anyopaque = null;
++        try d.check(d.api.cuMemHostAlloc(&ptr, bytes, CU_MEMHOSTALLOC_PORTABLE | CU_MEMHOSTALLOC_DEVICEMAP), "cuMemHostAlloc(DEVICEMAP)");
++        var dev: u64 = 0;
++        d.check(d.api.cuMemHostGetDevicePointer_v2(&dev, ptr.?, 0), "cuMemHostGetDevicePointer") catch |e| {
++            _ = d.api.cuMemFreeHost(ptr.?);
++            return e;
++        };
++        return .{ .host = @ptrCast(ptr.?), .dev = dev };
++    }
++
++    pub fn free(self: PinnedMapped, d: *const cuda.Driver) void {
++        if (self.host) |h| _ = d.api.cuMemFreeHost(h);
++    }
++};
++
++fn allocPinned(d: *const cuda.Driver, bytes: usize) ![*]u8 {
++    var ptr: ?*anyopaque = null;
++    try d.check(d.api.cuMemHostAlloc(&ptr, bytes, 0), "cuMemHostAlloc");
++    return @ptrCast(ptr.?);
++}
++
++fn freqClass(f: u32) u64 {
++    if (f <= 1) return 0;
++    if (f <= 3) return 1;
++    if (f <= 15) return 2;
++    return 3;
++}
++
++pub const LayerCache = struct {
++    gpa: std.mem.Allocator,
++    d: *const cuda.Driver,
++    layer_idx: u32,
++    is_nvfp4: bool,
++    is_inclusive: bool,
++    slots: usize,      // VRAM slots S
++    host_slots: usize, // Pinned-DDR5 slots: E (inclusive) or E - S (exclusive)
++    count: usize,      // Total experts E (384)
++    mode: Mode,
++    dec_calls: u64 = 0,
++
++    // Per-expert byte strides for all 6 ModelOpt buffers
++    w13_c_bytes: usize,
++    w13_s_bytes: usize,
++    w13_a_bytes: usize,
++    w2_c_bytes: usize,
++    w2_s_bytes: usize,
++    w2_a_bytes: usize,
++
++    // Pinned + DEVICEMAP DDR5 buffers
++    h_w13_c: PinnedMapped,
++    h_w13_s: PinnedMapped,
++    h_w13_a: PinnedMapped,
++    h_w2_c: PinnedMapped,
++    h_w2_s: PinnedMapped,
++    h_w2_a: PinnedMapped,
++
++    // GPU-resident state & miss queues
++    state_dev: cuda.DeviceBuffer,
++    miss_hslot_dev: cuda.DeviceBuffer,
++    miss_vslot_dev: cuda.DeviceBuffer,
++    miss_cnt_dev: cuda.DeviceBuffer,
++    picks_dev: cuda.DeviceBuffer,
++
++    // Host bounce buffers (ONLY used for large multi-wave prefill where pairs > slots)
++    picks_host: [*]i32,
++    picks_wave: [*]i32,
++    host_state: ExclLruState,
++
++    pub fn init(
++        gpa: std.mem.Allocator,
++        d: *const cuda.Driver,
++        layer_idx: u32,
++        is_nvfp4: bool,
++        slots: usize,
++        count: usize,
++        w13_c_bytes: usize,
++        w13_s_bytes: usize,
++        w13_a_bytes: usize,
++        w2_c_bytes: usize,
++        w2_s_bytes: usize,
++        w2_a_bytes: usize,
++    ) !*LayerCache {
++        if (slots < 16 or slots >= count or count > max_experts) return error.BadExperts;
++        const pol = configuredPolicy();
++        const is_incl = switch (pol) {
++            .inclusive => true,
++            .exclusive => false,
++            .auto => is_nvfp4, // NVFP4 (L0..L39): 1-way H2D 52.1 GB/s; MXFP8 (L40..L47): exclusive swap
++        };
++        const h_slots: usize = if (is_incl) count else (count - slots);
++
++        const self = try gpa.create(LayerCache);
++        errdefer gpa.destroy(self);
++
++        const h13c = try PinnedMapped.alloc(d, h_slots * w13_c_bytes);
++        errdefer h13c.free(d);
++        const h13s = try PinnedMapped.alloc(d, h_slots * w13_s_bytes);
++        errdefer h13s.free(d);
++        const h13a = try PinnedMapped.alloc(d, h_slots * w13_a_bytes);
++        errdefer h13a.free(d);
++        const h2c = try PinnedMapped.alloc(d, h_slots * w2_c_bytes);
++        errdefer h2c.free(d);
++        const h2s = try PinnedMapped.alloc(d, h_slots * w2_s_bytes);
++        errdefer h2s.free(d);
++        const h2a = try PinnedMapped.alloc(d, h_slots * w2_a_bytes);
++        errdefer h2a.free(d);
++
++        const ph_raw = try allocPinned(d, max_picks_cap * @sizeOf(i32));
++        errdefer _ = d.api.cuMemFreeHost(ph_raw);
++        const pw_raw = try allocPinned(d, max_picks_cap * @sizeOf(i32));
++        errdefer _ = d.api.cuMemFreeHost(pw_raw);
++
++        var st_dev = try cuda.DeviceBuffer.alloc(d, @sizeOf(ExclLruState));
++        errdefer st_dev.free();
++        var mh_dev = try cuda.DeviceBuffer.alloc(d, max_experts * @sizeOf(i32));
++        errdefer mh_dev.free();
++        var mv_dev = try cuda.DeviceBuffer.alloc(d, max_experts * @sizeOf(i32));
++        errdefer mv_dev.free();
++        var mc_dev = try cuda.DeviceBuffer.alloc(d, @sizeOf(i32));
++        errdefer mc_dev.free();
++        var pdev = try cuda.DeviceBuffer.alloc(d, max_picks_cap * @sizeOf(i32));
++        errdefer pdev.free();
++
++        const mode = configuredMode();
++        var init_st: ExclLruState = .{
++            .exp_to_slot = @splat(-1),
++            .slot_to_exp = @splat(-1),
++            .slot_stamp = @splat(0),
++            .slot_freq = @splat(1),
++            .step = 0,
++            .hits = 0,
++            .misses = 0,
++        };
++        for (0..slots) |s| {
++            init_st.exp_to_slot[s] = @intCast(s);
++            init_st.slot_to_exp[s] = @intCast(s);
++        }
++        if (!is_incl) {
++            for (slots..count) |e| {
++                const hs: i32 = @intCast(e - slots);
++                init_st.exp_to_slot[e] = -(hs + 1);
++            }
++        }
++        try d.check(d.api.cuMemcpyHtoD_v2(st_dev.ptr, &init_st, @sizeOf(ExclLruState)), "cuMemcpyHtoD(ExclLruState)");
++
++        self.* = .{
++            .gpa = gpa,
++            .d = d,
++            .layer_idx = layer_idx,
++            .is_nvfp4 = is_nvfp4,
++            .is_inclusive = is_incl,
++            .slots = slots,
++            .host_slots = h_slots,
++            .count = count,
++            .mode = mode,
++            .w13_c_bytes = w13_c_bytes,
++            .w13_s_bytes = w13_s_bytes,
++            .w13_a_bytes = w13_a_bytes,
++            .w2_c_bytes = w2_c_bytes,
++            .w2_s_bytes = w2_s_bytes,
++            .w2_a_bytes = w2_a_bytes,
++            .h_w13_c = h13c,
++            .h_w13_s = h13s,
++            .h_w13_a = h13a,
++            .h_w2_c = h2c,
++            .h_w2_s = h2s,
++            .h_w2_a = h2a,
++            .state_dev = st_dev,
++            .miss_hslot_dev = mh_dev,
++            .miss_vslot_dev = mv_dev,
++            .miss_cnt_dev = mc_dev,
++            .picks_dev = pdev,
++            .picks_host = @ptrCast(@alignCast(ph_raw)),
++            .picks_wave = @ptrCast(@alignCast(pw_raw)),
++            .host_state = init_st,
++        };
++
++        _ = g_active_layers.fetchAdd(1, .acq_rel);
++        const flag = if (is_nvfp4) &g_logged_nv else &g_logged_mx;
++        if (!flag.swap(true, .acq_rel)) {
++            const per_exp_mb = @as(f64, @floatFromInt(w13_c_bytes + w13_s_bytes + w13_a_bytes + w2_c_bytes + w2_s_bytes + w2_a_bytes)) / (1024.0 * 1024.0);
++            std.debug.print(
++                "inkling2: Expert Cache [{s}] enabled (tier={s}, mode={s}, vram_slots={d}/{d} [{d:.1}%], host_slots={d}, {d:.2} MiB/expert/rank)\n",
++                .{
++                    if (is_nvfp4) "NVFP4" else "MXFP8",
++                    if (is_incl) "inclusive-1way-H2D" else "exclusive-duplex-swap",
++                    @tagName(mode),
++                    slots,
++                    count,
++                    100.0 * @as(f64, @floatFromInt(slots)) / @as(f64, @floatFromInt(count)),
++                    h_slots,
++                    per_exp_mb,
++                },
++            );
++        }
++        return self;
++    }
++
++    pub fn deinit(self: *LayerCache) void {
++        var st_copy: ExclLruState = undefined;
++        if (self.d.api.cuMemcpyDtoH_v2(&st_copy, self.state_dev.ptr, @sizeOf(ExclLruState)) == cuda.abi.success) {
++            _ = g_dec_hits.fetchAdd(st_copy.hits, .monotonic);
++            _ = g_dec_misses.fetchAdd(st_copy.misses, .monotonic);
++        }
++        const rem = g_active_layers.fetchSub(1, .acq_rel) - 1;
++        if (rem == 0) {
++            const hits = g_dec_hits.swap(0, .acq_rel);
++            const misses = g_dec_misses.swap(0, .acq_rel);
++            const waves = g_prefill_waves.swap(0, .acq_rel);
++            if (hits + misses > 0) {
++                const pct = 100.0 * @as(f64, @floatFromInt(hits)) / @as(f64, @floatFromInt(hits + misses));
++                std.debug.print(
++                    "inkling2: Expert LRU FINAL stats: decode_hits={d} decode_misses={d} (hit_rate={d:.2}%) prefill_waves={d}\n",
++                    .{ hits, misses, pct, waves },
++                );
++            }
++            g_logged_nv.store(false, .release);
++            g_logged_mx.store(false, .release);
++        }
++        self.picks_dev.free();
++        self.miss_cnt_dev.free();
++        self.miss_vslot_dev.free();
++        self.miss_hslot_dev.free();
++        self.state_dev.free();
++        _ = self.d.api.cuMemFreeHost(self.picks_wave);
++        _ = self.d.api.cuMemFreeHost(self.picks_host);
++        self.h_w2_a.free(self.d);
++        self.h_w2_s.free(self.d);
++        self.h_w2_c.free(self.d);
++        self.h_w13_a.free(self.d);
++        self.h_w13_s.free(self.d);
++        self.h_w13_c.free(self.d);
++        const gpa = self.gpa;
++        gpa.destroy(self);
++    }
++
++    pub fn launchTransfer(
++        self: *LayerCache,
++        gk: *const GpuKernels,
++        stream: cuda.Stream,
++        w13_c: u64,
++        w13_s: u64,
++        w13_a: u64,
++        w2_c: u64,
++        w2_s: u64,
++        w2_a: u64,
++    ) !void {
++        var a: cuda.Args = .{};
++        a.add(self.miss_cnt_dev.ptr);
++        a.add(self.miss_hslot_dev.ptr);
++        a.add(self.miss_vslot_dev.ptr);
++        a.add(self.h_w13_c.dev);
++        a.add(w13_c);
++        a.add(@as(u64, @intCast(self.w13_c_bytes)));
++        a.add(self.h_w13_s.dev);
++        a.add(w13_s);
++        a.add(@as(u64, @intCast(self.w13_s_bytes)));
++        a.add(self.h_w13_a.dev);
++        a.add(w13_a);
++        a.add(@as(u64, @intCast(self.w13_a_bytes)));
++        a.add(self.h_w2_c.dev);
++        a.add(w2_c);
++        a.add(@as(u64, @intCast(self.w2_c_bytes)));
++        a.add(self.h_w2_s.dev);
++        a.add(w2_s);
++        a.add(@as(u64, @intCast(self.w2_s_bytes)));
++        a.add(self.h_w2_a.dev);
++        a.add(w2_a);
++        a.add(@as(u64, @intCast(self.w2_a_bytes)));
++        const fn_ = if (self.is_inclusive) gk.copy else gk.swap;
++        const blks: u32 = if (self.is_inclusive) 188 else 64;
++        try cuda.launch.launch(fn_, .{ .grid = .{ .x = blks, .y = 1, .z = 1 }, .block = .{ .x = 256, .y = 1, .z = 1 } }, stream, &a);
++    }
++
++    pub fn launchDecideAndTransfer(
++        self: *LayerCache,
++        gk: *const GpuKernels,
++        stream: cuda.Stream,
++        picks_in: u64,
++        pairs: usize,
++        count_stat: bool,
++        w13_c: u64,
++        w13_s: u64,
++        w13_a: u64,
++        w2_c: u64,
++        w2_s: u64,
++        w2_a: u64,
++    ) !void {
++        var a: cuda.Args = .{};
++        a.add(picks_in);
++        a.add(self.picks_dev.ptr);
++        a.add(self.state_dev.ptr);
++        a.add(self.miss_hslot_dev.ptr);
++        a.add(self.miss_vslot_dev.ptr);
++        a.add(self.miss_cnt_dev.ptr);
++        a.add(@as(i32, @intCast(pairs)));
++        a.add(@as(i32, @intCast(self.count)));
++        a.add(@as(i32, @intCast(self.slots)));
++        a.add(@as(i32, @intCast(self.slots)));
++        a.add(@as(i32, @intFromEnum(self.mode)));
++        a.add(@as(i32, if (count_stat) 1 else 0));
++        a.add(@as(i32, if (self.is_inclusive) 1 else 0));
++        try cuda.launch.launch(gk.decide, .{ .grid = .{ .x = 1, .y = 1, .z = 1 }, .block = .{ .x = 32, .y = 1, .z = 1 } }, stream, &a);
++        try self.launchTransfer(gk, stream, w13_c, w13_s, w13_a, w2_c, w2_s, w2_a);
++
++        // Live telemetry probe on representative layers (L0=NVFP4, L20=NVFP4-mid, L44=MXFP8) every 250 decode calls
++        if (count_stat and (self.layer_idx == 0 or self.layer_idx == 20 or self.layer_idx == 44)) {
++            self.dec_calls += 1;
++            if (self.dec_calls % 250 == 0) {
++                var hm: [2]u64 = .{ 0, 0 };
++                const off_hits = @offsetOf(ExclLruState, "hits");
++                if (self.d.api.cuMemcpyDtoH_v2(&hm, self.state_dev.ptr + off_hits, 16) == cuda.abi.success and hm[0] + hm[1] > 0) {
++                    const pct = 100.0 * @as(f64, @floatFromInt(hm[0])) / @as(f64, @floatFromInt(hm[0] + hm[1]));
++                    std.debug.print(
++                        "inkling2: LRU telemetry L{d}({s}, S={d}): hits={d} misses={d} hit_rate={d:.2}%\n",
++                        .{ self.layer_idx, if (self.is_nvfp4) "NVFP4" else "MXFP8", self.slots, hm[0], hm[1], pct },
++                    );
++                }
++            }
++        }
++    }
++
++    pub fn prepareHostPrefillWave(
++        self: *LayerCache,
++        gk: *const GpuKernels,
++        stream: cuda.Stream,
++        unique_slice: []const u16,
++        pairs: usize,
++        w13_c: u64,
++        w13_s: u64,
++        w13_a: u64,
++        w2_c: u64,
++        w2_s: u64,
++        w2_a: u64,
++    ) !void {
++        var wave_pin: [max_experts]bool = @splat(false);
++        for (unique_slice) |eu| wave_pin[eu] = true;
++
++        var mh_buf: [max_experts]i32 = undefined;
++        var mv_buf: [max_experts]i32 = undefined;
++        var mcnt: i32 = 0;
++
++        const skip_id: i32 = @intCast(self.slots);
++        var exp_slot: [max_experts]i32 = @splat(skip_id);
++
++        for (unique_slice) |eu| {
++            const e: usize = eu;
++            const cur = self.host_state.exp_to_slot[e];
++            if (cur >= 0) {
++                const sl: usize = @intCast(cur);
++                self.host_state.slot_stamp[sl] = self.host_state.step;
++                if (self.host_state.slot_freq[sl] < 65535) self.host_state.slot_freq[sl] += 1;
++                exp_slot[e] = cur;
++            } else {
++                var best_key: u64 = std.math.maxInt(u64);
++                var best_slot: usize = self.slots;
++                for (0..self.slots) |s| {
++                    const oe = self.host_state.slot_to_exp[s];
++                    if (oe >= 0 and wave_pin[@intCast(oe)]) continue;
++                    var key = self.host_state.slot_stamp[s];
++                    if (self.mode == .classlru) {
++                        key = (freqClass(self.host_state.slot_freq[s]) << 48) | (key & 0x0000FFFFFFFFFFFF);
++                    }
++                    if (best_slot == self.slots or key < best_key) {
++                        best_key = key;
++                        best_slot = s;
++                    }
++                }
++                if (best_slot == self.slots) return error.BadExperts;
++                const old_e: usize = @intCast(self.host_state.slot_to_exp[best_slot]);
++                if (self.is_inclusive) {
++                    self.host_state.exp_to_slot[old_e] = -1;
++                    mh_buf[@intCast(mcnt)] = @intCast(e);
++                } else {
++                    const h_slot: i32 = -cur - 1;
++                    self.host_state.exp_to_slot[old_e] = -(h_slot + 1);
++                    mh_buf[@intCast(mcnt)] = h_slot;
++                }
++                self.host_state.exp_to_slot[e] = @intCast(best_slot);
++                self.host_state.slot_to_exp[best_slot] = @intCast(e);
++                self.host_state.slot_stamp[best_slot] = self.host_state.step;
++                self.host_state.slot_freq[best_slot] = 1;
++                mv_buf[@intCast(mcnt)] = @intCast(best_slot);
++                mcnt += 1;
++                exp_slot[e] = @intCast(best_slot);
++            }
++        }
++
++        if (mcnt > 0) {
++            const mb: usize = @intCast(mcnt);
++            try self.d.check(self.d.api.cuMemcpyHtoD_v2(self.miss_cnt_dev.ptr, &mcnt, @sizeOf(i32)), "cuMemcpyHtoD(mcnt)");
++            try self.d.check(self.d.api.cuMemcpyHtoD_v2(self.miss_hslot_dev.ptr, &mh_buf, mb * @sizeOf(i32)), "cuMemcpyHtoD(mh)");
++            try self.d.check(self.d.api.cuMemcpyHtoD_v2(self.miss_vslot_dev.ptr, &mv_buf, mb * @sizeOf(i32)), "cuMemcpyHtoD(mv)");
++            try self.launchTransfer(gk, stream, w13_c, w13_s, w13_a, w2_c, w2_s, w2_a);
++        }
++
++        for (0..pairs) |i| {
++            const p = self.picks_host[i];
++            self.picks_wave[i] = if (p >= 0 and p < @as(i32, @intCast(self.count))) exp_slot[@intCast(p)] else skip_id;
++        }
++        try self.d.check(self.d.api.cuMemcpyHtoDAsync_v2(self.picks_dev.ptr, self.picks_wave, pairs * @sizeOf(i32), stream.handle), "cuMemcpyHtoDAsync(picks_wave)");
++        _ = g_prefill_waves.fetchAdd(1, .monotonic);
++    }
++};
+diff --git a/zig/src/families/inkling2/native.zig b/zig/src/families/inkling2/native.zig
+index 585d765..2563d0a 100644
+--- a/zig/src/families/inkling2/native.zig
++++ b/zig/src/families/inkling2/native.zig
+@@ -95,7 +95,18 @@ pub fn weightShare(a: std.mem.Allocator, io: std.Io, dir: []const u8, total: u64
+     const c = cfg.Config.read(a, io, dir) catch return total;
+     const whole = @as(u64, c.vocab) * c.hidden * 2 + @as(u64, c.layers) * (@as(u64, c.experts) * c.hidden * 2 + c.experts * 4);
+     if (total < whole) return total;
+-    return (total - whole) / p.world + whole;
++    var sharded = (total - whole) / p.world;
++    const lru_mod = @import("modelopt_lru.zig");
++    const s_nv = lru_mod.configuredSlotsFor(true);
++    const s_mx = lru_mod.configuredSlotsFor(false);
++    if ((s_nv >= 16 and s_nv < c.experts) or (s_mx >= 16 and s_mx < c.experts)) {
++        const eff_nv: u64 = if (s_nv >= 16 and s_nv < c.experts) s_nv else c.experts;
++        const eff_mx: u64 = if (s_mx >= 16 and s_mx < c.experts) s_mx else c.experts;
++        // ~73% of Inkling-2-Small routed expert bytes are NVFP4 (40L), ~27% are MXFP8 (8L)
++        const weighted = (eff_nv * 73 + eff_mx * 27) / 100;
++        sharded = sharded * weighted / @as(u64, c.experts) + (6 << 30);
++    }
++    return sharded + whole;
+ }
+ 
+ /// Positions a stream holds: `context` plus a window, in whole 64-key tiles.
+diff --git a/zig/src/families/inkling2/pack_weights.zig b/zig/src/families/inkling2/pack_weights.zig
+index 185843c..6b3300d 100644
+--- a/zig/src/families/inkling2/pack_weights.zig
++++ b/zig/src/families/inkling2/pack_weights.zig
+@@ -112,6 +112,10 @@ pub const Weights = struct {
+     }
+ 
+     pub fn deinit(w: *Weights) void {
++        for (w.layers) |l| switch (l.experts) {
++            .modelopt => |ml| if (ml.lru) |c| c.deinit(),
++            .exl3 => {},
++        };
+         for (w.buffers.items) |*b| b.free();
+         w.buffers.deinit(w.gpa);
+         w.gpa.free(w.layers);
+@@ -283,6 +287,53 @@ const Loader = struct {
+         return L.put(out);
+     }
+ 
++    fn slice3dDim1Split(L: *Loader, t: Tensor, E: usize, vram_slots: usize, N_full: usize, rb: usize, lo: usize, hi: usize, host_dst: ?[*]u8, is_incl: bool) !u64 {
++        const N_part = hi - lo;
++        const src_e_stride = N_full * rb;
++        const dst_e_stride = N_part * rb;
++        const lo_off = lo * rb;
++        var buf = try cuda.DeviceBuffer.alloc(L.w.d, vram_slots * dst_e_stride);
++        errdefer buf.free();
++        for (0..E) |e| {
++            const src = t.bytes[e * src_e_stride + lo_off ..][0..dst_e_stride];
++            if (e < vram_slots) {
++                try buf.upload(e * dst_e_stride, src);
++                if (is_incl) if (host_dst) |hd| @memcpy(hd[e * dst_e_stride ..][0..dst_e_stride], src);
++            } else if (host_dst) |hd| {
++                const hi_idx = if (is_incl) e else (e - vram_slots);
++                @memcpy(hd[hi_idx * dst_e_stride ..][0..dst_e_stride], src);
++            }
++        }
++        try L.w.buffers.append(L.gpa, buf);
++        L.w.bytes += buf.len;
++        return buf.ptr;
++    }
++
++    fn slice3dDim2Split(L: *Loader, t: Tensor, E: usize, vram_slots: usize, H: usize, rb_full: usize, byte_lo: usize, byte_hi: usize, host_dst: ?[*]u8, is_incl: bool) !u64 {
++        const rb_part = byte_hi - byte_lo;
++        const dst_e_stride = H * rb_part;
++        var buf = try cuda.DeviceBuffer.alloc(L.w.d, vram_slots * dst_e_stride);
++        errdefer buf.free();
++        const tmp = try L.gpa.alloc(u8, dst_e_stride);
++        defer L.gpa.free(tmp);
++        for (0..E) |e| {
++            const base_row = e * H;
++            for (0..H) |r| {
++                @memcpy(tmp[r * rb_part ..][0..rb_part], t.bytes[(base_row + r) * rb_full + byte_lo ..][0..rb_part]);
++            }
++            if (e < vram_slots) {
++                try buf.upload(e * dst_e_stride, tmp);
++                if (is_incl) if (host_dst) |hd| @memcpy(hd[e * dst_e_stride ..][0..dst_e_stride], tmp);
++            } else if (host_dst) |hd| {
++                const hi_idx = if (is_incl) e else (e - vram_slots);
++                @memcpy(hd[hi_idx * dst_e_stride ..][0..dst_e_stride], tmp);
++            }
++        }
++        try L.w.buffers.append(L.gpa, buf);
++        L.w.bytes += buf.len;
++        return buf.ptr;
++    }
++
+     fn loadModeloptExperts(L: *Loader, i: u32) !modelopt.Layer {
+         const c = &L.w.config;
+         const sp = L.w.share.inter;
+@@ -296,40 +347,69 @@ const Loader = struct {
+             .f8_e4m3 => .mxfp8,
+             else => return error.UnexpectedInkling2Tensor,
+         };
+-        const w13_rb: usize = if (fmt == .nvfp4) h / 2 else h;
+-        const w13_srb: usize = if (fmt == .nvfp4) h / 16 else h / 32;
+-        const w13_w = try L.expect("layers.{d}.mlp.experts.w13_weight", .{i}, if (fmt == .nvfp4) .u8 else .f8_e4m3, &.{ E, 2 * inter_full, w13_rb });
+-        const w13_s = try L.expect("layers.{d}.mlp.experts.w13_weight_scale", .{i}, if (fmt == .nvfp4) .f8_e4m3 else .u8, &.{ E, 2 * inter_full, w13_srb });
++        const is_nvfp4 = (fmt == .nvfp4);
++        const w13_rb: usize = if (is_nvfp4) h / 2 else h;
++        const w13_srb: usize = if (is_nvfp4) h / 16 else h / 32;
++        const w2_rb: usize = if (is_nvfp4) inter_full / 2 else inter_full;
++        const w2_srb: usize = if (is_nvfp4) inter_full / 16 else inter_full / 32;
++        const w2_lo: usize = if (is_nvfp4) sp.lo / 2 else sp.lo;
++        const w2_hi: usize = if (is_nvfp4) sp.hi / 2 else sp.hi;
++        const w2_slo: usize = if (is_nvfp4) sp.lo / 16 else sp.lo / 32;
++        const w2_shi: usize = if (is_nvfp4) sp.hi / 16 else sp.hi / 32;
++
++        const lru_mod = @import("modelopt_lru.zig");
++        const req_slots = lru_mod.configuredSlotsFor(is_nvfp4);
++        const use_lru = req_slots >= 16 and req_slots < E;
++        const vram_slots: usize = if (use_lru) req_slots else E;
++
++        const w13_c_bytes = (2 * inter_part) * w13_rb;
++        const w13_s_bytes = (2 * inter_part) * w13_srb;
++        const w13_a_bytes: usize = if (is_nvfp4) 4 else 0;
++        const w2_c_bytes = h * (w2_hi - w2_lo);
++        const w2_s_bytes = h * (w2_shi - w2_slo);
++        const w2_a_bytes: usize = if (is_nvfp4) 4 else 0;
++
++        const lru_cache: ?*lru_mod.LayerCache = if (use_lru)
++            try lru_mod.LayerCache.init(L.gpa, L.w.d, i, is_nvfp4, vram_slots, E, w13_c_bytes, w13_s_bytes, w13_a_bytes, w2_c_bytes, w2_s_bytes, w2_a_bytes)
++        else
++            null;
++        errdefer if (lru_cache) |lc| lc.deinit();
++        const is_incl = if (lru_cache) |lc| lc.is_inclusive else false;
++
++        const w13_w = try L.expect("layers.{d}.mlp.experts.w13_weight", .{i}, if (is_nvfp4) .u8 else .f8_e4m3, &.{ E, 2 * inter_full, w13_rb });
++        const w13_s = try L.expect("layers.{d}.mlp.experts.w13_weight_scale", .{i}, if (is_nvfp4) .f8_e4m3 else .u8, &.{ E, 2 * inter_full, w13_srb });
+         var w13: modelopt.Projection = .{
+-            .codes = try L.slice3dDim1(w13_w, E, 2 * inter_full, w13_rb, 2 * sp.lo, 2 * sp.hi),
+-            .scales = try L.slice3dDim1(w13_s, E, 2 * inter_full, w13_srb, 2 * sp.lo, 2 * sp.hi),
++            .codes = try L.slice3dDim1Split(w13_w, E, vram_slots, 2 * inter_full, w13_rb, 2 * sp.lo, 2 * sp.hi, if (lru_cache) |lc| lc.h_w13_c.host else null, is_incl),
++            .scales = try L.slice3dDim1Split(w13_s, E, vram_slots, 2 * inter_full, w13_srb, 2 * sp.lo, 2 * sp.hi, if (lru_cache) |lc| lc.h_w13_s.host else null, is_incl),
+             .n = @intCast(2 * inter_part),
+             .k = @intCast(h),
+         };
+-        if (fmt == .nvfp4) {
+-            w13.amax = try L.put((try L.expect("layers.{d}.mlp.experts.w13_weight_amax", .{i}, .f32, &.{E})).bytes);
++        if (is_nvfp4) {
++            const a13 = (try L.expect("layers.{d}.mlp.experts.w13_weight_amax", .{i}, .f32, &.{E})).bytes;
++            w13.amax = try L.put(a13[0 .. vram_slots * 4]);
++            if (lru_cache) |lc| if (lc.h_w13_a.host) |hd| {
++                if (is_incl) @memcpy(hd[0 .. E * 4], a13[0 .. E * 4]) else @memcpy(hd[0 .. (E - vram_slots) * 4], a13[vram_slots * 4 .. E * 4]);
++            };
+             w13.denominator = try L.put((try L.expect("layers.{d}.mlp.experts.w13_weight_outer_scale_denominator", .{i}, .f32, &.{1})).bytes);
+         }
+ 
+-        const w2_rb: usize = if (fmt == .nvfp4) inter_full / 2 else inter_full;
+-        const w2_srb: usize = if (fmt == .nvfp4) inter_full / 16 else inter_full / 32;
+-        const w2_lo: usize = if (fmt == .nvfp4) sp.lo / 2 else sp.lo;
+-        const w2_hi: usize = if (fmt == .nvfp4) sp.hi / 2 else sp.hi;
+-        const w2_slo: usize = if (fmt == .nvfp4) sp.lo / 16 else sp.lo / 32;
+-        const w2_shi: usize = if (fmt == .nvfp4) sp.hi / 16 else sp.hi / 32;
+-        const w2_w = try L.expect("layers.{d}.mlp.experts.w2_weight", .{i}, if (fmt == .nvfp4) .u8 else .f8_e4m3, &.{ E, h, w2_rb });
+-        const w2_s = try L.expect("layers.{d}.mlp.experts.w2_weight_scale", .{i}, if (fmt == .nvfp4) .f8_e4m3 else .u8, &.{ E, h, w2_srb });
++        const w2_w = try L.expect("layers.{d}.mlp.experts.w2_weight", .{i}, if (is_nvfp4) .u8 else .f8_e4m3, &.{ E, h, w2_rb });
++        const w2_s = try L.expect("layers.{d}.mlp.experts.w2_weight_scale", .{i}, if (is_nvfp4) .f8_e4m3 else .u8, &.{ E, h, w2_srb });
+         var w2: modelopt.Projection = .{
+-            .codes = try L.slice3dDim2(w2_w, E, h, w2_rb, w2_lo, w2_hi),
+-            .scales = try L.slice3dDim2(w2_s, E, h, w2_srb, w2_slo, w2_shi),
++            .codes = try L.slice3dDim2Split(w2_w, E, vram_slots, h, w2_rb, w2_lo, w2_hi, if (lru_cache) |lc| lc.h_w2_c.host else null, is_incl),
++            .scales = try L.slice3dDim2Split(w2_s, E, vram_slots, h, w2_srb, w2_slo, w2_shi, if (lru_cache) |lc| lc.h_w2_s.host else null, is_incl),
+             .n = @intCast(h),
+             .k = @intCast(inter_part),
+         };
+-        if (fmt == .nvfp4) {
+-            w2.amax = try L.put((try L.expect("layers.{d}.mlp.experts.w2_weight_amax", .{i}, .f32, &.{E})).bytes);
++        if (is_nvfp4) {
++            const a2 = (try L.expect("layers.{d}.mlp.experts.w2_weight_amax", .{i}, .f32, &.{E})).bytes;
++            w2.amax = try L.put(a2[0 .. vram_slots * 4]);
++            if (lru_cache) |lc| if (lc.h_w2_a.host) |hd| {
++                if (is_incl) @memcpy(hd[0 .. E * 4], a2[0 .. E * 4]) else @memcpy(hd[0 .. (E - vram_slots) * 4], a2[vram_slots * 4 .. E * 4]);
++            };
+             w2.denominator = try L.put((try L.expect("layers.{d}.mlp.experts.w2_weight_outer_scale_denominator", .{i}, .f32, &.{1})).bytes);
+         }
+-        return .{ .format = fmt, .experts = @intCast(E), .w13 = w13, .w2 = w2 };
++        return .{ .format = fmt, .experts = @intCast(E), .w13 = w13, .w2 = w2, .lru = lru_cache };
+     }
+ 
+     fn attention(L: *Loader, i: u32) !Attention {
+diff --git a/zig/src/platform/environment.zig b/zig/src/platform/environment.zig
+index 122feeb..b63afab 100644
+--- a/zig/src/platform/environment.zig
++++ b/zig/src/platform/environment.zig
+@@ -195,6 +195,11 @@ pub const rules = [_]Rule{
+     .{ .name = "TF_INKLING2_PROMPT_ROWS", .scope = .inkling2, .kind = .u32, .forms = "2048 or 4096: the most rows one prompt pass takes (the prompt cache keeps states on a 2,048-row grid either way, and a pass stops at a mark the cache wants); unset or blank is 4096 when TF_INKLING2_EXL3_FAST=1 and every layer's EXL3 experts take the tiled prompt kernels, else 2048" },
+     .{ .name = "TF_INKLING2_EXL3_PROMPT_128", .scope = .inkling2, .kind = .flag, .forms = "0 or 1 (1: tiled EXL3 mcg prompt calls of 3,072 rows and more take 128-member items, each expert's weights decoded once per 128 of its rows, the same bits; 0: 64-member items, measured faster on GB10; unset or blank is 0)" },
+     .{ .name = "TF_INKLING2_PREFILL_TC", .scope = .inkling2, .kind = .flag, .forms = "0 or 1 (1, lossy: prompt experts quantize activations to NVFP4 and run sm_121a block-scaled FP4 mma; unset or blank is 0)" },
++    .{ .name = "TF_INKLING2_EXPERT_LRU_SLOTS", .scope = .inkling2, .kind = .u64, .forms = "0 (off) or 16..511 (default VRAM expert slots per layer)" },
++    .{ .name = "TF_INKLING2_EXPERT_LRU_SLOTS_NVFP4", .scope = .inkling2, .kind = .u64, .forms = "0 (use SLOTS) or 16..511 (VRAM expert slots for NVFP4 layers)" },
++    .{ .name = "TF_INKLING2_EXPERT_LRU_SLOTS_MXFP8", .scope = .inkling2, .kind = .u64, .forms = "0 (use SLOTS) or 16..511 (VRAM expert slots for MXFP8 layers)" },
++    .{ .name = "TF_INKLING2_EXPERT_LRU_MODE", .scope = .inkling2, .kind = .word, .words = &.{ "lru", "classlru" }, .forms = "lru (default) or classlru" },
++    .{ .name = "TF_INKLING2_EXPERT_LRU_POLICY", .scope = .inkling2, .kind = .word, .words = &.{ "auto", "exclusive", "inclusive" }, .forms = "auto (1-way H2D on NVFP4 + exclusive swap on MXFP8), exclusive, or inclusive" },
+     .{ .name = "TF_INKLING2_EXL3_PROMPT_MXFP8", .scope = .inkling2, .kind = .flag, .forms = "0 or 1 (1 on sm_120+, lossy: EXL3 mcg prompt K4/K6 gate/up quantize shared rotated inputs to per-row UE8M0 E4M3 and run Blackwell m16n8k32 MXFP8 MMA; unset or blank is 0)" },
+     .{ .name = "TF_INKLING2_DSPARK_FP8", .scope = .inkling2, .kind = .flag, .forms = "0 or 1 (1: DSpark's layers, draft head and folded Markov head read e4m3 row-scaled copies, drafts alone; unset or blank is 1)" },
+     .{ .name = "TF_INKLING2_DSPARK_Q4", .scope = .inkling2, .kind = .flag, .forms = "0 or 1 (1 on sm_80+ with DSpark FP8: compress DSpark's 5 layers and split draft head to group-128 symmetric INT4 with coalesced Tensor Core GEMM; drafts alone, target verifies every token; unset or blank is 1)" },

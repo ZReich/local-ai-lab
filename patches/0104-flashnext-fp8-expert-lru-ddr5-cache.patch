@@ -1,0 +1,903 @@
+diff --git a/zig/build/cuda_kernels.zig b/zig/build/cuda_kernels.zig
+index 19c7b9dbeb..fc8fa5d1c6 100644
+--- a/zig/build/cuda_kernels.zig
++++ b/zig/build/cuda_kernels.zig
+@@ -108,6 +108,7 @@ pub const kernels = [_]Kernel{
+     .{ .name = "affine8", .flags = &.{"-O3"} }, // ours: MLX affine 2 to 8 bits on lane_gemv tiles of their own width
+     .{ .name = "affine_prefill", .flags = &.{"-O3"} }, // ours: qmm_prefill's prompt GEMM over affine8's tiles
+     .{ .name = "fp8_experts", .flags = &.{"-O3"}, .native_fp = true }, // fp8/experts.cu device code, fp8_experts_v6
++    .{ .name = "expert_lru", .flags = &.{"-O3"} },
+     .{ .name = "exlr8", .flags = &.{ "-O3", "--fmad=false" } }, // ours: EXLR8 lane projections, the Metal kernels' order
+     .{ .name = "exlr8_dense", .flags = &.{ "-O3", "--fmad=false" } }, // ours: EXLR8 dense matrices by row, the Metal order
+     .{ .name = "nvfp4_experts_tile", .flags = &.{"-O3"}, .min_sm = 80 },
+diff --git a/zig/kernels/cuda/expert_lru.cu b/zig/kernels/cuda/expert_lru.cu
+new file mode 100644
+index 0000000000..ad3979207e
+--- /dev/null
++++ b/zig/kernels/cuda/expert_lru.cu
+@@ -0,0 +1,207 @@
++#include <stdint.h>
++
++// Per-layer GPU-resident Online-LRU / ClassLRU state (fixed size, CUDA-graph safe).
++// Supports up to 512 experts (covers 256E Qwen4-35B, 288E GLM-5.3, and 384E Inkling-2-Small).
++struct LruState {
++    int32_t exp_to_slot[512];   // expert -> VRAM slot (0..slots-1) or -1 if in DDR5
++    int32_t slot_to_exp[512];   // VRAM slot -> expert
++    uint64_t slot_stamp[512];   // last-used logical step
++    uint32_t slot_freq[512];    // hit count for ClassLRU (decayed every 2048 steps)
++    uint64_t step;
++    uint64_t hits;
++    uint64_t misses;
++};
++
++__device__ __forceinline__ uint32_t freq_class(uint32_t f) {
++    if (f <= 1u) return 0u;
++    if (f <= 3u) return 1u;
++    if (f <= 15u) return 2u;
++    return 3u;
++}
++
++extern "C" __global__ void tf_lru_decide_remap(
++    const int32_t* __restrict__ picks_in,
++    int32_t* __restrict__ picks_out,
++    LruState* __restrict__ st,
++    int32_t* __restrict__ miss_exp,
++    int32_t* __restrict__ miss_slot,
++    int32_t* __restrict__ miss_count,
++    int32_t pairs,
++    int32_t count,
++    int32_t slots,
++    int32_t skip_id,
++    int32_t mode,        // 0 = pure LRU, 1 = ClassLRU (llama.cpp #31233 style)
++    int32_t count_stat
++) {
++    const int lane = threadIdx.x;
++    __shared__ uint8_t s_needed[512];
++    __shared__ uint16_t s_unique[512];
++    __shared__ int32_t s_ucnt;
++
++    for (int i = lane; i < 512; i += 32) s_needed[i] = 0;
++    __syncwarp();
++
++    if (lane == 0) {
++        int u = 0;
++        for (int i = 0; i < pairs; ++i) {
++            int p = picks_in[i];
++            if (p >= 0 && p < count && !s_needed[p]) {
++                s_needed[p] = 1;
++                s_unique[u++] = (uint16_t)p;
++            }
++        }
++        s_ucnt = u;
++        st->step += 1ull;
++    }
++    __threadfence_block();
++    __syncwarp();
++
++    const int ucnt = s_ucnt;
++    const uint64_t step = st->step;
++
++    // Periodic gentle frequency aging for ClassLRU (every 2048 steps)
++    if (mode == 1 && (step & 2047ull) == 0ull) {
++        for (int s = lane; s < slots; s += 32) {
++            uint32_t f = st->slot_freq[s];
++            st->slot_freq[s] = (f > 1u) ? (f >> 1) : 1u;
++        }
++        __threadfence_block();
++        __syncwarp();
++    }
++
++    int mcnt = 0;
++    for (int ui = 0; ui < ucnt; ++ui) {
++        int e = (int)s_unique[ui];
++        int cur = st->exp_to_slot[e];
++        if (cur >= 0) {
++            if (lane == 0) {
++                st->slot_stamp[cur] = step;
++                uint32_t f = st->slot_freq[cur];
++                if (f < 65535u) st->slot_freq[cur] = f + 1u;
++                if (count_stat) st->hits += 1ull;
++            }
++            __threadfence_block();
++            __syncwarp();
++        } else {
++            uint64_t best_key = 0xFFFFFFFFFFFFFFFFull;
++            int best_slot = -1;
++            for (int s = lane; s < slots; s += 32) {
++                int oe = st->slot_to_exp[s];
++                if (oe >= 0 && oe < 512 && s_needed[oe]) continue;
++                uint64_t key = st->slot_stamp[s];
++                if (mode == 1) {
++                    uint64_t cls = (uint64_t)freq_class(st->slot_freq[s]);
++                    key = (cls << 48) | (key & 0x0000FFFFFFFFFFFFull);
++                }
++                if (key < best_key) {
++                    best_key = key;
++                    best_slot = s;
++                }
++            }
++            for (int off = 16; off > 0; off >>= 1) {
++                uint64_t ok = __shfl_down_sync(0xFFFFFFFFu, best_key, off);
++                int os = __shfl_down_sync(0xFFFFFFFFu, best_slot, off);
++                if (os >= 0 && (best_slot < 0 || ok < best_key || (ok == best_key && os < best_slot))) {
++                    best_key = ok;
++                    best_slot = os;
++                }
++            }
++            if (lane == 0) {
++                int victim = best_slot;
++                int old_e = st->slot_to_exp[victim];
++                if (old_e >= 0 && old_e < 512) st->exp_to_slot[old_e] = -1;
++                st->exp_to_slot[e] = victim;
++                st->slot_to_exp[victim] = e;
++                st->slot_stamp[victim] = step;
++                st->slot_freq[victim] = 1u;
++                miss_exp[mcnt] = e;
++                miss_slot[mcnt] = victim;
++                mcnt++;
++                if (count_stat) st->misses += 1ull;
++            }
++            __threadfence_block();
++            __syncwarp();
++        }
++    }
++
++    if (lane == 0) {
++        *miss_count = mcnt;
++    }
++    __threadfence_block();
++    __syncwarp();
++
++    for (int i = lane; i < pairs; i += 32) {
++        int p = picks_in[i];
++        picks_out[i] = (p >= 0 && p < count) ? st->exp_to_slot[p] : skip_id;
++    }
++}
++
++__device__ __forceinline__ void copy_buf_strided(
++    const uint8_t* __restrict__ host_base,
++    uint8_t* __restrict__ vram_base,
++    const int32_t* __restrict__ miss_exp,
++    const int32_t* __restrict__ miss_slot,
++    int mcnt,
++    size_t exp_bytes,
++    size_t tid,
++    size_t stride
++) {
++    if (exp_bytes == 0 || host_base == nullptr || vram_base == nullptr) return;
++    if ((exp_bytes & 15u) == 0 && (((uintptr_t)host_base | (uintptr_t)vram_base) & 15u) == 0) {
++        const size_t vecs = exp_bytes >> 4;
++        const size_t total = (size_t)mcnt * vecs;
++        const uint4* __restrict__ h4 = (const uint4*)host_base;
++        uint4* __restrict__ v4 = (uint4*)vram_base;
++        for (size_t idx = tid; idx < total; idx += stride) {
++            size_t mi = idx / vecs;
++            size_t off = idx - mi * vecs;
++            size_t se = (size_t)miss_exp[mi];
++            size_t ds = (size_t)miss_slot[mi];
++            v4[ds * vecs + off] = __ldcg(&h4[se * vecs + off]);
++        }
++    } else if ((exp_bytes & 3u) == 0 && (((uintptr_t)host_base | (uintptr_t)vram_base) & 3u) == 0) {
++        const size_t wds = exp_bytes >> 2;
++        const size_t total = (size_t)mcnt * wds;
++        const uint32_t* __restrict__ h1 = (const uint32_t*)host_base;
++        uint32_t* __restrict__ v1 = (uint32_t*)vram_base;
++        for (size_t idx = tid; idx < total; idx += stride) {
++            size_t mi = idx / wds;
++            size_t off = idx - mi * wds;
++            size_t se = (size_t)miss_exp[mi];
++            size_t ds = (size_t)miss_slot[mi];
++            v1[ds * wds + off] = __ldcg(&h1[se * wds + off]);
++        }
++    } else {
++        const size_t total = (size_t)mcnt * exp_bytes;
++        for (size_t idx = tid; idx < total; idx += stride) {
++            size_t mi = idx / exp_bytes;
++            size_t off = idx - mi * exp_bytes;
++            size_t se = (size_t)miss_exp[mi];
++            size_t ds = (size_t)miss_slot[mi];
++            vram_base[ds * exp_bytes + off] = host_base[se * exp_bytes + off];
++        }
++    }
++}
++
++extern "C" __global__ void tf_lru_copy_misses(
++    const int32_t* __restrict__ miss_count,
++    const int32_t* __restrict__ miss_exp,
++    const int32_t* __restrict__ miss_slot,
++    const uint8_t* __restrict__ h0, uint8_t* __restrict__ v0, uint64_t b0,
++    const uint8_t* __restrict__ h1, uint8_t* __restrict__ v1, uint64_t b1,
++    const uint8_t* __restrict__ h2, uint8_t* __restrict__ v2, uint64_t b2,
++    const uint8_t* __restrict__ h3, uint8_t* __restrict__ v3, uint64_t b3,
++    const uint8_t* __restrict__ h4, uint8_t* __restrict__ v4, uint64_t b4,
++    const uint8_t* __restrict__ h5, uint8_t* __restrict__ v5, uint64_t b5
++) {
++    const int mcnt = *miss_count;
++    if (mcnt <= 0) return;
++    const size_t tid = (size_t)blockIdx.x * blockDim.x + threadIdx.x;
++    const size_t stride = (size_t)gridDim.x * blockDim.x;
++    copy_buf_strided(h0, v0, miss_exp, miss_slot, mcnt, (size_t)b0, tid, stride);
++    copy_buf_strided(h1, v1, miss_exp, miss_slot, mcnt, (size_t)b1, tid, stride);
++    copy_buf_strided(h2, v2, miss_exp, miss_slot, mcnt, (size_t)b2, tid, stride);
++    copy_buf_strided(h3, v3, miss_exp, miss_slot, mcnt, (size_t)b3, tid, stride);
++    copy_buf_strided(h4, v4, miss_exp, miss_slot, mcnt, (size_t)b4, tid, stride);
++    copy_buf_strided(h5, v5, miss_exp, miss_slot, mcnt, (size_t)b5, tid, stride);
++}
+diff --git a/zig/src/cuda/kernels.zig b/zig/src/cuda/kernels.zig
+index bc707e0a9b..90dc0cec23 100644
+--- a/zig/src/cuda/kernels.zig
++++ b/zig/src/cuda/kernels.zig
+@@ -71,6 +71,7 @@ pub const affine4_pack: []const u8 = if (available) &Blob("fatbin_affine4_pack")
+ pub const affine8: []const u8 = if (available) &Blob("fatbin_affine8").bytes else &.{};
+ pub const affine_prefill: []const u8 = if (available) &Blob("fatbin_affine_prefill").bytes else &.{};
+ pub const fp8_experts: []const u8 = if (available) &Blob("fatbin_fp8_experts").bytes else &.{};
++pub const expert_lru: []const u8 = if (available) &Blob("fatbin_expert_lru").bytes else &.{};
+ pub const exlr8: []const u8 = if (available) &Blob("fatbin_exlr8").bytes else &.{};
+ pub const exlr8_dense: []const u8 = if (available) &Blob("fatbin_exlr8_dense").bytes else &.{};
+ pub const nvfp4_experts_tile: []const u8 = if (available) &Blob("fatbin_nvfp4_experts_tile").bytes else &.{};
+diff --git a/zig/src/families/flashnext/cuda_batch_kernels.zig b/zig/src/families/flashnext/cuda_batch_kernels.zig
+index 7c3e4f565e..2a345756ec 100644
+--- a/zig/src/families/flashnext/cuda_batch_kernels.zig
++++ b/zig/src/families/flashnext/cuda_batch_kernels.zig
+@@ -88,6 +88,7 @@ pub const Kernels = struct {
+     nvfp4: cuda.experts.Nvfp4Experts,
+     /// Block-FP8 routed experts (the MTP head of NVIDIA's NVFP4 checkpoint; cuda_moe_native.zig).
+     fp8: cuda.experts.Fp8Experts,
++    expert_lru: @import("cuda_expert_lru.zig").GpuKernels,
+     /// TFQ3 routed experts (3/4/5-bit 2D-FWHT) when serving a TFQ3 checkpoint.
+     tfq3: ?cuda.tfq3.Kernels = null,
+     /// TFQ5 routed experts (1.5..5.0 bpw Gaussian Trellis) when serving a TFQ5 checkpoint.
+@@ -163,6 +164,8 @@ pub const Kernels = struct {
+         errdefer k.nvfp4.unload();
+         k.fp8 = try cuda.experts.Fp8Experts.load(d, @intCast(sms));
+         errdefer k.fp8.unload();
++        k.expert_lru = try @import("cuda_expert_lru.zig").GpuKernels.load(d);
++        errdefer k.expert_lru.unload();
+         try @import("cuda_ple_gpu.zig").applyFp8Lb1(&k.fp8, @intCast(sms));
+         if (tile_mode != .off) k.expert_tile = try cuda.experts_tile.Tile.load(d, @intCast(sms), tile_mode);
+         errdefer if (k.expert_tile) |*tile| tile.unload();
+@@ -250,6 +253,7 @@ pub const Kernels = struct {
+         if (k.tfq5) |*t| t.unload();
+         if (k.tfq3) |*t| t.unload();
+         if (k.expert_tile) |*tile| tile.unload();
++        k.expert_lru.unload();
+         k.fp8.unload();
+         k.nvfp4.unload();
+         k.native_lane.unload();
+diff --git a/zig/src/families/flashnext/cuda_expert_lru.zig b/zig/src/families/flashnext/cuda_expert_lru.zig
+new file mode 100644
+index 0000000000..103c14c4ea
+--- /dev/null
++++ b/zig/src/families/flashnext/cuda_expert_lru.zig
+@@ -0,0 +1,511 @@
++//! v2 GPU-Resident Online-LRU & ClassLRU VRAM + Pinned-DDR5 MoE Expert Cache (100% Bit-Exact, CUDA-Graph Safe).
++//! Decode & DFlash2 speculative verify run 100% on GPU via zero-copy PCIe Gen5 DEVICEMAP + vectorized uint4 copy kernel
++//! with ZERO CPU syncs and full CUDA Graph capture compatibility!
++const std = @import("std");
++const cuda = @import("cuda");
++const nvfp4_tile = @import("cuda_nvfp4_tile.zig");
++const Kernels = @import("cuda_batch_kernels.zig").Kernels;
++
++pub const max_experts: usize = 512;
++const max_picks_cap: usize = 65536;
++const CU_MEMHOSTALLOC_PORTABLE: c_uint = 0x01;
++const CU_MEMHOSTALLOC_DEVICEMAP: c_uint = 0x02;
++
++pub const Mode = enum(i32) {
++    lru = 0,
++    classlru = 1,
++    static = 2,
++};
++
++pub const LruState = extern struct {
++    exp_to_slot: [max_experts]i32,
++    slot_to_exp: [max_experts]i32,
++    slot_stamp: [max_experts]u64,
++    slot_freq: [max_experts]u32,
++    step: u64,
++    hits: u64,
++    misses: u64,
++};
++
++comptime {
++    if (@sizeOf(LruState) != 10264) @compileError("LruState ABI size mismatch with expert_lru.cu");
++}
++
++pub const GpuKernels = struct {
++    mod: cuda.Module,
++    decide: cuda.Function,
++    copy: cuda.Function,
++
++    pub fn load(d: *const cuda.Driver) !GpuKernels {
++        if (!cuda.kernels.available) return error.BuiltWithoutKernels;
++        var mod = try cuda.Module.load(d, cuda.kernels.expert_lru);
++        errdefer mod.unload();
++        return .{
++            .mod = mod,
++            .decide = try mod.function("tf_lru_decide_remap"),
++            .copy = try mod.function("tf_lru_copy_misses"),
++        };
++    }
++
++    pub fn unload(self: *GpuKernels) void {
++        self.mod.unload();
++    }
++};
++
++var g_dec_hits = std.atomic.Value(u64).init(0);
++var g_dec_misses = std.atomic.Value(u64).init(0);
++var g_prefill_waves = std.atomic.Value(u64).init(0);
++var g_active_layers = std.atomic.Value(u64).init(0);
++var g_logged_init = std.atomic.Value(bool).init(false);
++
++pub fn configuredSlots() usize {
++    const v = @import("sys").environment.read(u64, "TF_FLASHNEXT_EXPERT_LRU_SLOTS", 0) catch 0;
++    return @intCast(v);
++}
++
++pub fn configuredMode() Mode {
++    if (std.c.getenv("TF_FLASHNEXT_EXPERT_LRU_MODE")) |p| {
++        const s = std.mem.span(p);
++        if (std.mem.eql(u8, s, "classlru")) return .classlru;
++        if (std.mem.eql(u8, s, "static")) return .static;
++    }
++    return .lru;
++}
++
++const PinnedMapped = struct {
++    host: [*]u8,
++    dev: u64,
++};
++
++fn allocPinnedMapped(d: *const cuda.Driver, bytes: usize) !PinnedMapped {
++    var ptr: ?*anyopaque = null;
++    try d.check(d.api.cuMemHostAlloc(&ptr, bytes, CU_MEMHOSTALLOC_PORTABLE | CU_MEMHOSTALLOC_DEVICEMAP), "cuMemHostAlloc(DEVICEMAP)");
++    var dev: u64 = 0;
++    d.check(d.api.cuMemHostGetDevicePointer_v2(&dev, ptr.?, 0), "cuMemHostGetDevicePointer") catch |e| {
++        _ = d.api.cuMemFreeHost(ptr.?);
++        return e;
++    };
++    return .{ .host = @ptrCast(ptr.?), .dev = dev };
++}
++
++fn allocPinned(d: *const cuda.Driver, bytes: usize) ![*]u8 {
++    var ptr: ?*anyopaque = null;
++    try d.check(d.api.cuMemHostAlloc(&ptr, bytes, 0), "cuMemHostAlloc");
++    return @ptrCast(ptr.?);
++}
++
++fn freqClass(f: u32) u64 {
++    if (f <= 1) return 0;
++    if (f <= 3) return 1;
++    if (f <= 15) return 2;
++    return 3;
++}
++
++pub const LayerCache = struct {
++    gpa: std.mem.Allocator,
++    d: *const cuda.Driver,
++    slots: usize,
++    count: usize,
++    up_bytes: usize,
++    down_bytes: usize,
++    up_scale_bytes: usize,
++    down_scale_bytes: usize,
++    mode: Mode,
++    static_pin_cap: usize,
++
++    // Page-locked + GPU DEVICEMAP Host DDR5 backing store for ALL `count` experts
++    host_up: [*]u8,
++    host_up_dev: u64,
++    host_down: [*]u8,
++    host_down_dev: u64,
++    host_up_scale: [*]u8,
++    host_up_scale_dev: u64,
++    host_down_scale: [*]u8,
++    host_down_scale_dev: u64,
++
++    // GPU-resident LRU state & miss queues (fixed pointers -> CUDA-graph safe!)
++    state_dev: cuda.DeviceBuffer,
++    miss_exp_dev: cuda.DeviceBuffer,
++    miss_slot_dev: cuda.DeviceBuffer,
++    miss_cnt_dev: cuda.DeviceBuffer,
++    picks_dev: cuda.DeviceBuffer,
++
++    // Host bounce buffers (used ONLY for multi-wave prefill when pairs > slots, or static baseline)
++    picks_host: [*]i32,
++    picks_wave: [*]i32,
++    host_state: LruState,
++
++    pub fn init(
++        gpa: std.mem.Allocator,
++        d: *const cuda.Driver,
++        slots: usize,
++        count: usize,
++        up_bytes: usize,
++        down_bytes: usize,
++        up_scale_bytes: usize,
++        down_scale_bytes: usize,
++    ) !*LayerCache {
++        if (slots < 16 or slots >= count or count > max_experts) return error.UnexpectedTensor;
++        const self = try gpa.create(LayerCache);
++        errdefer gpa.destroy(self);
++
++        const h_up = try allocPinnedMapped(d, count * up_bytes);
++        errdefer _ = d.api.cuMemFreeHost(h_up.host);
++        const h_dn = try allocPinnedMapped(d, count * down_bytes);
++        errdefer _ = d.api.cuMemFreeHost(h_dn.host);
++        const h_us = try allocPinnedMapped(d, count * up_scale_bytes);
++        errdefer _ = d.api.cuMemFreeHost(h_us.host);
++        const h_ds = try allocPinnedMapped(d, count * down_scale_bytes);
++        errdefer _ = d.api.cuMemFreeHost(h_ds.host);
++
++        const ph_raw = try allocPinned(d, max_picks_cap * @sizeOf(i32));
++        errdefer _ = d.api.cuMemFreeHost(ph_raw);
++        const pw_raw = try allocPinned(d, max_picks_cap * @sizeOf(i32));
++        errdefer _ = d.api.cuMemFreeHost(pw_raw);
++
++        var st_dev = try cuda.DeviceBuffer.alloc(d, @sizeOf(LruState));
++        errdefer st_dev.free();
++        var me_dev = try cuda.DeviceBuffer.alloc(d, max_experts * @sizeOf(i32));
++        errdefer me_dev.free();
++        var ms_dev = try cuda.DeviceBuffer.alloc(d, max_experts * @sizeOf(i32));
++        errdefer ms_dev.free();
++        var mc_dev = try cuda.DeviceBuffer.alloc(d, @sizeOf(i32));
++        errdefer mc_dev.free();
++        var pdev = try cuda.DeviceBuffer.alloc(d, max_picks_cap * @sizeOf(i32));
++        errdefer pdev.free();
++
++        const mode = configuredMode();
++        const scratch_n: usize = @min(16, slots / 4);
++        const pin_cap: usize = slots - scratch_n;
++
++        var init_st: LruState = .{
++            .exp_to_slot = @splat(-1),
++            .slot_to_exp = @splat(-1),
++            .slot_stamp = @splat(0),
++            .slot_freq = @splat(1),
++            .step = 0,
++            .hits = 0,
++            .misses = 0,
++        };
++        for (0..slots) |s| {
++            init_st.exp_to_slot[s] = @intCast(s);
++            init_st.slot_to_exp[s] = @intCast(s);
++        }
++        try d.check(d.api.cuMemcpyHtoD_v2(st_dev.ptr, &init_st, @sizeOf(LruState)), "cuMemcpyHtoD(LruState)");
++
++        self.* = .{
++            .gpa = gpa,
++            .d = d,
++            .slots = slots,
++            .count = count,
++            .up_bytes = up_bytes,
++            .down_bytes = down_bytes,
++            .up_scale_bytes = up_scale_bytes,
++            .down_scale_bytes = down_scale_bytes,
++            .mode = mode,
++            .static_pin_cap = pin_cap,
++            .host_up = h_up.host,
++            .host_up_dev = h_up.dev,
++            .host_down = h_dn.host,
++            .host_down_dev = h_dn.dev,
++            .host_up_scale = h_us.host,
++            .host_up_scale_dev = h_us.dev,
++            .host_down_scale = h_ds.host,
++            .host_down_scale_dev = h_ds.dev,
++            .state_dev = st_dev,
++            .miss_exp_dev = me_dev,
++            .miss_slot_dev = ms_dev,
++            .miss_cnt_dev = mc_dev,
++            .picks_dev = pdev,
++            .picks_host = @ptrCast(@alignCast(ph_raw)),
++            .picks_wave = @ptrCast(@alignCast(pw_raw)),
++            .host_state = init_st,
++        };
++
++        _ = g_active_layers.fetchAdd(1, .acq_rel);
++        if (!g_logged_init.swap(true, .acq_rel)) {
++            const per_exp_mb = @as(f64, @floatFromInt(up_bytes + down_bytes + up_scale_bytes + down_scale_bytes)) / (1024.0 * 1024.0);
++            std.debug.print(
++                "flashnext: Expert VRAM+DDR5 Cache v2 GPU-GRAPH enabled (mode={s}, slots={d}/{d} [{d:.1}% VRAM], {d:.2} MiB/expert)\n",
++                .{ @tagName(mode), slots, count, 100.0 * @as(f64, @floatFromInt(slots)) / @as(f64, @floatFromInt(count)), per_exp_mb },
++            );
++        }
++        return self;
++    }
++
++    pub fn deinit(self: *LayerCache) void {
++        if (self.mode != .static) {
++            var st_copy: LruState = undefined;
++            if (self.d.api.cuMemcpyDtoH_v2(&st_copy, self.state_dev.ptr, @sizeOf(LruState)) == cuda.abi.success) {
++                _ = g_dec_hits.fetchAdd(st_copy.hits, .monotonic);
++                _ = g_dec_misses.fetchAdd(st_copy.misses, .monotonic);
++            }
++        }
++        const rem = g_active_layers.fetchSub(1, .acq_rel) - 1;
++        if (rem == 0) {
++            const hits = g_dec_hits.swap(0, .acq_rel);
++            const misses = g_dec_misses.swap(0, .acq_rel);
++            const waves = g_prefill_waves.swap(0, .acq_rel);
++            if (hits + misses > 0) {
++                const pct = 100.0 * @as(f64, @floatFromInt(hits)) / @as(f64, @floatFromInt(hits + misses));
++                std.debug.print(
++                    "flashnext: Expert LRU FINAL stats: decode_hits={d} decode_misses={d} (hit_rate={d:.2}%) prefill_waves={d}\n",
++                    .{ hits, misses, pct, waves },
++                );
++            }
++            g_logged_init.store(false, .release);
++        }
++        self.picks_dev.free();
++        self.miss_cnt_dev.free();
++        self.miss_slot_dev.free();
++        self.miss_exp_dev.free();
++        self.state_dev.free();
++        _ = self.d.api.cuMemFreeHost(self.picks_wave);
++        _ = self.d.api.cuMemFreeHost(self.picks_host);
++        _ = self.d.api.cuMemFreeHost(self.host_down_scale);
++        _ = self.d.api.cuMemFreeHost(self.host_up_scale);
++        _ = self.d.api.cuMemFreeHost(self.host_down);
++        _ = self.d.api.cuMemFreeHost(self.host_up);
++        const gpa = self.gpa;
++        gpa.destroy(self);
++    }
++
++    fn copyExpertToSlot(self: *LayerCache, stream: cuda.Stream, layer: cuda.experts.Layer, exp: usize, slot: usize) !void {
++        try self.d.check(self.d.api.cuMemcpyHtoDAsync_v2(
++            layer.up + slot * self.up_bytes,
++            self.host_up + exp * self.up_bytes,
++            self.up_bytes,
++            stream.handle,
++        ), "cuMemcpyHtoDAsync(up)");
++        try self.d.check(self.d.api.cuMemcpyHtoDAsync_v2(
++            layer.down + slot * self.down_bytes,
++            self.host_down + exp * self.down_bytes,
++            self.down_bytes,
++            stream.handle,
++        ), "cuMemcpyHtoDAsync(down)");
++        try self.d.check(self.d.api.cuMemcpyHtoDAsync_v2(
++            layer.up_scale + slot * self.up_scale_bytes,
++            self.host_up_scale + exp * self.up_scale_bytes,
++            self.up_scale_bytes,
++            stream.handle,
++        ), "cuMemcpyHtoDAsync(up_scale)");
++        try self.d.check(self.d.api.cuMemcpyHtoDAsync_v2(
++            layer.down_scale + slot * self.down_scale_bytes,
++            self.host_down_scale + exp * self.down_scale_bytes,
++            self.down_scale_bytes,
++            stream.handle,
++        ), "cuMemcpyHtoDAsync(down_scale)");
++    }
++
++    fn ensureResidentHost(self: *LayerCache, stream: cuda.Stream, layer: cuda.experts.Layer, exp: usize, pinned: *const [max_experts]bool) !usize {
++        const cur = self.host_state.exp_to_slot[exp];
++        if (cur >= 0) {
++            const sl: usize = @intCast(cur);
++            self.host_state.slot_stamp[sl] = self.host_state.step;
++            if (self.host_state.slot_freq[sl] < 65535) self.host_state.slot_freq[sl] += 1;
++            return sl;
++        }
++        var best_key: u64 = std.math.maxInt(u64);
++        var best_slot: usize = self.slots;
++        for (0..self.slots) |s| {
++            const oe = self.host_state.slot_to_exp[s];
++            if (oe >= 0 and pinned[@intCast(oe)]) continue;
++            var key = self.host_state.slot_stamp[s];
++            if (self.mode == .classlru) {
++                key = (freqClass(self.host_state.slot_freq[s]) << 48) | (key & 0x0000FFFFFFFFFFFF);
++            }
++            if (best_slot == self.slots or key < best_key) {
++                best_key = key;
++                best_slot = s;
++            }
++        }
++        if (best_slot == self.slots) return error.UnexpectedTensor;
++        const old_e = self.host_state.slot_to_exp[best_slot];
++        if (old_e >= 0) self.host_state.exp_to_slot[@intCast(old_e)] = -1;
++        self.host_state.exp_to_slot[exp] = @intCast(best_slot);
++        self.host_state.slot_to_exp[best_slot] = @intCast(exp);
++        self.host_state.slot_stamp[best_slot] = self.host_state.step;
++        self.host_state.slot_freq[best_slot] = 1;
++        try self.copyExpertToSlot(stream, layer, exp, best_slot);
++        return best_slot;
++    }
++
++    pub fn runFp8(
++        self: *LayerCache,
++        k: *const Kernels,
++        stream: cuda.Stream,
++        picks_in: u64,
++        x: u64,
++        layer: cuda.experts.Layer,
++        plan: cuda.grouped.Plan,
++        pairs: usize,
++        n: usize,
++        out: u64,
++        act: u64,
++        slot_n: usize,
++    ) !void {
++        if (pairs > max_picks_cap) return error.UnexpectedTensor;
++
++        const prompt = nvfp4_tile.size(k, n) != 16;
++        const tile: usize = if (prompt) cuda.experts.promptTile(.fp8g) else 16;
++        const e_buckets = self.slots + 1;
++        const skip_id: i32 = @intCast(self.slots);
++        const items = cuda.grouped.maxItems(pairs, e_buckets, tile);
++        var view = layer;
++        view.experts = self.slots;
++        const is_decode = n <= 16;
++
++        // FAST 100% GPU-ONLY PATH (ZERO CPU SYNCS, FULL CUDA-GRAPH COMPATIBLE!)
++        if (self.mode != .static and pairs <= self.slots) {
++            {
++                var a: cuda.launch.Args = .{};
++                a.add(picks_in);
++                a.add(self.picks_dev.ptr);
++                a.add(self.state_dev.ptr);
++                a.add(self.miss_exp_dev.ptr);
++                a.add(self.miss_slot_dev.ptr);
++                a.add(self.miss_cnt_dev.ptr);
++                a.add(@as(i32, @intCast(pairs)));
++                a.add(@as(i32, @intCast(self.count)));
++                a.add(@as(i32, @intCast(self.slots)));
++                a.add(skip_id);
++                a.add(@as(i32, @intFromEnum(self.mode)));
++                a.add(@as(i32, if (is_decode) 1 else 0));
++                try cuda.launch.launch(k.expert_lru.decide, .{ .grid = .{ .x = 1, .y = 1, .z = 1 }, .block = .{ .x = 32, .y = 1, .z = 1 } }, stream, &a);
++            }
++            {
++                var a: cuda.launch.Args = .{};
++                a.add(self.miss_cnt_dev.ptr);
++                a.add(self.miss_exp_dev.ptr);
++                a.add(self.miss_slot_dev.ptr);
++                a.add(self.host_up_dev);
++                a.add(view.up);
++                a.add(@as(u64, @intCast(self.up_bytes)));
++                a.add(self.host_down_dev);
++                a.add(view.down);
++                a.add(@as(u64, @intCast(self.down_bytes)));
++                a.add(self.host_up_scale_dev);
++                a.add(view.up_scale);
++                a.add(@as(u64, @intCast(self.up_scale_bytes)));
++                a.add(self.host_down_scale_dev);
++                a.add(view.down_scale);
++                a.add(@as(u64, @intCast(self.down_scale_bytes)));
++                a.add(@as(u64, 0));
++                a.add(@as(u64, 0));
++                a.add(@as(u64, 0));
++                a.add(@as(u64, 0));
++                a.add(@as(u64, 0));
++                a.add(@as(u64, 0));
++                try cuda.launch.launch(k.expert_lru.copy, .{ .grid = .{ .x = 64, .y = 1, .z = 1 }, .block = .{ .x = 256, .y = 1, .z = 1 } }, stream, &a);
++            }
++            try k.router.route(stream, self.picks_dev.ptr, pairs, e_buckets, tile, plan);
++            try k.fp8.run(stream, .up, .{ .x = x, .stride = view.dims, .slots = slot_n }, view, plan, prompt, act, items, skip_id);
++            try k.fp8.run(stream, .down_f32, .{ .x = act, .stride = view.width }, view, plan, prompt, out, items, skip_id);
++            return;
++        }
++
++        // HOST MULTI-WAVE PATH (Large prefill where pairs > slots, OR naive static offload baseline)
++        const pbytes = pairs * @sizeOf(i32);
++        try self.d.check(self.d.api.cuMemcpyDtoHAsync_v2(self.picks_host, picks_in, pbytes, stream.handle), "cuMemcpyDtoHAsync(picks)");
++        if (self.mode != .static) {
++            try self.d.check(self.d.api.cuMemcpyDtoHAsync_v2(&self.host_state, self.state_dev.ptr, @sizeOf(LruState), stream.handle), "cuMemcpyDtoHAsync(state)");
++        }
++        try stream.synchronize();
++
++        var needed: [max_experts]bool = @splat(false);
++        var unique_list: [max_experts]u16 = undefined;
++        var unique_cnt: usize = 0;
++        for (0..pairs) |i| {
++            const p = self.picks_host[i];
++            if (p >= 0 and p < @as(i32, @intCast(self.count))) {
++                const e: usize = @intCast(p);
++                if (!needed[e]) {
++                    needed[e] = true;
++                    unique_list[unique_cnt] = @intCast(e);
++                    unique_cnt += 1;
++                }
++            }
++        }
++
++        if (self.mode == .static and unique_cnt <= self.slots) {
++            const scratch_n = self.slots - self.static_pin_cap;
++            var cold_list: [max_experts]u16 = undefined;
++            var cold_cnt: usize = 0;
++            for (unique_list[0..unique_cnt]) |eu| {
++                if (eu < self.static_pin_cap) {
++                    if (is_decode) _ = g_dec_hits.fetchAdd(1, .monotonic);
++                } else {
++                    cold_list[cold_cnt] = eu;
++                    cold_cnt += 1;
++                    if (is_decode) _ = g_dec_misses.fetchAdd(1, .monotonic);
++                }
++            }
++            var w_off: usize = 0;
++            var first_wave = true;
++            while (first_wave or w_off < cold_cnt) {
++                var exp_slot: [max_experts]i32 = @splat(skip_id);
++                if (first_wave) {
++                    for (unique_list[0..unique_cnt]) |eu| {
++                        if (eu < self.static_pin_cap) exp_slot[eu] = @intCast(eu);
++                    }
++                }
++                const take = @min(scratch_n, cold_cnt - w_off);
++                for (0..take) |ci| {
++                    const ce: usize = cold_list[w_off + ci];
++                    const sl = self.static_pin_cap + ci;
++                    try self.copyExpertToSlot(stream, view, ce, sl);
++                    exp_slot[ce] = @intCast(sl);
++                }
++                for (0..pairs) |i| {
++                    const p = self.picks_host[i];
++                    self.picks_wave[i] = if (p >= 0 and p < @as(i32, @intCast(self.count))) exp_slot[@intCast(p)] else skip_id;
++                }
++                try self.d.check(self.d.api.cuMemcpyHtoDAsync_v2(self.picks_dev.ptr, self.picks_wave, pbytes, stream.handle), "cuMemcpyHtoDAsync(picks)");
++                try k.router.route(stream, self.picks_dev.ptr, pairs, e_buckets, tile, plan);
++                try k.fp8.run(stream, .up, .{ .x = x, .stride = view.dims, .slots = slot_n }, view, plan, prompt, act, items, skip_id);
++                try k.fp8.run(stream, .down_f32, .{ .x = act, .stride = view.width }, view, plan, prompt, out, items, skip_id);
++                w_off += take;
++                first_wave = false;
++                if (w_off < cold_cnt) try stream.synchronize();
++            }
++            return;
++        }
++
++        // Large Prefill Wave Path (unique_cnt > slots OR pairs > slots)
++        self.host_state.step += 1;
++        var off: usize = 0;
++        while (off < unique_cnt) {
++            const wlen = @min(self.slots, unique_cnt - off);
++            var wave_pin: [max_experts]bool = @splat(false);
++            for (unique_list[off .. off + wlen]) |eu| wave_pin[eu] = true;
++            var exp_slot: [max_experts]i32 = @splat(skip_id);
++            if (self.mode != .static) {
++                for (unique_list[off .. off + wlen]) |eu| {
++                    const sl = try self.ensureResidentHost(stream, view, eu, &wave_pin);
++                    exp_slot[eu] = @intCast(sl);
++                }
++            } else {
++                for (unique_list[off .. off + wlen], 0..) |eu, wi| {
++                    try self.copyExpertToSlot(stream, view, eu, wi);
++                    exp_slot[eu] = @intCast(wi);
++                }
++            }
++            for (0..pairs) |i| {
++                const p = self.picks_host[i];
++                self.picks_wave[i] = if (p >= 0 and p < @as(i32, @intCast(self.count))) exp_slot[@intCast(p)] else skip_id;
++            }
++            try self.d.check(self.d.api.cuMemcpyHtoDAsync_v2(self.picks_dev.ptr, self.picks_wave, pbytes, stream.handle), "cuMemcpyHtoDAsync(picks)");
++            try k.router.route(stream, self.picks_dev.ptr, pairs, e_buckets, tile, plan);
++            try k.fp8.run(stream, .up, .{ .x = x, .stride = view.dims, .slots = slot_n }, view, plan, prompt, act, items, skip_id);
++            try k.fp8.run(stream, .down_f32, .{ .x = act, .stride = view.width }, view, plan, prompt, out, items, skip_id);
++            try stream.synchronize();
++            _ = g_prefill_waves.fetchAdd(1, .monotonic);
++            off += wlen;
++        }
++        if (self.mode == .static) {
++            for (0..self.static_pin_cap) |e| try self.copyExpertToSlot(stream, view, e, e);
++        } else {
++            try self.d.check(self.d.api.cuMemcpyHtoDAsync_v2(self.state_dev.ptr, &self.host_state, @sizeOf(LruState), stream.handle), "cuMemcpyHtoDAsync(state)");
++        }
++    }
++};
+diff --git a/zig/src/families/flashnext/cuda_fp8_experts_load.zig b/zig/src/families/flashnext/cuda_fp8_experts_load.zig
+index 313d8df520..9c042c7cfb 100644
+--- a/zig/src/families/flashnext/cuda_fp8_experts_load.zig
++++ b/zig/src/families/flashnext/cuda_fp8_experts_load.zig
+@@ -31,12 +31,28 @@ pub fn load(a: std.mem.Allocator, d: *const cuda.Driver, store: anytype, prefix:
+     if (world != 1) return error.UnevenExpertSplit;
+     const one = try Shape.of(dims, width);
+     if (count == 0) return error.UnexpectedTensor;
+-    const up_total = std.math.mul(usize, count, one.up * 4) catch return error.UnexpectedTensor;
+-    const down_total = std.math.mul(usize, count, one.down * 4) catch return error.UnexpectedTensor;
++    const lru_mod = @import("cuda_expert_lru.zig");
++    const req_slots = lru_mod.configuredSlots();
++    const use_lru = req_slots >= 16 and req_slots < count;
++    const vram_slots: usize = if (use_lru) req_slots else count;
++
++    const up_exp_bytes = one.up * 4;
++    const down_exp_bytes = one.down * 4;
++    const us_exp_bytes = one.up_scale * 4;
++    const ds_exp_bytes = one.down_scale * 4;
++
++    const up_total = std.math.mul(usize, vram_slots, up_exp_bytes) catch return error.UnexpectedTensor;
++    const down_total = std.math.mul(usize, vram_slots, down_exp_bytes) catch return error.UnexpectedTensor;
+     var up = try cuda.DeviceBuffer.alloc(d, up_total);
+     errdefer up.free();
+     var down = try cuda.DeviceBuffer.alloc(d, down_total);
+     errdefer down.free();
++
++    const lru_cache: ?*lru_mod.LayerCache = if (use_lru)
++        try lru_mod.LayerCache.init(a, d, vram_slots, count, up_exp_bytes, down_exp_bytes, us_exp_bytes, ds_exp_bytes)
++    else
++        null;
++    errdefer if (lru_cache) |c| c.deinit();
+     const up_scale = try a.alloc(f32, count * one.up_scale);
+     defer a.free(up_scale);
+     const down_scale = try a.alloc(f32, count * one.down_scale);
+@@ -48,14 +64,21 @@ pub fn load(a: std.mem.Allocator, d: *const cuda.Driver, store: anytype, prefix:
+     for (0..count) |i| {
+         const at: Expert = .{ .up = up_words, .down = down_words, .up_scale = up_scale[i * one.up_scale ..][0..one.up_scale], .down_scale = down_scale[i * one.down_scale ..][0..one.down_scale] };
+         try packExpert(a, store, prefix, i, dims, width, at);
+-        // a failed wait may leave a copy writing `up` or `down`: drain before the errdefers free them (fromHost)
+-        up.upload(i * one.up * 4, std.mem.sliceAsBytes(up_words)) catch |e| return drained(d, e);
+-        down.upload(i * one.down * 4, std.mem.sliceAsBytes(down_words)) catch |e| return drained(d, e);
++        if (lru_cache) |c| {
++            @memcpy(c.host_up[i * up_exp_bytes ..][0..up_exp_bytes], std.mem.sliceAsBytes(up_words));
++            @memcpy(c.host_down[i * down_exp_bytes ..][0..down_exp_bytes], std.mem.sliceAsBytes(down_words));
++            @memcpy(c.host_up_scale[i * us_exp_bytes ..][0..us_exp_bytes], std.mem.sliceAsBytes(at.up_scale));
++            @memcpy(c.host_down_scale[i * ds_exp_bytes ..][0..ds_exp_bytes], std.mem.sliceAsBytes(at.down_scale));
++        }
++        if (i < vram_slots) {
++            up.upload(i * up_exp_bytes, std.mem.sliceAsBytes(up_words)) catch |e| return drained(d, e);
++            down.upload(i * down_exp_bytes, std.mem.sliceAsBytes(down_words)) catch |e| return drained(d, e);
++        }
+     }
+-    var us = try cuda.DeviceBuffer.fromHost(d, std.mem.sliceAsBytes(up_scale));
++    var us = try cuda.DeviceBuffer.fromHost(d, std.mem.sliceAsBytes(up_scale[0 .. vram_slots * one.up_scale]));
+     errdefer us.free();
+-    const ds = try cuda.DeviceBuffer.fromHost(d, std.mem.sliceAsBytes(down_scale));
+-    return .{ .up = up, .down = down, .up_scale = us, .down_scale = ds, .width = width, .dims = dims, .count = count, .format = .fp8g };
++    const ds = try cuda.DeviceBuffer.fromHost(d, std.mem.sliceAsBytes(down_scale[0 .. vram_slots * one.down_scale]));
++    return .{ .up = up, .down = down, .up_scale = us, .down_scale = ds, .width = width, .dims = dims, .count = count, .format = .fp8g, .lru = lru_cache };
+ }
+ 
+ fn drained(d: *const cuda.Driver, e: anyerror) anyerror {
+diff --git a/zig/src/families/flashnext/cuda_modelopt_experts.zig b/zig/src/families/flashnext/cuda_modelopt_experts.zig
+index 7bae50f6cf..25b80fd7ff 100644
+--- a/zig/src/families/flashnext/cuda_modelopt_experts.zig
++++ b/zig/src/families/flashnext/cuda_modelopt_experts.zig
+@@ -47,8 +47,10 @@ pub const Owned = struct {
+     first: usize = 0,
+     /// .nvfp4 (global scales a projection) or .fp8g (f32 128x128 block scales, cuda_fp8_experts_load.zig).
+     format: cuda.experts.Format = .nvfp4,
++    lru: ?*@import("cuda_expert_lru.zig").LayerCache = null,
+ 
+     pub fn free(self: *Owned) void {
++        if (self.lru) |c| c.deinit();
+         self.up.free();
+         self.down.free();
+         self.up_scale.free();
+diff --git a/zig/src/families/flashnext/cuda_moe_native.zig b/zig/src/families/flashnext/cuda_moe_native.zig
+index 8eb15db3b6..fd836862b7 100644
+--- a/zig/src/families/flashnext/cuda_moe_native.zig
++++ b/zig/src/families/flashnext/cuda_moe_native.zig
+@@ -65,7 +65,10 @@ pub fn run(self: anytype, native: *const mixed.Owned, n: usize, pairs: usize, pl
+             try nvfp4_tile.run(self.k, pt, self.stream, .up, .{ .x = s.mixed, .stride = dims, .slots = s.slots }, owned.view(), plan, s.moe_act, items, skip);
+             try nvfp4_tile.run(self.k, pt, self.stream, .down_f32, .{ .x = s.moe_act, .stride = owned.width }, owned.view(), plan, s.y, items, skip);
+         },
+-        .fp8g => try fp8(self.k, self.stream, s.picks, s.mixed, owned.view(), plan, pairs, n, s.y, s.moe_act, s.slots),
++        .fp8g => if (owned.lru) |cache|
++            try cache.runFp8(self.k, self.stream, s.picks, s.mixed, owned.view(), plan, pairs, n, s.y, s.moe_act, s.slots)
++        else
++            try fp8(self.k, self.stream, s.picks, s.mixed, owned.view(), plan, pairs, n, s.y, s.moe_act, s.slots),
+         else => return error.UnsupportedQuantization,
+     }
+     if (side != null) try shared.join(self, side, native, n) else try @import("cuda_shared_split.zig").run(self, native, n);
+diff --git a/zig/src/families/flashnext/cuda_round_graph.zig b/zig/src/families/flashnext/cuda_round_graph.zig
+index 07de71ec06..b3b910862b 100644
+--- a/zig/src/families/flashnext/cuda_round_graph.zig
++++ b/zig/src/families/flashnext/cuda_round_graph.zig
+@@ -4,6 +4,8 @@ const cuda = @import("cuda");
+ 
+ pub fn enabled() bool {
+     // the startup check refused every malformed value already, so a plain default stands here
++    const lru_mod = @import("cuda_expert_lru.zig");
++    if (lru_mod.configuredSlots() >= 16 and lru_mod.configuredMode() == .static) return false;
+     return @import("sys").environment.read(bool, "TF_FLASHNEXT_DECODE_GRAPH", false) catch false;
+ }
+ 
+diff --git a/zig/src/platform/environment.zig b/zig/src/platform/environment.zig
+index cad9b3a4e6..6e87f57bdf 100644
+--- a/zig/src/platform/environment.zig
++++ b/zig/src/platform/environment.zig
+@@ -315,6 +315,8 @@ const stock_rules = [_]Rule{
+     .{ .name = "TF_FLASHNEXT_DFLASH2_TAP", .scope = .flashnext, .kind = .word, .words = &.{ "mean", "s0", "sum" }, .forms = "mean, s0 or sum (4-stream HyperConnections tap reduction for DFlash2; default mean)" },
+     .{ .name = "TF_FLASHNEXT_DFLASH2_LOG", .scope = .flashnext, .kind = .u64, .forms = "a whole unsigned 64-bit round count (0 logs no drafts)" },
+     .{ .name = "TF_FLASHNEXT_DFLASH2_PROF", .scope = .flashnext, .kind = .flag, .forms = "0 or 1 (default 0)" },
++    .{ .name = "TF_FLASHNEXT_EXPERT_LRU_SLOTS", .scope = .flashnext, .kind = .u64, .forms = "0 (off) or 16..255 (VRAM expert slots per layer backed by Pinned DDR5 Online-LRU cache)" },
++    .{ .name = "TF_FLASHNEXT_EXPERT_LRU_MODE", .scope = .flashnext, .kind = .word, .words = &.{ "lru", "classlru", "static" }, .forms = "lru (GPU Online-LRU, default), classlru (GPU ClassLRU), or static (naive baseline)" },
+     .{ .name = "TF_FLASHNEXT_DFLASH_GRAPH", .scope = .flashnext, .kind = .flag, .forms = "0 or 1 (default 1)" },
+     .{ .name = "TF_FLASHNEXT_DRAFT_CONFIDENCE", .scope = .flashnext, .kind = .real, .max = 1, .forms = "a finite chain-chance cut from 0 to 1 (default 0.7)" },
+     .{ .name = "TF_FLASHNEXT_DRAFT_NOISE", .scope = .flashnext, .kind = .real, .forms = "a finite weight of at least 0 for the target's keyed draw in a sampled stream's DFlash2 pick (default 0, off)" },
